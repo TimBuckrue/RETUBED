@@ -11,11 +11,11 @@ port/patches/181_markdig_source.v200596.cs.txt	oversized	29bdc48fcc53201a14a4a9a
 port/patches/181_markdig_source.v200596.cs.txt	secret	29bdc48fcc53201a14a4a9abcdcc1c12d636d1ae382a15cd31d597d12a7ac057	a Markdig git commit id inside Markdig's own source (BSD-2-Clause), not a key
 port/patches/181_Markdig_reference_source.py	secret	d151a86223e47473cf0355cf3798069db4c7c3c36d50dc8d081bc9abc3005420	the Markdig commit id the reference source is pinned to (provenance), not a key
 recomp/SPIKES.md	secret	28a7f3de532b7b6a294a9059596c853ee28211bf870b949311e8c9d2b49d26e1	the Rewind release's git commit id in its version string (provenance), not a key
-recomp/pins.json	secret	1d17fad22d708ef8cd54ffc3cc1b2bb0d20dc5c7368f5f1cb0a720fc1e52df2e	sha256 pins of the tools the bootstrap downloads (integrity checks), not keys
+recomp/pins.json	secret	96538bdeca500e928bc60af81ccf4a496efa201a0ed2272db6e2f53879f943da	sha256 pins of the tools the bootstrap downloads (integrity checks), not keys
 recomp/supported.json	secret	4e5f2f10622795c35b9e5772ce058539221ad5346321fbc34c1fd7c9741c1bd0	sha256 of the supported APK / container and of the pinned Rewind release, one git commit id: integrity pins, not keys
 recomp/player/build_vendor.py	secret	79c15f4eb4f1af26683406602d73aa676ad668b0e2c79f6ad55fc5c7cfc6cbbd	sha256 pins of the vendor downloads the player supplies (FMOD, atmoky, haptics), not keys
-recomp/player/convert_content.py	secret	f52a1d4a5c832bdafdd63ec68ac341a0d908c371af15ab289a97b2a5c441368f	sha256 of the supported APK, data.unity3d, content container and pre-order pack (the version check), not keys
-recomp/tests/test_recomp.py	secret	ff6d11f1a312dff0a7cb3b76eb565a12ef7a09d4ca56c08c43959bbfbebf21bb	sha256("abc"), the public FIPS 180-2 test vector of a unit test (pinned to the file after fixes/recomp__tests__test_recomp.py.diff)
+recomp/player/convert_content.py	secret	7e7e22bdf132b4eb12d8c45fc0a0cdefcd9bd050527a37a85352021d93edcc0b	sha256 of the supported APK, data.unity3d, content container and pre-order pack (the version check), not keys
+recomp/tests/test_recomp.py	secret	eb9a47c0373bff5f41f9b26abe4b6796612f85f88649acc4b3c44c08bfc01618	sha256("abc"), the public FIPS 180-2 test vector of a unit test (pinned to the file after fixes/recomp__tests__test_recomp.py.diff)
 port/patches/016_Audio_fmod_callbacks.py	vendor-file	1f31043a304db1a50bda900398ea00c6c50272c7a58cad1368402f3d8ace513f	our repair script, named after the FMOD calls it fixes: source text, not a vendor file
 port/patches/066_global_fmod_try_get_event_description.py	vendor-file	02eb190a5d162e3aab39ac1fe68e93f4f92accbdb2a28e1d91d7d177de081728	our repair script named after an FMOD call: source text, not a vendor file
 port/patches/068_Audio_keep_fmod_file_callbacks_alive.py	vendor-file	0e1f0d77e4d12f9c15ab94da7a6b6c70c578d40fe5fd3f3c076ece94bbae5eb0	our repair script named after FMOD callbacks: source text, not a vendor file
@@ -33,7 +33,7 @@ recomp/export/scan_exceptions.tsv	secret	*	this file: sha256 pins of the audited
 recomp/release/recomplauncher.json	secret	d7d5a2610e41700f2ae2a9795a255370e69e1aa0797f2d842bd1eaca59d170a0	RecompLauncher manifest: sha256 of the supported APK and content file (checked when the player picks them), not keys
 recomplauncher.json	secret	47839bc5685f3658dc3f44a51eeb40fdc333a5133e7e958269b846bf38918a25	the root copy of recomp/release/recomplauncher.json: the same two sha256 pins, not keys
 recomp/release/mods.py	secret	f9f0276038c8713c4c09511c3b04cd6f7bcdda939ee7f98348f4b3cf1ce1c7b6	sha256 pins of the BepInEx release zip and its winhttp.dll (integrity checks of the optional mods download), not keys
-recomp/release/release_pins.json	secret	850b0aa871743aeca2bed675bcdc506e4699d5472a57d0553f6ffc75f0534762	sha256 pins of the packages the release zip carries (integrity checks), not keys
+recomp/release/release_pins.json	secret	15a97d38276c7749096e54188ae2e02d1306c8bd291695e5e3ed21414a409035	sha256 pins of the packages the release zip carries (integrity checks), not keys
 port/unity_test_kit/tools/perf_sampler.py	abs-path	5d48bb59285ff621ab11103cb1ec32ca0b482c08646906483fb61e10b84a4b94	generic tool locations only (the adb install folder and Virtual Desktop's shared log); no user path
 README.md	secret	d38464cbc2fc2285e473373da2c7e91791468cfadf84e0fcd528e8c835464f16	the BitTorrent info-hash of the release zip in its magnet link: public by design
 torrents/RETUBED-v0.2.14-Windows-x64.zip.torrent	binary	b2230ee76a72bea5cbc3c50751bfb558ca85798a417008f4c065a424fc864dfa	the .torrent of the published v0.2.8
@@ -47,7 +47,7 @@ recomp/tests/test_gui.py	abs-path	b931d82a6567cda10f7a2555d94b3b2bbca9a0c2101ba9
 README.md	abs-path	d38464cbc2fc2285e473373da2c7e91791468cfadf84e0fcd528e8c835464f16	the documentation's example unpack folder that the page tells players to unpack into; no real local path
 docs/TROUBLESHOOTING.md	abs-path	aa61d05a841bc889760f2f01a90aa954d703ab03d426f4dba8fad9fe114680dd	the documentation's example unpack folder; no real local path
 recomp/release/launcher/Retubed.cs	abs-path	b02addaf5ebd066fa9fba4e09a52b76de4122aa13adce2b48c5a67846185bc56	the documentation's example unpack folder in a message to the player; no real local path
-recomp/release/rl_build.py	abs-path	a92a09a848698da34dd09768ec58fd5005df8b189158444b1ee0c657770a1ca5	the documentation's example unpack folder in a message to the player; no real local path
+recomp/release/rl_build.py	abs-path	2748f5407d794e7752e4eef216b5e2c33b2e02fcf0e017b31784cfdfc64bacd7	the documentation's example unpack folder in a message to the player; no real local path
 recomp/release/rl_debug.py	abs-path	ccedb5f5a2e9b465f49ea6f6c4170d4863f95055cf262aa02bf8e4b5c94cb27c	the Windows folder's usual place as the fallback when SystemRoot is not set; a system path, no personal path
 recomp/tests/test_debug.py	abs-path	89d3c56ec6c9830825c62a15dce650f372dc001801e1fda5f378ca20a9089ccc	a made-up OpenXR runtime path used as a test value; no real local path
 port/unity_test_kit/Assets/PortTest/Game/RecompDebugLog.cs	abs-path	964249b5e5da7f0d1f24348a41645150f07397adff850fc2cf7d1d3a3a55dda0	a regular expression for a time stamp (digits and colons), not a path

@@ -100,8 +100,12 @@ def analyzers(entry, generators):
     return res
 
 
-def response_file(desc, entry, srcs, out_dll, refs, analyzer_paths, extra_options=()):
-    defines = [d for d in desc['defines'] if d not in entry.get('defines_remove', [])] + entry.get('defines_add', [])
+def response_file(desc, entry, srcs, out_dll, refs, analyzer_paths, extra_options=(), extra_defines=()):
+    base_defines = list(desc['defines'])
+    for d in extra_defines:
+        if d and d not in base_defines:
+            base_defines.append(d)
+    defines = [d for d in base_defines if d not in entry.get('defines_remove', [])] + entry.get('defines_add', [])
     options = [o for o in desc['options'] if o not in entry.get('options_remove', [])] + entry.get('options_add', [])
     lines = ['-target:library', f'-out:"{out_dll}"', '-nostdlib+']   # -noconfig goes on the command line
     lines += [f'-define:{d}' for d in defines]
@@ -113,7 +117,7 @@ def response_file(desc, entry, srcs, out_dll, refs, analyzer_paths, extra_option
 
 
 def compile_tree(tree, outd, csc, player, extra_dirs, generators, log=print, only=None, desc=None, stop_on_error=True,
-                 core_dirs=(), project=None, jobs=None):
+                 core_dirs=(), project=None, jobs=None, extra_defines=()):
     """Compile every assembly of the description that has sources in tree into outd. Each assembly starts as soon as
     the ones it references are done (up to `jobs` compilers at once, default one per processor; 1 = one after another);
     what each compile is given does not depend on that, so neither do the DLLs. Results are reported in the
@@ -152,7 +156,9 @@ def compile_tree(tree, outd, csc, player, extra_dirs, generators, log=print, onl
                 open(af, 'w', encoding='utf-8').write(project)
                 extra.append(f'/additionalfile:"{af}"')
             rsp = os.path.join(outd, asm + '.rsp')
-            open(rsp, 'w', encoding='utf-8').write(response_file(desc, entry, rel, dll, refs, analyzers(entry, generators), extra))
+            open(rsp, 'w', encoding='utf-8').write(
+                response_file(desc, entry, rel, dll, refs, analyzers(entry, generators), extra, extra_defines=extra_defines)
+            )
             t0 = time.time()
             rc, errs = run_csc(csc, rsp, os.path.join(outd, asm + '.log'), cwd=project)
         res = {'rc': rc, 'errors': len(errs), 'seconds': round(time.time() - t0, 1), 'sources': len(srcs),

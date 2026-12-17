@@ -49,9 +49,9 @@
   },
   "com.unity.burst": {
    "version": "1.8.27", "license": "Unity Companion License", "kind": "tgz", "strip": "package/", "optional": true,
-   "about": "only for --ilpp-burst fallback (Burst's post-processor is not run by default)",
+   "about": "for --ilpp-burst aot --burst-aot (native Burst jobs) and --ilpp-burst fallback",
    "url": "https://download.packages.unity.com/com.unity.burst/-/com.unity.burst-1.8.27.tgz",
-   "sha256": null,
+   "sha256": "8AE8BC110AA9C5154FD91F59E907ACC1935008B113B3933411981EC124B738A9",
    "folder": {"parts": [["Unity.Burst.CodeGen", [".dll"]]], "digest": "5571B588517574123DCCDA14FD359AE883EFDC67649D9C4415CD24534F6269E9"}
   },
   "com.unity.nuget.mono-cecil": {

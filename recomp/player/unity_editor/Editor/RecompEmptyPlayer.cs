@@ -135,6 +135,9 @@ namespace Recomp.Editor
             PlayerSettings.SetScriptingBackend(t, ScriptingImplementation.Mono2x);
             // no managed code stripping: the game DLLs added later call engine / package APIs nothing in this build uses
             PlayerSettings.SetManagedStrippingLevel(t, ManagedStrippingLevel.Disabled);
+            PlayerSettings.gcIncremental = true;
+            PlayerSettings.graphicsJobs = Env("RECOMP_GRAPHICS_JOBS", "1") != "0";
+            SetDefine(t, "UNITY_DOTS_DEBUG", Env("RECOMP_DOTS_DEBUG", "0") == "1");
             SetDefine(t, "DISABLE_TYPEMANAGER_ILPP", Env("RECOMP_TYPEMANAGER_REFLECTION", "0") == "1");
             SetDefine(t, "PORTTEST_FMOD", false);   // the FMOD bank smoke test is a developer tool
             if (SettingsFromApk) PlayerSettings.bundleVersion = VersionPlaceholder;
@@ -174,8 +177,22 @@ namespace Recomp.Editor
                 foreach (var dir in Directory.GetDirectories("Library/PackageCache", "com.unity.nuget.mono-cecil@*"))
                     foreach (var f in Directory.GetFiles(dir, "Mono.Cecil*.dll", SearchOption.AllDirectories)) Copy(f, "ilpp-probe");
                 foreach (var dir in Directory.GetDirectories("Library/PackageCache", "com.unity.burst@*"))
+                {
                     if (Directory.Exists(Path.Combine(dir, "Unity.Burst.CodeGen")))
                         foreach (var f in Directory.GetFiles(Path.Combine(dir, "Unity.Burst.CodeGen"), "Unity.Burst.Cecil*.dll")) Copy(f, "ilpp-probe");
+                    var runtimeDir = Path.Combine(dir, ".Runtime");
+                    if (Directory.Exists(runtimeDir))
+                    {
+                        foreach (var f in Directory.GetFiles(runtimeDir))
+                        {
+                            string fn = Path.GetFileName(f).ToLowerInvariant();
+                            if (fn.EndsWith(".so") || fn.EndsWith(".dylib") || fn.Contains("-hostosx") || fn.Contains("-hostlinux"))
+                                continue;
+                            if (fn.StartsWith("bcl.") || fn.StartsWith("burst-llvm") || fn.StartsWith("burst-lld") || fn.EndsWith(".dll") || fn.EndsWith(".json"))
+                                Copy(f, "burst");
+                        }
+                    }
+                }
             }
             foreach (var f in Directory.GetFiles("Packages/com.unity.entities/Unity.Entities/SourceGenerators", "*.dll"))
                 Copy(f, "gen-entities");
@@ -240,11 +257,14 @@ namespace Recomp.Editor
                 code = report.summary.result == BuildResult.Succeeded ? 0 : 1;
                 if (code == 0)
                 {
+                    var bootCfg = Path.Combine(dir, PlayerSettings.productName + "_Data", "boot.config");
+                    EnsureBootConfigSlice(bootCfg, Env("RECOMP_GC_MAX_TIME_SLICE", "3"));
                     File.WriteAllText(Path.Combine(dir, "recomp_empty_player.json"), JsonUtility.ToJson(new Info
                     {
                         unity = Application.unityVersion, product = PlayerSettings.productName, company = PlayerSettings.companyName,
                         vendor = VendorMode, vendorRemoved = VendorMode == "strip" ? StripVendor(dir).ToArray() : new string[0], settings = SettingsFromApk ? "apk" : "shipped",
                         versionPlaceholder = SettingsFromApk ? VersionPlaceholder : "", defines = defines,
+                        xrRenderMode = Env("RECOMP_XR_RENDER_MODE", "MultiPass"),
                     }, true));
                     if (Env("RECOMP_EXPORT_BUILDTOOLS", "1") == "1")
                         Debug.Log("[Recomp] build tools: " + ExportBuildTools(dir.TrimEnd('/', '\\') + "_buildtools").Count + " files");
@@ -256,7 +276,18 @@ namespace Recomp.Editor
             }
         }
 
+        static void EnsureBootConfigSlice(string bootPath, string sliceMs)
+        {
+            if (string.IsNullOrEmpty(sliceMs) || !int.TryParse(sliceMs, out int ms) || ms <= 0 || !File.Exists(bootPath)) return;
+            var lines = File.ReadAllLines(bootPath).ToList();
+            string target = "gc-max-time-slice=" + ms;
+            int idx = lines.FindIndex(l => l.StartsWith("gc-max-time-slice=", StringComparison.Ordinal));
+            if (idx >= 0) lines[idx] = target;
+            else lines.Add(target);
+            File.WriteAllLines(bootPath, lines);
+        }
+
         [Serializable]
-        class Info { public string unity, product, company, vendor, settings, versionPlaceholder, defines; public string[] vendorRemoved; }
+        class Info { public string unity, product, company, vendor, settings, versionPlaceholder, defines, xrRenderMode; public string[] vendorRemoved; }
     }
 }

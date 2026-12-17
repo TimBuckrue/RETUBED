@@ -77,6 +77,37 @@ def riol_entries(path, unity_class=False):
                  loadTypes=m['loadTypes'], isUnityClass=unity_class) for m in a.runtime_initialize_methods()]
 
 
+def tune_boot_config(boot_path, gc_slice_ms=3):
+    """Ensure boot.config sets gc-max-time-slice=<N> (when gc_slice_ms > 0) for bounded incremental GC pauses."""
+    if not gc_slice_ms or gc_slice_ms <= 0 or not os.path.isfile(boot_path):
+        return False
+    raw = open(boot_path, encoding='utf-8', errors='replace').read()
+    lines = raw.splitlines()
+    target = f'gc-max-time-slice={int(gc_slice_ms)}'
+    found = False
+    changed = False
+    new_lines = []
+    for ln in lines:
+        if ln.startswith('gc-max-time-slice='):
+            found = True
+            if ln != target:
+                new_lines.append(target)
+                changed = True
+            else:
+                new_lines.append(ln)
+        else:
+            new_lines.append(ln)
+    if not found:
+        new_lines.append(target)
+        changed = True
+    if not changed:
+        return False
+    nl = '\r\n' if '\r\n' in raw else '\n'
+    with open(boot_path, 'w', encoding='utf-8', newline='') as f:
+        f.write(nl.join(new_lines) + nl)
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--player', required=True)
@@ -91,6 +122,8 @@ def main():
     ap.add_argument('--replace', default=''); ap.add_argument('--force', action='store_true')
     ap.add_argument('--verify', action='store_true')
     ap.add_argument('--burst-lib', help='a lib_burst_generated.dll built for exactly these assemblies (replaces the player\'s)')
+    ap.add_argument('--shader-warmup', help='optional folder containing vulkan.graphicsstate + shader_bundles.json')
+    ap.add_argument('--gc-max-time-slice', type=int, default=3, help='gc-max-time-slice ms written into boot.config (0 = unchanged, default 3)')
     a = ap.parse_args()
     player, out = os.path.abspath(a.player), os.path.abspath(a.out)
     # this tool deletes --out when --force is given: never anywhere under the user profile's AppData (saves live there)
@@ -249,6 +282,15 @@ def main():
             if os.path.isfile(p) and not f.endswith(('.log', '.png', '.summary.txt', '.out')):
                 place(p, os.path.join(out, 'Content', f), a.content_mode, placed, out)
 
+    warmup_src = os.path.abspath(a.shader_warmup) if a.shader_warmup else os.path.join(content, 'shader_warmup')
+    if os.path.isdir(warmup_src):
+        for f in sorted(os.listdir(warmup_src)):
+            p = os.path.join(warmup_src, f)
+            if os.path.isfile(p):
+                place(p, os.path.join(out, 'Content', 'shader_warmup', f), a.content_mode, placed, out)
+
+    boot_changed = tune_boot_config(os.path.join(out, data, 'boot.config'), a.gc_max_time_slice)
+
     # 7. launcher
     shutil.copy2(os.path.join(HERE, 'launcher.py'), os.path.join(out, 'launch.py'))
     open(os.path.join(out, 'RETUBED.cmd'), 'w', newline='').write(CMD)
@@ -263,7 +305,8 @@ def main():
         meta['sha256'] = sha256(p)
         src = meta.pop('source')
         if rel.endswith(('/ScriptingAssemblies.json', '/RuntimeInitializeOnLoads.json')) or \
-                (settings_changed and rel.endswith('/globalgamemanagers')):
+                (settings_changed and rel.endswith('/globalgamemanagers')) or \
+                (boot_changed and rel.endswith('/boot.config')):
             meta['patched'] = True; continue
         if (a.verify or rel.endswith('.dll') or rel.endswith('.json')) and sha256(src) != meta['sha256']: bad.append(rel)
     if bad: sys.exit('copy verification failed: ' + ', '.join(bad))

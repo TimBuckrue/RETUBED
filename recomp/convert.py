@@ -76,10 +76,11 @@ sys.path.insert(0, HERE)
 from recomplib import compile as C  # noqa: E402
 from recomplib import procmon, dotnet  # noqa: E402
 from recomplib import codegen as CG  # noqa: E402
+from recomplib import burst as B  # noqa: E402
 from recomplib.effects import PatchEffects  # noqa: E402
 from recomplib.manifest import Manifest, file_sha256, tree_digest, text_digest  # noqa: E402
 
-STAGES = ['verify', 'unpack', 'recover', 'sanitize', 'derive', 'patch', 'compile', 'ilpp', 'stubs', 'content', 'textures',
+STAGES = ['verify', 'unpack', 'recover', 'sanitize', 'derive', 'patch', 'compile', 'ilpp', 'stubs', 'burst', 'content', 'textures',
           'assemble']
 SUPPORTED = json.load(open(os.path.join(HERE, 'supported.json'), encoding='utf-8'))
 
@@ -500,6 +501,12 @@ def outside_dirs(c, desc=None):
     return [(e['dir'], os.path.join(c.root, *e['repo_dir'].split('/'))) for e in desc['assemblies'] if e.get('repo_dir')]
 
 
+def compile_defines(c):
+    if getattr(c.a, 'dots_debug', False) or os.environ.get('RECOMP_DOTS_DEBUG') == '1':
+        return ['UNITY_DOTS_DEBUG']
+    return []
+
+
 def compile_fp(c):
     env = compile_env(c)
     player = env['RECOMP_PLAYER']
@@ -508,6 +515,7 @@ def compile_fp(c):
                        json.dumps([tree_digest(d, ('.dll',))[0] for d in c.core_dirs()]),
                        json.dumps([tree_digest(r, ('.cs',))[0] for _, r in outside_dirs(c)]),
                        json.dumps([tree_digest(d, ('.dll',))[0] for d in env['RECOMP_EXTRA_REFS'].split(os.pathsep)[1:]]),
+                       json.dumps(compile_defines(c)),
                        file_sha256(os.path.join(HERE, 'recomplib', 'compile.py')))
 
 
@@ -528,7 +536,7 @@ def compile_run(c):
                     shutil.copy2(os.path.join(dp, fn), q)
     compiled, results = C.compile_tree(patch_tree(c), outd, env['RECOMP_CSC'], env['RECOMP_PLAYER'],
                                        env['RECOMP_EXTRA_REFS'].split(os.pathsep), c.generators(), log, core_dirs=c.core_dirs(),
-                                       project=c.p('patch', 'project'))
+                                       project=c.p('patch', 'project'), extra_defines=compile_defines(c))
     hashes = {asm: file_sha256(dll) for asm, dll in compiled.items()}
     return {'assemblies': results, 'dll_sha256': hashes, 'output': compile_out(c)}
 
@@ -554,7 +562,12 @@ def ilpp_fp(c):
         cg = json.dumps([file_sha256(os.path.join(d, n + '.dll')) for n in ilpp_codegen(c)])
     else:
         pk = os.path.abspath(c.a.unity_packages)
-        cg = json.dumps([tree_digest(os.path.join(pk, PACKAGES[k], src), ('.cs',))[0] for src, k in CG.CODEGEN.values()])
+        cg_list = [tree_digest(os.path.join(pk, PACKAGES[k], src), ('.cs',))[0] for src, k in CG.CODEGEN.values()]
+        if c.a.ilpp_burst != 'off':
+            bd = B.find_burst_codegen(unity_packages=pk, empty_player=c.a.empty_player)
+            bsrc = os.path.join(pk, PACKAGES['burst'], 'Unity.Burst.CodeGen')
+            cg_list.append(file_sha256(bd) if bd else (tree_digest(bsrc, ('.cs', '.dll'))[0] if os.path.isdir(bsrc) else 'missing-burst-codegen'))
+        cg = json.dumps(cg_list)
     return text_digest('ilpp', c.m.stage('compile')['output'], c.a.ilpp_burst, cg,
                        json.dumps([tree_digest(p, ('.dll',))[0] for p in ilpp_probes(c) if os.path.isdir(p)]),
                        tree_digest(os.path.join(HERE, 'tools'))[0], file_sha256(os.path.join(HERE, 'recomplib', 'codegen.py')))
@@ -626,10 +639,20 @@ def ilpp_run(c):
         for asm, (_, key) in CG.CODEGEN.items():
             CG.build(asm, os.path.join(pk, PACKAGES[key]), codegen, env['RECOMP_CSC'], env['RECOMP_PLAYER'], c.core_dirs(),
                      cecil_dir(c), tools, os.path.join(pk, PACKAGES['entities'], 'Unity.Entities.CodeGen'), log)
+        if c.a.ilpp_burst != 'off':
+            bd = B.find_burst_codegen(unity_packages=pk, empty_player=c.a.empty_player)
+            if bd:
+                shutil.copy2(bd, os.path.join(codegen, 'Unity.Burst.CodeGen.dll'))
+            elif os.path.isdir(os.path.join(pk, PACKAGES['burst'], 'Unity.Burst.CodeGen')):
+                CG.build_burst(os.path.join(pk, PACKAGES['burst']), codegen, env['RECOMP_CSC'], env['RECOMP_PLAYER'],
+                               c.core_dirs(), tools, log)
+            else:
+                raise SystemExit('ilpp: Unity.Burst.CodeGen not found (provide --ilpp-codegen or com.unity.burst)')
     probes = [tools, stub_dir] + ilpp_probes(c) + [env['RECOMP_PLAYER']]
     henv = dict(os.environ)
-    if c.a.ilpp_burst == 'fallback':
+    if c.a.ilpp_burst in ('fallback', 'aot'):
         henv['UNITY_BURST_ENABLE_MANAGED_FALLBACKS_IN_PLAYER_BUILDS'] = '1'
+    extra_defs = compile_defines(c)
     desc = C.load_description()
     results = {}
     for entry in desc['assemblies']:
@@ -638,7 +661,11 @@ def ilpp_run(c):
         if not os.path.exists(dll):
             continue
         refs = re.findall(r'^-r:"(.+)"$', open(os.path.join(c.p('compile'), asm + '.rsp'), encoding='utf-8').read(), re.M)
-        defines = [d for d in desc['defines'] if d not in entry.get('defines_remove', [])] + entry.get('defines_add', [])
+        base_defines = list(desc['defines'])
+        for d in extra_defs:
+            if d not in base_defines:
+                base_defines.append(d)
+        defines = [d for d in base_defines if d not in entry.get('defines_remove', [])] + entry.get('defines_add', [])
         rf, df = os.path.join(outd, asm + '.refs'), os.path.join(outd, asm + '.defines')
         open(rf, 'w', encoding='utf-8').write('\n'.join(refs) + '\n')
         open(df, 'w', encoding='utf-8').write('\n'.join(defines) + '\n')
@@ -731,6 +758,52 @@ def stubs_out(c):
     return text_digest(tree_digest(c.p('stubs'), ('.dll',))[0], tree_digest(c.p('dlls'), ('.dll',))[0])
 
 
+def burst_enabled(c):
+    return bool(getattr(c.a, 'burst_aot', False) or getattr(c.a, 'ilpp_burst', 'off') == 'aot')
+
+
+def burst_targets(c):
+    return B.resolve_targets(getattr(c.a, 'burst_target', 'auto'))
+
+
+def burst_fp(c):
+    if not burst_enabled(c):
+        return text_digest('burst', 'skipped', c.m.stage('stubs')['output'])
+    bcl = B.find_bcl(getattr(c.a, 'bcl', None), c.a.unity_packages, c.a.empty_player)
+    env = compile_env(c)
+    vend = [tree_digest(d, ('.dll',))[0] for d in env.get('RECOMP_EXTRA_REFS', '').split(os.pathsep)[1:] if d]
+    return text_digest('burst', c.m.stage('stubs')['output'], tree_digest(env['RECOMP_PLAYER'], ('.dll',))[0],
+                       json.dumps(vend), json.dumps(burst_targets(c)),
+                       file_sha256(bcl) if bcl else 'missing-bcl',
+                       file_sha256(os.path.join(HERE, 'recomplib', 'burst.py')))
+
+
+def burst_run(c):
+    """Compile Burst AOT native library (lib_burst_generated.dll) across player + compiled game DLLs."""
+    if not burst_enabled(c):
+        log('burst: SKIPPED (pass --burst-aot to native-compile the game\'s [BurstCompile] jobs)')
+        return {'skipped': True, 'output': 'skipped'}
+    bcl = B.find_bcl(getattr(c.a, 'bcl', None), c.a.unity_packages, c.a.empty_player)
+    if not bcl:
+        raise SystemExit('burst: bcl.exe not found (install com.unity.burst or pass --bcl <path>)')
+    env = compile_env(c)
+    vendor_dir = vendor_managed_dir(c)
+    overrides = ([vendor_dir] if vendor_dir else []) + [c.p('dlls')]
+    targets = burst_targets(c)
+    dll_path, n_roots = B.compile_aot(bcl, env['RECOMP_PLAYER'], overrides, c.p('burst'), targets=targets, log=log)
+    h = file_sha256(dll_path)
+    log(f'burst: wrote {dll_path} ({n_roots} root assemblies)')
+    return {'bcl': bcl, 'targets': list(targets), 'root_assemblies': n_roots, 'burst_lib': dll_path, 'output': h}
+
+
+def burst_out(c):
+    rec = c.m.stage('burst')
+    if rec and rec.get('skipped'):
+        return 'skipped'
+    f = c.p('burst', 'out', 'lib_burst_generated.dll')
+    return file_sha256(f) if os.path.isfile(f) else 'missing'
+
+
 # ---------------------------------------------------------------------------------- content and assembly (wp-player)
 # Both are wp-player's scripts in recomp/player/, called as they are; each keeps its own manifest.
 
@@ -754,8 +827,12 @@ def content_fp(c):
             if n.lower().startswith('footlong.') and n.lower().endswith('.hdog') and n.lower() != os.path.basename(c.a.data).lower():
                 s2 = os.stat(os.path.join(d, n))
                 addons.append((n.lower(), s2.st_size, s2.st_mtime_ns))
+    pc_transcode = os.path.join(c.root, 'port', 'unity_test_kit', 'tools', 'pc_transcode.py')
     return text_digest('content', c.m.stage('verify')['output'], os.path.abspath(c.a.data), st.st_size, st.st_mtime_ns,
-                       file_sha256(script) if script else 'none', c.a.content_jobs or '', *([repr(addons)] if addons else []))
+                       file_sha256(script) if script else 'none', c.a.content_jobs or '',
+                       file_sha256(pc_transcode) if os.path.isfile(pc_transcode) else 'none',
+                       os.environ.get('RECOMP_HDR_FORMAT', ''), os.environ.get('RECOMP_TEXCONV', ''),
+                       *([repr(addons)] if addons else []))
 
 
 def content_run(c, started=None, background=False):
@@ -953,11 +1030,14 @@ def assemble_fp(c):
     # game_settings.py decides what assemble writes into globalgamemanagers (--game-settings-from-apk): a change there
     # (e.g. the nav mesh agent settings, port/REPAIRS.md #566) must assemble an already built game again
     settings = player_script(c, 'game_settings.py')
-    return text_digest('assemble', c.m.stage('stubs')['output'], c.m.stage('content')['output'],
+    sw = os.path.abspath(c.a.shader_warmup) if getattr(c.a, 'shader_warmup', None) else ''
+    return text_digest('assemble', c.m.stage('stubs')['output'], (c.m.stage('burst') or {}).get('output', 'skipped'),
+                       c.m.stage('content')['output'],
                        (c.m.stage('textures') or {}).get('output', ''), ep or '',
                        tree_digest(ep)[0] if ep else '', file_sha256(script) if script else 'none', c.out,
                        c.a.vendor or '', bool(c.a.settings_from_apk), c.a.content_mode,
-                       file_sha256(settings) if settings and c.a.settings_from_apk else 'none')
+                       file_sha256(settings) if settings and c.a.settings_from_apk else 'none',
+                       sw, tree_digest(sw)[0] if sw and os.path.isdir(sw) else 'none')
 
 
 def assemble_run(c):
@@ -974,6 +1054,11 @@ def assemble_run(c):
         return {'skipped': True, 'output': tree_digest(c.out, ('.dll',))[0]}
     cmd = [sys.executable, script, '--player', ep, '--dlls', c.p('dlls'), '--content', c.p('content'), '--out', c.out,
            '--apk', c.apk, '--container', os.path.abspath(c.a.data), '--content-mode', c.a.content_mode, '--force']
+    burst_rec = c.m.stage('burst') or {}
+    if not burst_rec.get('skipped') and burst_rec.get('burst_lib') and os.path.isfile(burst_rec['burst_lib']):
+        cmd += ['--burst-lib', burst_rec['burst_lib']]
+    if getattr(c.a, 'shader_warmup', None):
+        cmd += ['--shader-warmup', os.path.abspath(c.a.shader_warmup)]
     if c.a.vendor:
         cmd += ['--vendor', os.path.abspath(c.a.vendor)]
     if c.a.settings_from_apk:
@@ -1019,7 +1104,12 @@ def main():
     ap.add_argument('--netstandard', action='append', default=[])
     ap.add_argument('--ilpp-codegen')
     ap.add_argument('--ilpp-probe', action='append', default=[])
-    ap.add_argument('--ilpp-burst', choices=['off', 'fallback'], default='off')
+    ap.add_argument('--ilpp-burst', choices=['off', 'fallback', 'aot'], default='off')
+    ap.add_argument('--burst-aot', action='store_true', help='native-compile [BurstCompile] jobs via bcl.exe into lib_burst_generated.dll')
+    ap.add_argument('--bcl', help='path to bcl.exe or com.unity.burst package folder')
+    ap.add_argument('--burst-target', default='auto', help='Burst CPU target (default: auto detects host AVX2/SSE4/SSE2; or e.g. X64_SSE2, AVX2)')
+    ap.add_argument('--dots-debug', action='store_true', help='define UNITY_DOTS_DEBUG for dev/diagnostic Entities validation')
+    ap.add_argument('--shader-warmup', help='optional directory with vulkan.graphicsstate + shader_bundles.json to copy into Content/shader_warmup')
     ap.add_argument('--cecil')
     ap.add_argument('--unity-packages')
     ap.add_argument('--tools', help='tools.json written by recomp/bootstrap.py')
@@ -1037,6 +1127,8 @@ def main():
                     help='run the content conversion beside the code stages (auto: with 24 GB of memory or more)')
     ap.add_argument('--content-mode', choices=['link', 'copy', 'reference'], default='link')
     a = ap.parse_args()
+    if a.burst_aot and a.ilpp_burst == 'off':
+        a.ilpp_burst = 'aot'
     if not a.player and a.empty_player:
         datas = [d for d in os.listdir(a.empty_player) if d.endswith('_Data')]
         if len(datas) == 1:

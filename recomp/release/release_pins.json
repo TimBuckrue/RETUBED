@@ -29,6 +29,7 @@
   "netstandard-ref": {"pins": "netstandard-ref", "dest": "tools/netstandard-ref", "license": "MIT"},
   "com.unity.entities": {"pins": "com.unity.entities", "dest": "tools/unity-packages/com.unity.entities", "license": "Unity Companion License"},
   "com.unity.collections": {"pins": "com.unity.collections", "dest": "tools/unity-packages/com.unity.collections", "license": "Unity Companion License"},
+  "com.unity.burst": {"pins": "com.unity.burst", "dest": "tools/unity-packages/com.unity.burst", "license": "Unity Companion License", "optional": "build_release.py --with-burst bundles the Windows x64 Burst AOT compiler"},
   "com.unity.nuget.mono-cecil": {"pins": "com.unity.nuget.mono-cecil", "dest": "tools/unity-packages/com.unity.nuget.mono-cecil", "license": "Unity Companion License (Mono.Cecil: MIT)"},
   "empty-player": {
    "kind": "folder", "dest": "player/RETUBED", "exclude": ["*_DoNotShip"],

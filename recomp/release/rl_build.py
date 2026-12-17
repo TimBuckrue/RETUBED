@@ -63,12 +63,12 @@ EXIT = {'ok': 0, 'args': 2, 'wrong_input': 10, 'disk': 11, 'path': 12, 'release'
 # scratch). Only the proportions matter. With 24 GB of memory or more the content conversion runs beside the code
 # stages from the end of `recover` (convert.py --content-beside): its own share is then only the wait for it.
 STAGE_SECONDS = [('verify', 0.2), ('unpack', 1.1), ('recover', 79.0), ('sanitize', 15.5), ('derive', 2.1),
-                 ('patch', 289.3), ('compile', 13.6), ('ilpp', 10.9), ('stubs', 2.6), ('content', 3.2),
-                 ('textures', 76.2), ('assemble', 20.1)]
+                 ('patch', 289.3), ('compile', 13.6), ('ilpp', 10.9), ('stubs', 2.6), ('burst', 18.0),
+                 ('content', 3.2), ('textures', 76.2), ('assemble', 20.1)]
 # a PC with less memory: the content conversion in its own turn
 STAGE_SECONDS_SERIAL = [('verify', 0.2), ('unpack', 1.1), ('recover', 79.0), ('sanitize', 14.7), ('derive', 1.4),
-                        ('patch', 209.0), ('compile', 14.1), ('ilpp', 10.8), ('stubs', 2.6), ('content', 253.2),
-                        ('textures', 76.2), ('assemble', 19.9)]
+                        ('patch', 209.0), ('compile', 14.1), ('ilpp', 10.8), ('stubs', 2.6), ('burst', 18.0),
+                        ('content', 253.2), ('textures', 76.2), ('assemble', 19.9)]
 BESIDE_GB = 24            # convert.py CONTENT_BESIDE_GB
 # rl_build's own work around convert.py (hashing the inputs, the vendor folder, the APK copy and the key check)
 PRE_SECONDS, POST_SECONDS = 12.0, 15.0
@@ -76,6 +76,7 @@ STAGE_TEXT = {
     'verify': 'Checking your APK', 'unpack': 'Unpacking the game code', 'recover': 'Recovering the game code',
     'sanitize': 'Cleaning up the recovered code', 'derive': 'Reading the game tables', 'patch': 'Repairing the code',
     'compile': 'Compiling the game', 'ilpp': 'Post-processing the game code', 'stubs': 'Finishing the game code',
+    'burst': 'Compiling native Burst code',
     'content': "Converting the game's content", 'textures': 'Building the texture quality options',
     'assemble': 'Putting the game folder together',
 }
@@ -733,11 +734,22 @@ class Build:
             env['RECOMP_ALLOW_UNKNOWN_BUILD'] = '1'    # convert.py and convert_content.py do not refuse another build
         return env
 
+    def _burst_aot_available(self, tools):
+        t = load_json(tools, {}) if isinstance(tools, str) else {}
+        try:
+            sys.path.insert(0, RECOMP)
+            from recomplib import burst as B
+            return bool(B.find_bcl(unity_packages=(t or {}).get('unity_packages'), empty_player=self.rel('player')))
+        except Exception:  # noqa: BLE001
+            return False
+
     # -- the conversion
     def convert(self, tools, vendor):
         cmd = self.convert_program + [os.path.abspath(self.a.apk),
                '--data', os.path.abspath(self.a.data), '--work', self.work, '--out', self.game, '--tools', tools,
                '--empty-player', self.rel('player'), '--vendor', vendor]
+        if not getattr(self.a, 'no_burst_aot', False) and self._burst_aot_available(tools):
+            cmd += ['--ilpp-burst', 'aot', '--burst-aot', '--burst-target', getattr(self.a, 'burst_target', 'auto') or 'auto']
         if self.a.jobs:
             cmd += ['--content-jobs', str(self.a.jobs)]
         if self.a.rebuild:
@@ -938,6 +950,8 @@ def parse(argv):
     ap.add_argument('--jobs', type=int, help='content conversion workers (default: convert_content.py\'s)')
     ap.add_argument('--verify-release', action='store_true', help='hash every file of the release first')
     ap.add_argument('--rebuild', action='store_true', help='build again even when the stamp says it is current')
+    ap.add_argument('--no-burst-aot', action='store_true', help='skip native Burst AOT compilation even if bcl.exe is bundled')
+    ap.add_argument('--burst-target', default='auto', help='Burst CPU target (default: auto)')
     ap.add_argument('--any-build', action='store_true',
                     help='do not refuse game files of another build than the supported one (unsupported: the repairs '
                          'are made for that build\'s code, so the build may stop or the game may misbehave)')

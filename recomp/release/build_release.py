@@ -98,7 +98,7 @@ def sha256_file(p):
     return h.hexdigest()
 
 
-def copy_tree(src, dst, exclude=(), only=None):
+def copy_tree(src, dst, exclude=(), only=None, skip_pyc=True):
     """copy a folder; exclude: fnmatch patterns on any path part; only: top-level names to take"""
     n = 0
     for dp, dns, fns in os.walk(src):
@@ -107,11 +107,14 @@ def copy_tree(src, dst, exclude=(), only=None):
         if only and parts and parts[0] not in only:
             dns[:] = []
             continue
-        dns[:] = [d for d in dns if not any(fnmatch.fnmatch(d, x) for x in exclude) and d != '__pycache__']
+        if skip_pyc:
+            dns[:] = [d for d in dns if not any(fnmatch.fnmatch(d, x) for x in exclude) and d != '__pycache__']
+        else:
+            dns[:] = [d for d in dns if not any(fnmatch.fnmatch(d, x) for x in exclude)]
         for fn in fns:
             if only and not parts and fn not in only:
                 continue
-            if any(fnmatch.fnmatch(fn, x) for x in exclude) or fn.endswith('.pyc'):
+            if any(fnmatch.fnmatch(fn, x) for x in exclude) or (skip_pyc and fn.endswith('.pyc')):
                 continue
             q = os.path.join(dst, rel, fn) if parts else os.path.join(dst, fn)
             os.makedirs(os.path.dirname(q), exist_ok=True)
@@ -158,6 +161,10 @@ class Sources:
 def place_python(src, stage):
     dest = os.path.join(stage, 'python')
     pin = PINS['components']['python']
+    if 'python' in src.local and os.path.isdir(src.local['python']):
+        copy_tree(src.local['python'], dest, skip_pyc=False)
+        src.provenance['python'] = f'{src.local["python"]} (local folder)'
+        return dest
     if 'python' in src.standin:
         s = src.standin['python']
         src.used_standins['python'] = 'an installed Python ' + pin['version'] + ' (not the embeddable package)'
@@ -288,6 +295,10 @@ def site_packages_from_wheels(src, dest):
 def place_dotnet(src, stage):
     dest = os.path.join(stage, 'dotnet')
     pin = PINS['components']['dotnet']
+    if 'dotnet' in src.local and os.path.isdir(src.local['dotnet']):
+        copy_tree(src.local['dotnet'], dest)
+        src.provenance['dotnet'] = f'{src.local["dotnet"]} (local folder)'
+        return dest
     if 'dotnet' in src.standin:
         s = src.standin['dotnet']
         ver = pin['version']
@@ -314,11 +325,22 @@ def place_platform_tools(src, stage):
     """--platform-tools: Google's SDK Platform-Tools for Windows, only adb and what it needs, into platform-tools/
     (where recomp/headset.py looks first)"""
     pin = PINS['components']['platform-tools']
+    dest = os.path.join(stage, pin['dest'])
+    if 'platform-tools' in src.local and os.path.isdir(src.local['platform-tools']):
+        os.makedirs(dest, exist_ok=True)
+        for fn in PLATFORM_TOOLS_KEEP:
+            s = os.path.join(src.local['platform-tools'], fn)
+            if os.path.isfile(s):
+                shutil.copy2(s, os.path.join(dest, fn))
+        missing = [n for n in PLATFORM_TOOLS_KEEP[:3] if not os.path.isfile(os.path.join(dest, n))]
+        if missing:
+            raise SystemExit('platform-tools: local folder has no ' + ', '.join(missing))
+        src.provenance['platform-tools'] = f'{src.local["platform-tools"]} (local folder)'
+        return dest
     z = src.archive('platform-tools', pin['url'], pin['sha256'])
     if not z:
         raise SystemExit('platform-tools: ' + os.path.basename(pin['url']) + ' not in --cache; --fetch or --local '
                          'platform-tools=<the zip>')
-    dest = os.path.join(stage, pin['dest'])
     os.makedirs(dest)
     with zipfile.ZipFile(z) as zf:
         for n in zf.namelist():
@@ -424,6 +446,26 @@ def place_tools(src, stage):
     for name in ('com.unity.entities', 'com.unity.collections', 'com.unity.nuget.mono-cecil'):
         if not install(name):
             raise SystemExit(f'{name}: not in --bootstrap-cache / --cache')
+    if getattr(src.a, 'with_burst', False):
+        from recomplib import burst as RB
+        name = 'com.unity.burst'
+        dest = os.path.join(stage, *comps[name]['dest'].split('/'))
+        got = from_cache(name)
+        bsrc = src.local.get(name) if (name in src.local and os.path.isdir(src.local[name])) else (got[0] if got else None)
+        if bsrc:
+            n_files = RB.copy_burst_windows_x64(bsrc, dest)
+            if not n_files:
+                raise SystemExit(f'{name}: no Windows x64 Burst runtime files copied from {bsrc}')
+            src.provenance[name] = f'{TOOL_PINS[name].get("url", "")} (Windows x64 subset from {bsrc})'
+        else:
+            pin = TOOL_PINS[name]
+            z = src.archive(name, pin['url'], pin.get('sha256'))
+            if not z:
+                raise SystemExit(f'{name}: not in --bootstrap-cache / --cache (--with-burst)')
+            tmp_unpack = dest + '.unpack'
+            BS.extract(z, pin['kind'], tmp_unpack, pin.get('strip', ''))
+            RB.copy_burst_windows_x64(tmp_unpack, dest)
+            shutil.rmtree(tmp_unpack, ignore_errors=True)
     tools['unity_packages'] = 'tools/unity-packages'
     return tools
 
@@ -460,8 +502,32 @@ def place_vendor(src, stage):
     return dest
 
 
+def _doc_path(rel):
+    p = os.path.join(RECOMP, 'docs', rel)
+    return p if os.path.isfile(p) else os.path.join(ROOT, rel)
+
+
+def _allowlist_for_tree():
+    text = open(os.path.join(RECOMP, 'export', 'allowlist.txt'), encoding='utf-8').read()
+    if os.path.isdir(os.path.join(RECOMP, 'docs')):
+        return text
+    # Public repo layout already has LICENSE, NOTICE.md, README.md, docs/, torrents/, LICENSES/ in place.
+    repls = (
+        ('recomp/docs/LICENSE => LICENSE', 'LICENSE'),
+        ('recomp/docs/NOTICE.md => NOTICE.md', 'NOTICE.md'),
+        ('recomp/docs/README.md => README.md', 'README.md'),
+        ('recomp/docs/*.md => docs/', 'docs/*.md'),
+        ('recomp/docs/torrents/*.torrent => torrents/', 'torrents/*.torrent'),
+        ('recomp/docs/media/*.webp => docs/media/', 'docs/media/*.webp'),
+        ('also recomp/h3mod_LICENSE.txt => LICENSES/H3VR2-Mod-Manager-MIT.txt', 'LICENSES/H3VR2-Mod-Manager-MIT.txt'),
+    )
+    for old, new in repls:
+        text = text.replace(old, new)
+    return text
+
+
 def place_converter(stage):
-    rules = EXP.parse_allowlist(open(os.path.join(RECOMP, 'export', 'allowlist.txt'), encoding='utf-8').read())
+    rules = EXP.parse_allowlist(_allowlist_for_tree())
     plan = EXP.select(rules, EXP.candidates(ROOT))
     dest = os.path.join(stage, 'converter')
     for s, d in plan:
@@ -559,6 +625,7 @@ COMPONENT_OF = [   # path prefix in app/ -> component (first match)
     ('tools/rewind/', 'rewind'), ('tools/roslyn/', 'roslyn'), ('tools/netstandard-ref/', 'netstandard-ref'),
     ('tools/unity-packages/com.unity.entities/', 'com.unity.entities'),
     ('tools/unity-packages/com.unity.collections/', 'com.unity.collections'),
+    ('tools/unity-packages/com.unity.burst/', 'com.unity.burst'),
     ('tools/unity-packages/com.unity.nuget.mono-cecil/', 'com.unity.nuget.mono-cecil'),
     ('player/', 'empty-player'), ('vendor/', 'vendor'), ('platform-tools/', 'platform-tools'),
     ('', 'RETUBED (own files)'),
@@ -600,7 +667,7 @@ def write_notices(src, stage, a):
         'rewind-notice': keep(os.path.join(stage, 'tools', 'rewind', 'current', 'licenses', 'NOTICE.txt'), 'Rewind-NOTICE.txt'),
         'roslyn': keep(os.path.join(stage, *json.load(open(os.path.join(stage, 'release.json.tmp')))['tools']['roslyn'].split('/'), 'LICENSE.txt'), 'Roslyn-LICENSE.txt'),
         'ucl': keep(os.path.join(HERE, 'licenses', 'Unity-Companion-License-v1.4.txt'), 'Unity-Companion-License.txt'),
-        'mit': keep(os.path.join(RECOMP, 'docs', 'LICENSE'), 'RETUBED-LICENSE.txt'),
+        'mit': keep(_doc_path('LICENSE'), 'RETUBED-LICENSE.txt'),
         'platform-tools': keep(os.path.join(stage, 'platform-tools', 'NOTICE.txt'), 'platform-tools-NOTICE.txt'),
     }
     pk = os.path.join(stage, 'python_packages.json')
@@ -647,6 +714,9 @@ def write_notices(src, stage, a):
         pt = PINS['components']['platform-tools']
         rows.append(('Android SDK Platform-Tools (adb.exe, AdbWinApi.dll, AdbWinUsbApi.dll)', pt['version'],
                      'platform-tools/', pt['license'], texts['platform-tools'] or '-', src.provenance.get('platform-tools', '')))
+    burst_bundled = os.path.isdir(os.path.join(stage, 'tools', 'unity-packages', 'com.unity.burst'))
+    if burst_bundled:
+        rows.append(('com.unity.burst (AOT compiler and CodeGen)', TOOL_PINS['com.unity.burst']['version'], 'tools/unity-packages/com.unity.burst/', 'Unity Companion License', texts['ucl'], src.provenance.get('com.unity.burst', '')))
     for r in rows:
         r = r[:2] + (APP + '/' + r[2],) + r[3:]
         L.append('| ' + ' | '.join(str(x or '-') for x in r) + ' |')
@@ -658,8 +728,10 @@ def write_notices(src, stage, a):
         L.append(f'| {p["name"]} | {p["version"]} | {lic} |')
     L += ['', 'License files of the packages: ' + ', '.join(f'`{x}`' for x in lic_files[:400]), '',
           '## Not included', '', '- The headset maker\'s haptics library (`haptics_sdk.dll`): optional; downloaded from its maker during the',
-          '  build only when the player selects the option and so accepts its license agreement.',
-          '- com.unity.burst: its post-processor is not run by default; not shipped.', '- No game files, keys, or saves.']
+          '  build only when the player selects the option and so accepts its license agreement.']
+    if not burst_bundled:
+        L.append('- com.unity.burst: its post-processor is not run by default; not shipped.')
+    L.append('- No game files, keys, or saves.')
     if not os.path.isdir(os.path.join(stage, 'platform-tools')):
         L += ['- adb (Android SDK Platform-Tools): not shipped; the headset tool (RETUBED.exe --headset) tells the player',
               '  how to get it from Google and finds it in a platform-tools folder next to RETUBED.exe.']
@@ -834,6 +906,8 @@ def main(argv=None):
     ap.add_argument('--platform-tools', action=argparse.BooleanOptionalAction, default=True,
                     help="carry Google's adb in app/platform-tools/ for the headset tool (pinned; on by default, "
                          "--no-platform-tools leaves it out)")
+    ap.add_argument('--with-burst', action='store_true',
+                    help='bundle the Windows x64 com.unity.burst AOT compiler for native game jobs')
     ap.add_argument('--launcher-manifest-at-root', action='store_true',
                     help='also put recomplauncher.json at the top of the zip, next to RETUBED.exe (for when the '
                          'project is listed in RecompLauncher); by default it is only in app/')
@@ -870,8 +944,8 @@ def main(argv=None):
     json.dump(rel, open(os.path.join(stage, 'release.json.tmp'), 'w'), indent=1)
     compile_launcher(stage, tools, top)
     write_manifests(top, a)
-    shutil.copy2(os.path.join(RECOMP, 'docs', 'LICENSE'), os.path.join(stage, 'LICENSE'))
-    shutil.copy2(os.path.join(RECOMP, 'docs', 'NOTICE.md'), os.path.join(stage, 'NOTICE.md'))
+    shutil.copy2(_doc_path('LICENSE'), os.path.join(stage, 'LICENSE'))
+    shutil.copy2(_doc_path('NOTICE.md'), os.path.join(stage, 'NOTICE.md'))
     write_readme(top, a, src.used_standins)
     write_notices(src, stage, a)
     os.remove(os.path.join(stage, 'release.json.tmp'))
