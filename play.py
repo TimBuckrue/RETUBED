@@ -91,6 +91,14 @@ except Exception as e:
 player_tmp = os.path.join(content, 'player_tmp')
 os.makedirs(player_tmp, exist_ok=True)
 env['TMP'] = env['TEMP'] = player_tmp
+# RETUBED's OpenXR layer for the Vulkan start, by the launchers' rule (Quest Link / Air Link only, RETUBED_XR_LAYER=on|off
+# wins), when the build folder has it: recomp/player/xr_layer/build_xr_layer.py --out <tmp> --game <build folder>
+import importlib.util
+_spec = importlib.util.spec_from_file_location('retubed_launcher', os.path.join(ROOT, 'recomp', 'player', 'launcher.py'))
+_launcher = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_launcher)
+if _launcher.xr_layer_env(env, content, tag, folder=os.path.join(os.path.dirname(exe), _launcher.XR_LAYER_DIR)):
+    print('OpenXR layer for the Vulkan start: on, log', env['RETUBED_XR_LAYER_LOG'])
 cmd = [exe, '-force-vulkan', '-porttest-boot', '-porttest-content', content, '-footlong-content', content,
        '-logFile', log]
 if scene:

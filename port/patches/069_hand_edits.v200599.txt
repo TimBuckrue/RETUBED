@@ -1645,7 +1645,7 @@
 >>>>>>> NEW
 
 ### FILE: Footlong/Footlong/InteractionHand.cs
-<<<<<<< OLD-ANCHOR A1:2608:2:0:208:00b2228a3595d983:8a84f669f8e08dcab55d030d:4e14b714a75c79992c1a50bc
+<<<<<<< OLD-ANCHOR A1:2608:2:0:208:518e14ca6d7ed0f8:b2d93a53ebf27b3e1c4ab04d:a51855dffd554559a07f422b
 # anchor: 2 line(s) of InteractionHand.cs, CG_PlayHapticTaps_d__147.ApplyHandRotationOffsetSetting
 =======
 			Quaternion localRotation = Footlong.PortCompat.PortCompat.QuaternionFromEulerRad(new Vector3(0f, ((xRHand == Input.XRHand.Left) ? 0.08726646f : -0.08726646f) /* REPAIRED (port/REPAIRS.md #069, v200584): a 2-float constant table in libil2cpp.so (-5, +5 degrees), indexed by (hand == Left) */));
@@ -2047,7 +2047,7 @@
 >>>>>>> NEW
 
 ### FILE: Footlong/Footlong/MeleeWeapon.cs
-<<<<<<< OLD-ANCHOR A1:380:6:0:191:81bd79de5296bfed:43979197ab5e039db65856df:02f17dc206ab5377c940fa7f
+<<<<<<< OLD-ANCHOR A1:388:6:0:191:81bd79de5296bfed:43979197ab5e039db65856df:02f17dc206ab5377c940fa7f
 # anchor: 6 line(s) of MeleeWeapon.cs, AutoAimParams.OnCollisionEnter
 =======
 			float damageMultiplier = 0f;
@@ -2056,32 +2056,33 @@
 >>>>>>> NEW
 
 ### FILE: Footlong/Footlong/MeleeWeapon.cs
-<<<<<<< OLD-ANCHOR A1:476:12:0:510:da5b0ea50dbb6fa9:eb569da2a3ad3ccff782d0c6:c016f048f97e0faf1ff16118
+<<<<<<< OLD-ANCHOR A1:511:12:0:556:5da44a3bdae01249:d730171c38024710435a2af8:d5a2b2cb7a13b08bdf3ecd49
 # anchor: 12 line(s) of MeleeWeapon.cs, AutoAimParams.OnCollisionEnter
 =======
-			// REPAIRED (port/REPAIRS.md #069): the BluntHitSummary (336 bytes in v200596, which dropped its impulse field;
-			// 344 before) was built in the frame (Memset/Memcpy) from the values read here, in field order. v200596:
-			// num24 = |contact normal . relativeVelocity| and the factor is 1.5 (was impulse / smaller mass and 10).
-			// soundClass is left as the Memset made it (0, Small): the machine code (v200584 and v200596) never stores
-			// it here - the v200584 repair's `soundClass = bluntSoundClass` was an inference
-			BluntHitSummary bluntHitSummary = new BluntHitSummary
-			{
-				source = GetDamageSource(),
-				rigidbody = Rigidbody,
-				collider = contactPoint.thisCollider,
-				hitCollider = contactPoint.otherCollider,
-				position = contactPoint.point,
-				normal = contactPoint.normal,
-				relativeVelocity = collision.relativeVelocity,
-				strength = ((float)System.Math.Sqrt(num24 + 1f + -0.5f) + -1f) * 1.5f * damageMultiplier
-			};
+						// REPAIRED (port/REPAIRS.md #069): the BluntHitSummary (336 bytes in v200596 and v200599, which dropped its impulse
+						// field; 344 before) was built in the frame (Memset/Memcpy) from the values read here, in field order. v200596:
+						// num24 = |contact normal . relativeVelocity| and the factor is 1.5 (was impulse / smaller mass and 10). v200599:
+						// the same summary, built after the game's own log line of the hit (machine code 0x4E82F68 Debug.Log, 0x4E82F7C
+						// the Memset). soundClass is left as the Memset made it (0, Small): the machine code (v200584 to v200599) never
+						// stores it here - the v200584 repair's `soundClass = bluntSoundClass` was an inference
+						BluntHitSummary bluntHitSummary = new BluntHitSummary
+						{
+							source = GetDamageSource(),
+							rigidbody = Rigidbody,
+							collider = contactPoint.thisCollider,
+							hitCollider = contactPoint.otherCollider,
+							position = contactPoint.point,
+							normal = contactPoint.normal,
+							relativeVelocity = collision.relativeVelocity,
+							strength = ((float)System.Math.Sqrt(num24 + 1f + -0.5f) + -1f) * 1.5f * damageMultiplier
+						};
 >>>>>>> NEW
 
 ### FILE: Footlong/Footlong/MeleeWeapon.cs
-<<<<<<< OLD-ANCHOR A1:563:3:0:119:01287592cfe47473:bab175d34e7e6b90b043fedc:b7fd9654f538b19f5b300bf5
+<<<<<<< OLD-ANCHOR A1:599:3:0:125:85b0afd1a8faf217:57ff260edca114ebe4c02b6c:2151203b11013d3c570bb2ff
 # anchor: 3 line(s) of MeleeWeapon.cs, AutoAimParams.OnCollisionEnter
 =======
-							getBluntHit.BluntHit(bluntHitSummary); // REPAIRED (port/REPAIRS.md #069)
+										getBluntHit.BluntHit(bluntHitSummary); // REPAIRED (port/REPAIRS.md #069)
 >>>>>>> NEW
 
 ### FILE: Footlong/Footlong/MenuLinkedObjectController.cs
@@ -5296,10 +5297,10 @@ namespace Footlong.VendOS.Easing
 >>>>>>> NEW
 
 ### FILE: Footlong.Ballistics/Footlong/Ballistics/McDrag.cs
-<<<<<<< OLD-ANCHOR A1:205:2:0:91:afa321cdbf3734d9:e6f7bd2f3dd9bc59cd174205:e10f9caecef2c2538ab39c61
+<<<<<<< OLD-ANCHOR A1:205:2:0:91:9b624dbeed2c2145:673c1e755138a13fadcf39f1:a8e411f261c107471f58e582
 # anchor: 2 line(s) of McDrag.cs, McDrag.EvaluateDragCoefficient
 =======
-			int value4 = BitConverter.SingleToInt32Bits((num2 < 1f) ? 0.0531f : 0.0345f); // REPAIRED (port/REPAIRS.md #069, v200584): a 2-entry constant table in libil2cpp.so (VA 26933504 in v200596, 26921232 in v200584: 0.0345, 0.0531), indexed by Mach < 1
+			int value4 = BitConverter.SingleToInt32Bits((num2 < 1f) ? 0.0531f : 0.0345f); // REPAIRED (port/REPAIRS.md #069, v200584): a 2-entry constant table in libil2cpp.so (VA 26933696 in v200599, 26933504 in v200596, 26921232 in v200584: 0.0345, 0.0531), indexed by Mach < 1
 >>>>>>> NEW
 
 ### FILE: Footlong.Ballistics/Footlong/Ballistics/ProjectileInitSystem.cs

@@ -4,8 +4,10 @@ For developers. RETUBED supports one build of the game at a time (`recomp/suppor
 the recovered source changes, so the repairs have to be replayed and checked against it. This is the order of work,
 what each step tells you, and where a mistake stays quiet.
 
-It has been done twice: v200584 to v200596 (2026-12-10, a patch: 68 source files changed, 5 added, 1 removed; done
-in an afternoon with the tools in `_analysis/tools/newbuild/`, record in `port/REPAIRS.md`), and before that
+It has been done three times: v200596 to v200599 (2026-12-17, a small patch: 3 source files changed, one of them
+with new logic, melee hits once per collider per physics step), v200584 to v200596 (2026-12-10, a patch: 68 source
+files changed, 5 added, 1 removed, done in an afternoon with the tools in `_analysis/tools/newbuild/`, record in
+`port/REPAIRS.md`), and before that
 v200551 to v200584 (2026-12-06, a firearm-handling rework, new enemies, and props; 185 source
 files changed, 19 added, 3 removed). The record of that move is in `port/REPAIRS.md`, "Game builds".
 
@@ -56,7 +58,7 @@ files changed, 19 added, 3 removed). The record of that move is in `port/REPAIRS
 
 6. **Find the repairs that went quiet.** This is the step that did not exist for the last move.
 
-       python recomp/dev/patch_effects.py recomp/dev/baselines/patch_effects.v200596.json _analysis/<build>/patch_effects.json
+       python recomp/dev/patch_effects.py recomp/dev/baselines/patch_effects.v200599.json _analysis/<build>/patch_effects.json
 
    The baseline is what every patch did on the build that works: the files it changed and what it printed. The
    comparison lists, worst first, the patches that failed, did nothing, skipped, touched fewer files, or printed

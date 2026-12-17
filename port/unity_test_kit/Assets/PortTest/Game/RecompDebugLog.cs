@@ -42,7 +42,22 @@ namespace PortTest
     //          (RecompTrackingGuard: XR start, first valid head pose, tracking origin events, an upside-down space turned
     //          upright, a head tilted over 60 degrees from the tracking space's up for over a second; the full state is
     //          its "[Recomp] tracking:" LOG line, which the game's own log has too)
-    //   SHOT   a shot from a player's firearm (at most 20 lines a second; the rest are counted in HB)
+    //   SHOT   a shot from a player's firearm (at most 20 lines a second; the rest are counted in HB), and under it the
+    //          muzzle light that shot asked for (port/REPAIRS.md #573): made, held off by -no-muzzle-flash, or none
+    //          (intensity 0 or below), with its intensity, range, and duration
+    //   ESHOT  a shot by anyone else, from the same places the game's own records see it: a Sosig's gun
+    //          (PortGameEvents.Shot from SosigGun.TryToFire, #401: the Sosig holding it, the gun and its item, the muzzle)
+    //          and every other shooter the game counts with EventTracker.Track(Shoot) (TurretBase.Fire: the turret,
+    //          its current muzzle); with the distance to the player's head and, under it, the muzzle light that shot
+    //          asked for, as for SHOT. At most 20 lines a second; the rest are counted in HB and said in one line.
+    //          Observers only: a port event (#401) and a listener on the game's own EventTracker.OnEventTracked
+    //          (UnityEvent), added only here; no game code changes for it, and a normal start has neither listener.
+    //   XR     a VR runtime or graphics device line of the engine log (the OpenXR plug-in's native "[XR]" errors,
+    //          session state changes, "Unrecoverable", XR_ERROR_, device removed or lost, VK_ERROR_), mirrored by the
+    //          watchdog thread with this log's own time (read every 100 ms: also during a stall). The plug-in writes
+    //          those lines straight to the engine log, never through Unity's log callback (see RecompXrLossGuard),
+    //          so the file is read; a line Unity's callback already gave (an ERR / WRN line here) is not repeated.
+    //          Lines already in the engine log when this log opened say "(before this log)". At most 20 a second.
     //   LOG / WRN / ERR / EXC / AST   every Unity message, from any thread, with stack traces for the last four (one
     //          stack trace is written once; later ones that are the same name its number)
     // The file is written line by line and handed to Windows after every line (a killed or frozen game loses nothing);
@@ -109,7 +124,7 @@ namespace PortTest
         static double mainSum, mainMax, loopSum, loopMax;
         static int busyFrames;
         static volatile bool quitting;
-        static int playerShots, sosigShots, explosions, shotLines;
+        static int playerShots, sosigShots, explosions, shotLines, lightLines;
         static int gcBase;
 
         // ---- counts, one probe per frame after a heartbeat
@@ -172,8 +187,9 @@ namespace PortTest
             }
             Safe(Header, "header");
             Safe(Hook, "hooks");
+            Safe(() => engineTail = new Tail(Application.consoleLogPath, "engine log"), "engine log reader");
             Raw(HeaderEnd);
-            Raw("lines: <local time> f<frame> <kind> <text>; kinds: HB heartbeat (1/s), STALL watchdog, SLOW frame over 50 ms, EV event, SHOT player shot, ESHOT a shot by anyone else, HIT / DMG / DIE the player hit, damaged, killed, LOG/WRN/ERR/EXC/AST Unity messages");
+            Raw("lines: <local time> f<frame> <kind> <text>; kinds: HB heartbeat (1/s), STALL watchdog, SLOW frame over 50 ms, EV event, SHOT player shot (and its muzzle light), ESHOT a shot by anyone else (a Sosig, a turret; and its muzzle light), HIT / DMG / DIE the player hit, damaged, killed, XR a VR runtime or graphics device line of the engine log, LOG/WRN/ERR/EXC/AST Unity messages");
             watchdog = new Thread(Watch) { IsBackground = true, Name = "RETUBED debug watchdog", Priority = System.Threading.ThreadPriority.AboveNormal };
             watchdog.Start();
             var go = new GameObject("Recomp.DebugLog");
@@ -322,6 +338,7 @@ namespace PortTest
                     else sb.Append("\nstack trace #").Append(id).Append(":\n").Append(stackTrace.TrimEnd());
                 }
                 Line(kind, sb.ToString());
+                if (condition != null && IsXrOrDeviceLine(condition)) NoteManaged(condition);
                 if (type != LogType.Log) lastProblem = Now() + " " + kind + " " + (condition != null && condition.Length > 200 ? condition.Substring(0, 200) + "..." : condition);
             }
             catch (Exception) { }
@@ -350,6 +367,7 @@ namespace PortTest
             Application.quitting += () => Guard(Quit);
             QualitySettings.activeQualityLevelChanged += (a, b) => Guard(() => Event($"quality level {a} -> {b} ({Try(() => QualitySettings.names[b], "?")})"));
             Footlong.PortCompat.PortGameEvents.Shot += OnShot;
+            Footlong.PortCompat.PortMuzzleLight.Requested += OnLightFlash;
             Footlong.PortCompat.PortGameEvents.Explosion += (p, src) => Guard(() =>
             {
                 explosions++;
@@ -430,20 +448,136 @@ namespace PortTest
                     string text = $"'{gun.name}' ({gun.GetType().Name}, {(held ? "held" : "not held")}) at {V(p)}";
                     lastShotText = text;
                     Interlocked.Exchange(ref lastShotTicks, Stopwatch.GetTimestamp());
-                    if (shotLines++ < 20) Line("SHOT", text);
+                    bool write = shotLines++ < 20;
+                    if (write) Line("SHOT", text);
+                    PendingShot("SHOT", write);
                 }
                 else
                 {
-                    // anyone else's shot (a Sosig's gun): written at once, not only counted, so the last moment before a
-                    // freeze is on disk (up to 40 lines a second)
+                    // anyone else's shot (a Sosig's gun; a test raising the event with no source): written at once, not
+                    // only counted, so the last moment before a freeze is on disk
                     sosigShots++;
-                    if (enemyShotLines++ < 40)
-                    {
-                        Vector3 head = PlayerHead();
-                        string who = src != null ? src.GetType().Name + " '" + src.name + "'" : "?";
-                        Line("ESHOT", $"{who} at {V(p)}, {Vector3.Distance(p, head):0.0} m from the player's head");
-                    }
+                    EnemyShot(src is SosigGun sg ? SosigGunText(sg) : src != null ? src.GetType().Name + " '" + src.name + "'" : "? (no source)", p);
                 }
+            }
+            catch (Exception) { }
+        }
+
+        // ---- shots by anyone else (ESHOT)
+        static int enemyLightLines, otherShots;
+        static object lastTracked;
+        static int lastTrackedFrame = -1;
+        static object hookedTracker;
+        static FieldInfo trackerField, turretMuzzles, turretCounter, muzzleTransform;
+
+        static void EnemyShot(string who, Vector3 p)
+        {
+            bool write = enemyShotLines++ < 20;
+            if (write)
+            {
+                Vector3 head = PlayerHead();
+                Line("ESHOT", $"{who} at {V(p)}, {Vector3.Distance(p, head):0.0} m from the player's head");
+            }
+            PendingShot("ESHOT", write);
+        }
+
+        // "Sosig 'name' with SosigGun 'gun' (item 'def')", or the gun alone when no Sosig holds it (the player can)
+        static string SosigGunText(SosigGun g)
+        {
+            string gun = $"SosigGun '{g.name}'";
+            string item = Try(() => g.Holdable != null && g.Holdable.Def != null ? " (item '" + g.Holdable.Def.name + "')" : "", "");
+            Sosig sosig = Try(() =>
+            {
+                var hand = g.Holdable != null ? g.Holdable.heldBy : null;
+                return hand != null && hand.hands != null ? hand.hands.sosig : null;
+            }, (Sosig)null);
+            return sosig != null ? $"Sosig '{sosig.name}' with {gun}{item}" : $"{gun}{item} (not held by a Sosig)";
+        }
+
+        // the game's EventTracker: subscribed again when a new one appears (read through its stored instance)
+        static void HookTracker()
+        {
+            if (trackerField == null) trackerField = typeof(Singleton<EventTracker>).GetField("_instance", Any);
+            var t = trackerField?.GetValue(null) as EventTracker;
+            if (t == null || ReferenceEquals(t, hookedTracker)) return;
+            hookedTracker = t;
+            try { t.OnEventTracked.AddListener(OnTracked); }
+            catch (Exception e) { Event("EventTracker not hooked: " + e.GetType().Name); }
+        }
+
+        // EventTracker.Track(Shoot, source): every shooter the game counts. The player's guns (FirearmBase) and the Sosigs'
+        // (SosigGun) come through PortGameEvents.Shot already; a turret calls it once per projectile, so one line per
+        // shooter and frame. WorkOrderManager counts a "Shoot" event that is no shot.
+        static void OnTracked(EventTracker.EventType type, object source, object[] args)
+        {
+            try
+            {
+                if (type != EventTracker.EventType.Shoot || source is FirearmBase || source is SosigGun) return;
+                var c = source as Component;
+                if (c == null || c.GetType().Name == "WorkOrderManager") return;
+                if (ReferenceEquals(source, lastTracked) && lastTrackedFrame == Time.frameCount) return;
+                lastTracked = source;
+                lastTrackedFrame = Time.frameCount;
+                otherShots++;
+                if (c is TurretBase turret) EnemyShot($"turret {turret.GetType().Name} '{turret.name}' with its own gun", TurretMuzzle(turret));
+                else EnemyShot($"{c.GetType().Name} '{c.name}'", c.transform.position);
+            }
+            catch (Exception) { }
+        }
+
+        // the muzzle the turret fires from now (TurretBase.Fire has just advanced muzzleCounter), else the turret
+        static Vector3 TurretMuzzle(TurretBase t)
+        {
+            try
+            {
+                if (turretMuzzles == null)
+                {
+                    turretMuzzles = typeof(TurretBase).GetField("muzzles", Any);
+                    turretCounter = typeof(TurretBase).GetField("muzzleCounter", Any);
+                }
+                var arr = turretMuzzles?.GetValue(t) as Array;
+                int i = turretCounter != null ? (int)turretCounter.GetValue(t) : 0;
+                if (arr != null && i >= 0 && i < arr.Length && arr.GetValue(i) is object m)
+                {
+                    if (muzzleTransform == null) muzzleTransform = m.GetType().GetField("transform", Any);
+                    if (muzzleTransform?.GetValue(m) is Transform tr && tr != null) return tr.position;
+                }
+            }
+            catch (Exception) { }
+            return t.transform.position;
+        }
+
+        // the shot whose muzzle light comes next: a shot asks MuzzleFlashManager for its light flash in the same call,
+        // after the shot is raised (FirearmBase.Fire and SosigGun.TryToFire raise it with the sound, TurretBase.Fire's
+        // EventTracker call comes before its sound; each then makes the muzzle flash), so the next light flash of the
+        // same frame, before another shot, is this shot's
+        static int pendingFrame = -1;
+        static string pendingKind;
+        static bool pendingWritten;
+
+        static void PendingShot(string kind, bool written)
+        {
+            pendingFrame = Time.frameCount;
+            pendingKind = kind;
+            pendingWritten = written;
+        }
+
+        // written under that shot's SHOT or ESHOT line, once per shot (a shot whose line was not written: not either)
+        static void OnLightFlash(Vector3 p, float intensity, float radius, float duration)
+        {
+            try
+            {
+                if (pendingFrame != Time.frameCount) return;
+                pendingFrame = -1;
+                string kind = pendingKind;
+                if (!pendingWritten) return;
+                if (kind == "SHOT" ? lightLines++ >= 20 : enemyLightLines++ >= 20) return;
+                string values = $"intensity {intensity.ToString("0.###", CultureInfo.InvariantCulture)}, range {radius.ToString("0.##", CultureInfo.InvariantCulture)} m, " +
+                                $"{duration.ToString("0.###", CultureInfo.InvariantCulture)} s";
+                string what = !(intensity > 0f && radius > 0f && duration > 0f) ? "none (the game makes no light at 0 or below): " + values
+                    : Footlong.PortCompat.PortMuzzleLight.Off ? "held off by -no-muzzle-flash; it would have had " + values
+                    : "made: " + values;
+                Line(kind, "muzzle light of the shot above: " + what);
             }
             catch (Exception) { }
         }
@@ -570,6 +704,8 @@ namespace PortTest
             sb.Append($"run in background {Application.runInBackground}; target frame rate {Application.targetFrameRate}\n");
             sb.Append("Recomp settings: ").Append(Try(() => JsonUtility.ToJson(RecompSettings.Current), "?")).Append('\n');
             sb.Append("mods: ").Append(Try(() => Mods(gameDir), "?")).Append('\n');
+            sb.Append("muzzle flash light: ").Append(Try(() => Footlong.PortCompat.PortMuzzleLight.Off ? "OFF for this start (-no-muzzle-flash)" : "on, as in the game", "?")).Append('\n');
+            sb.Append("light limits: ").Append(Try(() => RecompLightLimits.HeaderText(), "?")).Append('\n');
             Raw(sb.ToString().TrimEnd('\n'));
         }
 
@@ -685,6 +821,7 @@ namespace PortTest
                 try
                 {
                     Thread.Sleep(50);
+                    try { MirrorEngineLog(); } catch (Exception) { }
                     long now = Stopwatch.GetTimestamp();
                     long last = Interlocked.Read(ref progressTicks);
                     if (!stalled)
@@ -729,6 +866,151 @@ namespace PortTest
             }
         }
 
+        // ============================================================================================ the engine log's XR lines
+        // (the watchdog thread) The OpenXR plug-in writes its "[XR]" lines straight into the engine log; they never reach
+        // Application.logMessageReceivedThreaded (RecompXrLossGuard's notes). So the engine log is read as it grows, every
+        // 100 ms, and its VR runtime and graphics device lines are written here as "XR". A line is held until the next
+        // read, so that Unity's callback (which runs right after the engine writes a managed message) has had its turn:
+        // a line it gave already (an ERR / WRN / LOG line here) is not written twice.
+        const int MirrorEveryMs = 100, MirrorPerSecond = 20, MirrorReadMost = 4 << 20;
+        static Tail engineTail;
+        internal static string TestExtraTailPath;            // the self-test: a made-up engine log read beside the real one
+        static Tail extraTail;
+        static long mirrorNext, mirrorSecond;
+        static int mirrorLines, mirrorDropped;
+        static readonly Dictionary<string, long> managedXr = new Dictionary<string, long>();
+        static readonly System.Text.RegularExpressions.Regex EngineStamp =
+            new System.Text.RegularExpressions.Regex(@"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}[:][0-9]{2}[:][0-9]{2}[.][0-9]{3}Z[|](0x[0-9A-Fa-f]+[|])?");
+
+        sealed class Tail
+        {
+            public readonly string Path, Label;
+            public long Pos;
+            public bool First = true;
+            public readonly List<byte> Rest = new List<byte>();
+            public readonly List<(string text, string key)> Held = new List<(string, string)>();
+            public Tail(string path, string label) { Path = path; Label = label; }
+        }
+
+        static bool Has(string s, string what) => s.IndexOf(what, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        // VR runtime and graphics device lines only (not the whole engine log)
+        internal static bool IsXrOrDeviceLine(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            if (s.IndexOf("[XR]", StringComparison.Ordinal) >= 0)
+                return Has(s, "error") || Has(s, "warn") || Has(s, "fail") || Has(s, "unrecoverable") || Has(s, "lost") ||
+                       Has(s, "LOSS_PENDING") || Has(s, "STOPPING") || Has(s, "EXITING") || Has(s, "SESSION_STATE") || Has(s, "session state");
+            return Has(s, "XR_ERROR_") || Has(s, "Unrecoverable runtime") || Has(s, "DXGI_ERROR") || Has(s, "DEVICE_REMOVED") ||
+                   Has(s, "DEVICE_HUNG") || Has(s, "DEVICE_RESET") || Has(s, "device removed") || Has(s, "device lost") ||
+                   Has(s, "device hung") || Has(s, "VK_ERROR_") || Has(s, "out of video memory") || Has(s, "GPU crash");
+        }
+
+        static string FirstLine(string s)
+        {
+            int nl = s.IndexOf('\n');
+            return (nl >= 0 ? s.Substring(0, nl) : s).TrimEnd('\r', ' ');
+        }
+
+        // a managed message of that kind (any thread): its engine log copy is not written again
+        static void NoteManaged(string condition)
+        {
+            lock (managedXr)
+            {
+                if (managedXr.Count > 512) managedXr.Clear();
+                managedXr[FirstLine(condition)] = Stopwatch.GetTimestamp();
+            }
+        }
+
+        static bool WasManaged(string key)
+        {
+            lock (managedXr)
+            {
+                if (!managedXr.TryGetValue(key, out long t)) return false;
+                managedXr.Remove(key);              // once: a later line of the same text from the plug-in is its own
+                return Stopwatch.GetTimestamp() - t < 60 * Stopwatch.Frequency;
+            }
+        }
+
+        static void MirrorEngineLog()
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (now < mirrorNext) return;
+            mirrorNext = now + MirrorEveryMs * Stopwatch.Frequency / 1000;
+            if (now - mirrorSecond >= Stopwatch.Frequency)
+            {
+                if (mirrorDropped > 0)
+                    Line("XR", $"({mirrorDropped} more VR runtime and graphics device lines of the engine log in the last second, not listed)");
+                mirrorSecond = now;
+                mirrorLines = mirrorDropped = 0;
+            }
+            string extra = TestExtraTailPath;
+            if (extra == null) extraTail = null;
+            else if (extraTail == null || extraTail.Path != extra) extraTail = new Tail(extra, "test file");
+            try { if (engineTail != null) ReadTail(engineTail); } catch (Exception) { }
+            try { if (extraTail != null) ReadTail(extraTail); } catch (Exception) { }
+        }
+
+        static void ReadTail(Tail t)
+        {
+            // the lines held at the last read, unless Unity's callback has given them since
+            foreach (var (text, key) in t.Held)
+            {
+                if (WasManaged(key)) continue;
+                if (mirrorLines++ < MirrorPerSecond) Line("XR", text);
+                else mirrorDropped++;
+            }
+            t.Held.Clear();
+            if (string.IsNullOrEmpty(t.Path)) return;
+            byte[] buf;
+            bool before = t.First;
+            t.First = false;
+            using (var s = new FileStream(t.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                long len = s.Length;
+                if (len < t.Pos) { t.Pos = 0; t.Rest.Clear(); }          // a new file of the same name
+                if (len == t.Pos) return;
+                if (len - t.Pos > MirrorReadMost)
+                {
+                    Line("XR", $"({(len - t.Pos - MirrorReadMost) >> 10} KB of the {t.Label} not read for VR lines: it grew too fast)");
+                    t.Pos = len - MirrorReadMost;
+                    t.Rest.Clear();
+                }
+                s.Seek(t.Pos, SeekOrigin.Begin);
+                buf = new byte[len - t.Pos];
+                int got = 0;
+                while (got < buf.Length)
+                {
+                    int n = s.Read(buf, got, buf.Length - got);
+                    if (n <= 0) break;
+                    got += n;
+                }
+                t.Pos += got;
+                if (got < buf.Length) Array.Resize(ref buf, got);
+            }
+            int start = 0;
+            for (int i = 0; i < buf.Length; i++)
+            {
+                if (buf[i] != (byte)'\n') continue;
+                string line;
+                if (t.Rest.Count > 0)
+                {
+                    for (int k = start; k < i; k++) t.Rest.Add(buf[k]);
+                    line = Encoding.UTF8.GetString(t.Rest.ToArray());
+                    t.Rest.Clear();
+                }
+                else line = Encoding.UTF8.GetString(buf, start, i - start);
+                start = i + 1;
+                line = line.TrimEnd('\r');
+                if (line.Length > 2000) line = line.Substring(0, 2000) + "...";
+                if (!IsXrOrDeviceLine(line)) continue;
+                string key = EngineStamp.Replace(line, "").TrimEnd(' ');
+                t.Held.Add(((before ? "(before this log) " : "") + t.Label + ": " + line, key));
+            }
+            if (t.Rest.Count < (1 << 16))
+                for (int k = start; k < buf.Length; k++) t.Rest.Add(buf[k]);
+        }
+
         // ============================================================================================ the frame (main thread)
         internal static long Mark(int ph)
         {
@@ -750,7 +1032,7 @@ namespace PortTest
         {
             long now = Stopwatch.GetTimestamp();
             frame = Time.frameCount;
-            if ((frame & 15) == 0) HookPlayer();
+            if ((frame & 15) == 0) { HookPlayer(); HookTracker(); }
             if (frameStart != 0)
             {
                 double f = Stopwatch.Frequency / 1000.0;
@@ -1030,12 +1312,14 @@ namespace PortTest
             sb.Append("; sosigs ").Append(sosigs).Append(", projectiles ").Append(projectiles).Append(" (ECS entities ").Append(entities)
               .Append("), particle systems playing ").Append(particlesPlaying).Append(" (").Append(particleCount).Append(" particles), lights ").Append(lights)
               .Append(" (").Append(shadowLights).Append(" with shadows), sound channels ").Append(fmodChannels).Append(" (").Append(fmodReal).Append(" real)");
-            sb.Append("; shots: player ").Append(playerShots).Append(", Sosigs ").Append(sosigShots).Append(", explosions ").Append(explosions);
+            sb.Append("; shots: player ").Append(playerShots).Append(", Sosigs ").Append(sosigShots).Append(", turrets and others ").Append(otherShots)
+              .Append(", explosions ").Append(explosions);
             sb.Append("; XR ").Append(SessionName(lastSessionState)).Append(lastDisplay ? " display on" : " display off");
             sb.Append(", paused ").Append(Pause.IsPaused).Append(", focus ").Append(focused);
             var spec = RecompSpectatorCamera.Instance;
             sb.Append(", spectator ").Append(spec != null && spec.Active ? "on" : "off");
             try { RecompXrFrameStats.AppendHeartbeat(sb, framesInSecond); } catch (Exception) { }
+            try { RecompLightLimits.AppendHeartbeat(sb); } catch (Exception) { }
             if (Screen.width != lastScreenW || Screen.height != lastScreenH || XRSettings.eyeTextureWidth != lastEyeW || XRSettings.eyeTextureHeight != lastEyeH)
             {
                 if (lastScreenW != 0) Event($"resolution: window {lastScreenW}x{lastScreenH} -> {Screen.width}x{Screen.height}, eye texture {lastEyeW}x{lastEyeH} -> {XRSettings.eyeTextureWidth}x{XRSettings.eyeTextureHeight}");
@@ -1043,12 +1327,13 @@ namespace PortTest
             }
             Line("HB", sb.ToString());
             if (playerShots > 20) Line("SHOT", $"({playerShots - 20} more player shots in this second, not listed)");
+            if (enemyShotLines > 20) Line("ESHOT", $"({enemyShotLines - 20} more shots by others in this second, not listed)");
             gcBase = gc;
             framesInSecond = slow20 = slow50 = 0;
             minMs = double.MaxValue; maxMs = sumMs = 0;
             cpuSum = cpuMax = gpuSum = gpuMax = presentSum = renderThreadSum = 0; timingFrames = 0;
             mainSum = mainMax = loopSum = loopMax = 0; busyFrames = 0;
-            playerShots = sosigShots = explosions = shotLines = enemyShotLines = hitLines = 0;
+            playerShots = sosigShots = otherShots = explosions = shotLines = lightLines = enemyShotLines = enemyLightLines = hitLines = 0;
         }
 
         static string V(Vector3 v) => $"({v.x:0.0}, {v.y:0.0}, {v.z:0.0})";
@@ -1070,6 +1355,14 @@ namespace PortTest
     // threshold of 0 (TestFullFraction), exactly once in the debug log and in the engine log, after the start line; and
     // the line after a graphics change: Anti-Aliasing changed and set back within a few frames (never saved) gives one
     // "Graphics memory after Anti-Aliasing <the value it had>" line in the engine log.
+    // Shots by others (ESHOT): made-up shooters, inactive objects whose own code never runs, raised through the paths
+    // the game's shots take: a SosigGun through PortGameEvents.RaiseShot (#401's call in SosigGun.TryToFire) with the
+    // light flash a shot asks for (MuzzleFlashManager.CreateLightFlash, intensity above 0: "made"); a turret through
+    // the game's EventTracker.Track(Shoot), twice in one frame as TurretBase.Fire does per projectile (one line), with
+    // a light flash of intensity 0 ("none"); 25 SosigGun shots in one frame (20 lines, then the heartbeat's "more
+    // shots by others" line). The XR mirror: a made-up engine log beside the debug log (TestExtraTailPath) gets an
+    // OpenXR error line, a harmless [XR] line, and an unrelated line: only the error comes into the debug log as XR,
+    // once; a warning through Unity's own log with [XR] in it is its WRN line only, not repeated from the real engine log.
     //   [PortTest] debuglog: N passed, M failed      (selftest.py's "debuglog" probe)
     public sealed class RecompDebugLogCheck : MonoBehaviour
     {
@@ -1095,7 +1388,83 @@ namespace PortTest
             Thread.Sleep(StallMs);
             Log("the deliberate stall is over");
             for (float until = Time.realtimeSinceStartup + 4f; Time.realtimeSinceStartup < until;) yield return null;
+            yield return ShotsAndXr();
             Check();
+        }
+
+        public const string FakeGun = "PortTest made-up enemy gun", FakeTurret = "PortTest made-up turret";
+        public const string FakeXrError = "[XR] [4242] [12:00:00.000][Error  ] xrEndFrame: XR_ERROR_RUNTIME_FAILURE (made up by the self-test)";
+        public const string FakeXrHarmless = "[XR] [4242] [12:00:00.001][Info   ] made up by the self-test, nothing wrong";
+        public const string FakeOther = "made up by the self-test: an engine line that is not about VR";
+        public const string ManagedXr = "[XR] made-up warning through Unity's own log: XR_ERROR_VALIDATION_FAILURE (self-test)";
+        string shotsNote = "", xrPath;
+        int floodShots;
+
+        System.Collections.IEnumerator ShotsAndXr()
+        {
+            GameObject holder = null;
+            try
+            {
+                holder = new GameObject("PortTest.DebugLogShooters");
+                holder.SetActive(false);                       // the components' own Awake / Start never run
+                var gunGo = new GameObject(FakeGun);
+                gunGo.transform.SetParent(holder.transform, false);
+                gunGo.transform.position = new Vector3(1f, 1.5f, 6f);
+                var gun = gunGo.AddComponent<SosigGun>();
+                var turretGo = new GameObject(FakeTurret);
+                turretGo.transform.SetParent(holder.transform, false);
+                turretGo.transform.position = new Vector3(-2f, 3f, 8f);
+                var turret = turretGo.AddComponent<TurretFloorCeiling>();
+                var mgr = FindFirstObjectByType<MuzzleFlashManager>();
+                // one Sosig gun shot and its light (as SosigGun.TryToFire: the shot with the sound, then the flash)
+                Footlong.PortCompat.PortGameEvents.RaiseShot(gunGo.transform.position, gun);
+                if (mgr != null) mgr.CreateLightFlash(gunGo.transform.position, Color.white, 1.5f, 24f, 0.05f);
+                else shotsNote += " no MuzzleFlashManager in the Hub;";
+                shotsNote += Turret(turret, mgr);
+            }
+            catch (Exception e) { shotsNote += " " + e.GetType().Name + ": " + e.Message + ";"; }
+            // a new second for the flood (the heartbeat resets the counts)
+            for (float until = Time.realtimeSinceStartup + 1.2f; Time.realtimeSinceStartup < until;) yield return null;
+            try
+            {
+                var gun = holder.GetComponentInChildren<SosigGun>(true);
+                for (floodShots = 0; floodShots < 25; floodShots++)
+                    Footlong.PortCompat.PortGameEvents.RaiseShot(gun.transform.position, gun);
+            }
+            catch (Exception e) { shotsNote += " flood: " + e.GetType().Name + ";"; }
+            // the XR mirror: a made-up engine log, and a warning through Unity's log
+            try
+            {
+                xrPath = RecompDebugLog.FilePath + ".porttest_engine.log";
+                File.WriteAllText(xrPath, "start of a made-up engine log\n");
+                RecompDebugLog.TestExtraTailPath = xrPath;
+            }
+            catch (Exception e) { shotsNote += " xr file: " + e.GetType().Name + ";"; }
+            for (float until = Time.realtimeSinceStartup + 0.5f; Time.realtimeSinceStartup < until;) yield return null;
+            try
+            {
+                using (var w = new FileStream(xrPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+                {
+                    var b = new UTF8Encoding(false).GetBytes(FakeOther + "\n" + FakeXrHarmless + "\n" + FakeXrError + "\r\n" + "a line cut in the mid");
+                    w.Write(b, 0, b.Length);
+                }
+                Debug.LogWarning(ManagedXr);
+            }
+            catch (Exception e) { shotsNote += " xr write: " + e.GetType().Name + ";"; }
+            for (float until = Time.realtimeSinceStartup + 1.5f; Time.realtimeSinceStartup < until;) yield return null;
+            RecompDebugLog.TestExtraTailPath = null;
+            if (holder != null) Destroy(holder);
+        }
+
+        // the turret: TurretBase.Fire calls EventTracker.Track(Shoot, this) per projectile before its sound and flash
+        static string Turret(TurretFloorCeiling turret, MuzzleFlashManager mgr)
+        {
+            var tracker = FindFirstObjectByType<EventTracker>();
+            if (tracker == null) return " no EventTracker in the Hub;";
+            tracker.Track(EventTracker.EventType.Shoot, turret);
+            tracker.Track(EventTracker.EventType.Shoot, turret);
+            if (mgr != null) mgr.CreateLightFlash(turret.transform.position, Color.white, 0f, 24f, 0.05f);
+            return "";
         }
 
         void Expect(bool ok, string what)
@@ -1201,7 +1570,40 @@ namespace PortTest
                 Log($"info: engine log lines carry time stamps: {stamped} (-timestamps on the command line: {asked})");
             }
             catch (Exception e) { Log("info: engine log not read: " + e.Message); }
+            CheckShotsAndXr(lines);
             Log($"{passed} passed, {failed} failed");
+        }
+
+        void CheckShotsAndXr(string[] lines)
+        {
+            if (shotsNote.Length > 0) Log("info: shots:" + shotsNote);
+            int gunLine = -1, turretLines = 0, turretLine = -1, eshots = 0, more = 0, xrError = 0, xrOther = 0, managedWrn = 0, managedXr = 0;
+            string moreText = "";
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string l = lines[i];
+                if (l.Contains(" ESHOT SosigGun '" + FakeGun + "' (not held by a Sosig) at ")) { eshots++; if (gunLine < 0) gunLine = i; }
+                if (l.Contains(" ESHOT turret TurretFloorCeiling '" + FakeTurret + "' with its own gun at ")) { turretLines++; turretLine = i; }
+                if (l.Contains(" ESHOT (") && l.Contains(" more shots by others in this second, not listed)")) { more++; moreText = l.Trim(); }
+                if (l.Contains(" XR ") && l.Contains(FakeXrError)) xrError++;
+                if (l.Contains(" XR ") && (l.Contains(FakeXrHarmless) || l.Contains(FakeOther) || l.Contains("a line cut in the mid"))) xrOther++;
+                if (l.Contains(" WRN " + ManagedXr)) managedWrn++;
+                if (l.Contains(" XR ") && l.Contains(ManagedXr)) managedXr++;
+            }
+            string Next(int i) => i >= 0 && i + 1 < lines.Length ? lines[i + 1].Trim() : "none";
+            Expect(gunLine >= 0 && lines[gunLine].Contains(" m from the player's head") &&
+                   Next(gunLine).Contains(" ESHOT muzzle light of the shot above: made: intensity 1.5, range 24 m, 0.05 s"),
+                   "a Sosig gun's shot and its muzzle light: " + (gunLine >= 0 ? lines[gunLine].Trim() + " / " + Next(gunLine) : "no ESHOT line"));
+            Expect(turretLines == 1 && Next(turretLine).Contains(" ESHOT muzzle light of the shot above: none (the game makes no light at 0 or below)"),
+                   $"a turret's shot through EventTracker, two projectiles in one frame: {turretLines} line(s), the light: {Next(turretLine)}");
+            Expect(eshots == 21 && more == 1 && moreText.Contains("(5 more shots by others"),
+                   $"25 shots by others in one frame: {eshots} lines of the made-up gun in all (want 21: one before, 20 of the 25), " +
+                   $"\"more shots by others\" lines {more} ({floodShots} raised): {moreText}");
+            Expect(xrError == 1 && xrOther == 0,
+                   $"a made-up OpenXR error line in an engine log mirrored as XR once: {xrError}; harmless or unrelated lines mirrored: {xrOther}");
+            Expect(managedWrn == 1 && managedXr == 0,
+                   $"an [XR] warning through Unity's own log: WRN lines {managedWrn}, repeated from the engine log as XR {managedXr}");
+            try { if (xrPath != null) File.Delete(xrPath); } catch (Exception) { }
         }
     }
 }

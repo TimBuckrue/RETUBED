@@ -2,10 +2,10 @@
  "about": "The one game build the converter supports, and the pinned tools it uses. Any other APK is refused.",
  "game": {
   "package": "com.rustltd.h3vr2",
-  "build": "v200596",
-  "version_name": "20261210B",
-  "apk_sha256": "9AC9EFEF30BC1BE5C9317202B7F6BAE309A10D3BC8E04BA2E75DD3774732E80C",
-  "apk_size": 111035876,
+  "build": "v200599",
+  "version_name": "20261215C",
+  "apk_sha256": "D7708B0509773B8460EE124BFE3AF8D12D256808AC6D4E1414671326764933DF",
+  "apk_size": 111033544,
   "unpack": {
    "libil2cpp.so": "lib/arm64-v8a/libil2cpp.so",
    "global-metadata.dat": "assets/bin/Data/Managed/Metadata/global-metadata.dat"

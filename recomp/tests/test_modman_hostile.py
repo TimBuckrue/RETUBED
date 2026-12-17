@@ -4,6 +4,7 @@ launcher.content_modules)."""
 import gzip
 import json
 import os
+import shutil
 import struct
 import sys
 import time
@@ -160,6 +161,69 @@ class HostileTest(TMM.ModmanTest):
         self.assertTrue(all(len(x['files']) <= MM.MAX_SHOWN_FILES and x['file_count'] == 301 for x in rows))
         line = json.dumps(self.run_cmd('mods', 'list'), ensure_ascii=True)
         self.assertLess(len(line), 300000, 'far below the window\'s JSON limit')
+
+    # ---- dependencies: odd attributes are ignored or cleaned, counts are capped, and no graph is slow
+    def test_odd_dependency_attributes_are_ignored_or_cleaned(self):
+        long_id = 'x' * 5000
+        odd = F.plugin('Odd', 'test.odd', deps=[(None, '1.0'), '', '   ', '‮\x00evil', (long_id, 'y' * 5000),
+                                                 ('test.lib', ''), ('test.lib2', '99999999999999999999999.1'),
+                                                 ('test.flags', 0), ('test.flags3', 3), ('test.flags7', -1)])
+        self.on()
+        r = self.install(self.put('Odd.dll', odd), self.put('Lib.dll', F.lib()))
+        row = {x['id']: x for x in r['items']}['bepinex:test.odd']
+        req = row['requires']
+        self.assertEqual([d['guid'] for d in req][:2], ['evil', 'x' * 197 + '...'], 'no empty ids, every id cleaned and capped')
+        self.assertTrue(all(len(d['guid']) <= 200 and (d['version'] is None or len(d['version']) <= 40) for d in req))
+        self.assertEqual(next(d for d in req if d['guid'] == 'test.lib'), {
+            'guid': 'test.lib', 'name': 'Lib', 'version': None, 'soft': False, 'state': 'ok', 'have': '1.0.0'})
+        self.assertEqual(next(d for d in req if d['guid'] == 'test.lib2')['state'], 'missing')
+        # BepInEx checks a dependency only when its hard bit (1) is set: flags without it are soft
+        self.assertEqual({d['guid']: d['soft'] for d in req if d['guid'].startswith('test.flags')},
+                         {'test.flags': True, 'test.flags3': False, 'test.flags7': False})
+        json.dumps(r)
+
+    def test_dependency_counts_are_capped(self):
+        many = F.plugin('Needy', 'test.needy', deps=[f'test.dep{i}' for i in range(300)])
+        self.on()
+        row = self.install(self.put('Needy.dll', many))['items'][0]
+        self.assertEqual(len(row['requires']), 64)
+        self.assertEqual(len(row['problems']), 64)
+        line = json.dumps(self.run_cmd('mods', 'list'), ensure_ascii=True)
+        self.assertLess(len(line), 300000)
+
+    def test_a_dense_dependency_graph_lists_quickly(self):
+        """30 files of 64 plugins, each needing 64 others in loops and chains: the list stays quick and small"""
+        self.on()
+        n = 30 * 64
+        files = []
+        for f in range(30):
+            files.append(self.put(f'Mesh{f}.dll', F.assembly(f'Mesh{f}', plugins=[
+                dict(cls=f'P{f}_{i}', guid=f'g{f * 64 + i}', name=f'P{f * 64 + i}', version='1.0.0',
+                     deps=[f'g{(f * 64 + i + k * 37 + 1) % n}' for k in range(63)] + ['g.missing'])
+                for i in range(64)])))
+        self.install(*files)
+        t0 = time.time()
+        rows = MM.list_mods(self.data)
+        self.assertLess(time.time() - t0, 20.0)
+        self.assertEqual(len(rows), n)
+        self.assertTrue(all(len(r['used_by']) <= MM.MAX_NAMED and len(r['needed_by']) <= MM.MAX_NAMED for r in rows))
+        self.assertTrue(all(r['problems'] for r in rows))
+        line = json.dumps(self.run_cmd('mods', 'list'), ensure_ascii=True)
+        self.assertLess(len(line), 30 << 20)
+
+    def test_a_long_chain_of_dependencies_is_followed_and_loops_found(self):
+        self.on()
+        chain = [self.put(f'C{i}.dll', F.plugin(f'C{i}', f'test.c{i}', deps=[f'test.c{i + 1}'])) for i in range(40)]
+        self.install(*chain)
+        rows = self.rows()
+        self.assertEqual(rows['bepinex:test.c39']['problems'], [T('problem_missing_dep', dep='test.c40')])
+        self.assertEqual(rows['bepinex:test.c0']['requires'][0]['state'], 'fails', 'followed to the end of the chain')
+        self.assertEqual(rows['bepinex:test.c0']['problems'], [T('problem_dep_fails', name='C1')])
+        # closed into one long loop: every plugin on it says so
+        self.install(self.put('C40.dll', F.plugin('C40', 'test.c40', deps=['test.c0'])))
+        rows = self.rows()
+        self.assertTrue(all(rows[f'bepinex:test.c{i}']['problems'] ==
+                            [T('problem_dep_loop', name=f'C{(i + 1) % 41}')] for i in range(41)))
 
     # ---- 7: a DLL whose name heap has no ends
     def slow_dll(self, rows=16000, tail=8 << 20):
@@ -409,6 +473,76 @@ class SettingsHostileTest(TMM.ModmanTest):
             self.assertEqual((s['entries'], s['message'], s['file']), ([], T('settings_none'), ''), guid)
             with self.assertRaises(MM.Refuse):
                 MM.save_settings(self.data, row['id'], {'x': '1'})
+
+    def test_dropping_settings_deletes_only_the_plugins_own_file_in_config(self):
+        """Keep settings unticked: the GUID is the mod's text, so a GUID that cannot be a file name, one that names
+        BepInEx.cfg, a link, a folder, or a config folder that is itself a link never deletes anything"""
+        config = os.path.dirname(self.cfg)
+        own = os.path.join(config, 'BepInEx.cfg')
+        if not os.path.isfile(own):
+            TH.put(own, b'[Logging.Console]\nEnabled = true\n')
+        before_own = TH.rd(own)
+        bait = {'..\\..\\..\\outside': os.path.join(self.data, 'outside.cfg'),
+                'a/b': os.path.join(config, 'a', 'b.cfg'),
+                'C:\\Windows\\win': os.path.join(config, 'win.cfg')}
+        for path in bait.values():
+            TH.put(path, b'[S]\r\nA = 1\r\n')
+        guids = list(bait) + ['CON', 'x' * 300, 'dot.', 'BepInEx', 'bepinex', 'BEPINE~1', 'BepInEx ']
+        for i, guid in enumerate(guids):
+            MM.install(self.data, self.put(f'Trick{i}.dll', F.plugin(f'Trick{i}', guid)))
+            row = next(r for r in MM.list_mods(self.data) if r['name'] == f'Trick{i}')
+            self.assertIsNone(MM.own_settings_file(self.data, row['guid']), guid)
+            self.assertFalse(row['has_settings'], guid)
+            got = MM.uninstall(self.data, row['id'], drop_settings=True)
+            self.assertEqual(got['line'], T('uninstalled', names=f'Trick{i}'), guid)
+        self.assertEqual(TH.rd(own), before_own, 'BepInEx.cfg is never deleted or changed')
+        for path in bait.values():
+            self.assertTrue(os.path.isfile(path), path)
+        # a hard link to BepInEx.cfg under the plugin's name
+        os.link(own, self.cfg)
+        self.assertFalse(self.rows()['bepinex:test.evil']['has_settings'])
+        MM.uninstall(self.data, 'bepinex:test.evil', drop_settings=True)
+        self.assertTrue(os.path.isfile(self.cfg))
+        self.assertEqual(TH.rd(own), before_own)
+        os.remove(self.cfg)
+        # a folder of that name: left alone, not an error
+        MM.install(self.data, self.put('Evil.dll', F.plugin('Evil', 'test.evil')))
+        os.makedirs(self.cfg)
+        self.assertEqual(MM.uninstall(self.data, 'bepinex:test.evil', True)['line'], T('uninstalled', names='Evil'))
+        self.assertTrue(os.path.isdir(self.cfg))
+        os.rmdir(self.cfg)
+
+    def test_dropping_settings_never_follows_a_link_out_of_config(self):
+        config = os.path.dirname(self.cfg)
+        outside = os.path.join(self.tmp, 'elsewhere')
+        target = os.path.join(outside, 'test.evil.cfg')
+        TH.put(target, b'[S]\r\nA = 1\r\n')
+        # the settings file a symbolic link (needs the right to make one)
+        try:
+            os.symlink(target, self.cfg)
+        except (OSError, NotImplementedError):
+            pass
+        else:
+            self.assertFalse(self.rows()['bepinex:test.evil']['has_settings'])
+            MM.uninstall(self.data, 'bepinex:test.evil', True)
+            self.assertTrue(os.path.isfile(target))
+            os.remove(self.cfg)
+            MM.install(self.data, self.put('Evil.dll', F.plugin('Evil', 'test.evil')))
+        # the config folder a junction (or a link) to another folder
+        try:
+            import _winapi
+            shutil.rmtree(config)
+            _winapi.CreateJunction(outside, config)
+        except (ImportError, AttributeError, OSError):
+            self.skipTest('no junctions here')
+        try:
+            self.assertTrue(os.path.isfile(self.cfg), 'the file is seen through the junction')
+            self.assertFalse(self.rows()['bepinex:test.evil']['has_settings'])
+            got = MM.uninstall(self.data, 'bepinex:test.evil', True)
+            self.assertEqual(got['line'], T('uninstalled', names='Evil'))
+            self.assertTrue(os.path.isfile(target))
+        finally:
+            os.rmdir(config)                                  # the junction itself, not what it points to
 
     def test_a_save_writes_nothing_else(self):
         text = '\ufeff## head\n[S]\r\n# Setting type: Boolean\rA = false\n\n  junk  \r\nB=1\r\n[S]\r\nA = true'

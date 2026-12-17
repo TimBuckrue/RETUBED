@@ -98,7 +98,13 @@ internal static class ModsText
     public const string UninstallTitle = "Uninstall {0}?";                   // the question's headline; {0}: the mod
     public const string UninstallSharesOne = "{0} shares its file and is uninstalled too.";        // its text; {0}: the other plugin
     public const string UninstallSharesMany = "{0} share its file and are uninstalled too.";       // the same; {0}: "A and B"
-    public const string UninstallConfig = "Its settings are kept.";          // its text for a BepInEx mod
+    public const string NeededByOne = "{0} needs it and does not load without it.";   // its text, and Turn off's, when another mod that is on needs it; {0}: that mod
+    public const string NeededByMany = "{0} need it and do not load without it.";     // the same, several; {0}: "A and B", "A, B, and C", "A, B, C and 12 more"
+    public const string ListComma = ", ";                                    // between names in NeededByMany
+    public const string ListLast = ", and ";                                 // before the last of three or more names there
+    public const string TurnOffTitle = "Turn off {0}?";                      // the question's headline when its box is unchecked and another mod that is on needs it; {0}: the mod
+    public const string TurnOffYes = "Turn off";                             // its button (and Cancel)
+    public const string KeepSettings = "Keep settings";                      // the box under its text, checked by default, for a BepInEx mod with a settings file
     public const string UninstallYes = "Uninstall";                          // button
     public const string Cancel = "Cancel";                                   // button
     public const string Uninstalling = "Uninstalling {0}";                   // the page while it is removed; {0}: the mod
@@ -129,13 +135,31 @@ internal sealed class ModItem
     public List<string> Warnings = new List<string>(), Conflicts = new List<string>();
     public List<ModOption> Options = new List<ModOption>();
     public bool CanUp, CanDown;
+    public bool HasSettings;                                  // a plugin of its file has a settings file (Uninstall asks to keep it)
     public int ShareCount;                                    // all the others in its file (Shares lists the first few)
+    public string UsedByText = "";                            // below the list: "Used by A and B." (gui.py says it)
+    public List<string> NeededBy = new List<string>();        // mods that are on and need a plugin of its file: asked before Uninstall and Turn off
+    public int NeededByCount;                                 // all of them (NeededBy lists the first few)
 
     // the others in its file, as a phrase: "A and B", "A, B and 12 more"
     public string SharesText()
     {
         string s = string.Join(ModsText.And, Shares.ToArray());
         return ShareCount > Shares.Count ? s + string.Format(ModsText.AndMore, ShareCount - Shares.Count) : s;
+    }
+
+    // the sentence of the question before Uninstall or Turn off: who needs it, or "" when no mod that is on does
+    public string NeededText()
+    {
+        if (NeededBy.Count == 0) return "";
+        string names;
+        if (NeededByCount > NeededBy.Count)
+            names = string.Join(ModsText.ListComma, NeededBy.ToArray()) + string.Format(ModsText.AndMore, NeededByCount - NeededBy.Count);
+        else if (NeededBy.Count <= 2)
+            names = string.Join(ModsText.And, NeededBy.ToArray());
+        else
+            names = string.Join(ModsText.ListComma, NeededBy.GetRange(0, NeededBy.Count - 1).ToArray()) + ModsText.ListLast + NeededBy[NeededBy.Count - 1];
+        return string.Format(Math.Max(NeededByCount, NeededBy.Count) == 1 ? ModsText.NeededByOne : ModsText.NeededByMany, names);
     }
 }
 
@@ -390,7 +414,11 @@ internal sealed class ModsView : Panel
             it.Conflicts = Strings(d, "conflicts");
             it.CanUp = Get(d, "can_up", false);
             it.CanDown = Get(d, "can_down", false);
+            it.HasSettings = Get(d, "has_settings", false);
             it.ShareCount = Get(d, "share_count", it.Shares.Count);
+            it.UsedByText = Get(d, "used_by_text", "");
+            it.NeededBy = Strings(d, "needed_by");
+            it.NeededByCount = Get(d, "needed_by_count", it.NeededBy.Count);
             var opts = d.Contains("options") ? d["options"] as IEnumerable : null;
             if (opts != null)
                 foreach (object x in opts)
@@ -510,6 +538,7 @@ internal sealed class ModsView : Panel
         foreach (string w in it.Warnings) Write(w, Ink);
         if (it.Description.Length > 0) Write(it.Description, Soft);
         else if (details.TextLength == 0) Write(ModsText.NoDescription, Dim);
+        if (it.UsedByText.Length > 0) Write(it.UsedByText, Soft);     // a library: the installed mods that need it
         if (it.Shares.Count > 0) Write(string.Format(ModsText.SharesFile, it.SharesText()).Trim(), Soft);
         details.SelectionStart = 0;
         details.ScrollToCaret();

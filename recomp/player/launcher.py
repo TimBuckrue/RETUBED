@@ -9,6 +9,8 @@
   RETUBED.cmd --set-content "<content folder>"   remember that folder for every later start
   RETUBED.cmd --check              check the folder (player, content, FMOD files, key) and exit - starts nothing
   RETUBED.cmd --help               this text - starts nothing
+  RETUBED.cmd -no-muzzle-flash     debug: the game's muzzle flash light stays off for this start (passed to the player)
+  RETUBED.cmd -pc-light-limits     debug: the game keeps URP's desktop light limits for this start (passed to the player)
   RETUBED.cmd -- <player flags>    developer pass-through: everything after -- goes to the player as is
 
 Before you start: the VR runtime must be running (Quest Link / Air Link, Virtual Desktop, or SteamVR), with the headset
@@ -22,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCENES = {'--hub': 'extref://footlong.base/SceneDef_Hub', '--range': 'extref://footlong.base/Scene/Sandbox_IndoorRange'}
 FLAGS = {'--desktop', '--stop-on-gap', '--no-sound', '--check', '--help', '-h', '/?'} | set(SCENES)
 WITH_VALUE = {'--content', '--set-content'}
+GAME_FLAGS = {'-no-muzzle-flash', '-pc-light-limits'}   # debug switches of the game itself: passed to the player as if given after --
 FIRST_RUN = """First start of RETUBED - good to know:
   * The first minutes stutter now and then while the GPU driver compiles the game's shaders; it is remembered for later
     starts (shader cache), so the second start is smoother.
@@ -78,9 +81,66 @@ def parse(argv):
             if i + 1 >= len(argv): unknown.append(x + ' (needs a folder)'); break
             values[x] = argv[i + 1]; i += 2; continue
         if x in FLAGS: opts.add(x)
+        elif x.lower() in GAME_FLAGS:
+            if x.lower() not in (e.lower() for e in extra): extra.append(x.lower())
         else: unknown.append(x)
         i += 1
     return opts, values, extra, unknown
+
+
+XR_LAYER = 'XR_APILAYER_RETUBED_vulkan_start'   # recomp/player/xr_layer: its manifest's name and the layer's
+XR_LAYER_DIR = 'xr_layer'                       # beside this file: the layer's DLL and its manifest, nothing else
+LINK_RUNTIME = r'^oculus_openxr(_64)?\.json$'   # the Quest Link / Air Link runtime's manifest (rl_play.LINK_RUNTIME)
+
+
+def openxr_runtime(env):
+    """the active OpenXR runtime's manifest path as the OpenXR loader finds it (XR_RUNTIME_JSON, then the registry's
+    ActiveRuntime), or '' (as rl_play.openxr_runtime: a manifest that is not there counts as none)"""
+    if env.get('XR_RUNTIME_JSON'):
+        return env['XR_RUNTIME_JSON'] if os.path.isfile(env['XR_RUNTIME_JSON']) else ''
+    if sys.platform != 'win32':
+        return ''
+    import winreg
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(hive, r'SOFTWARE\Khronos\OpenXR\1') as k:
+                v = winreg.QueryValueEx(k, 'ActiveRuntime')[0]
+                if v and os.path.isfile(os.path.expandvars(v)):
+                    return v
+        except OSError:
+            continue
+    return ''
+
+
+def xr_layer_wanted(env, desktop=False):
+    """the release launcher's rule (rl_play.xr_layer_choice), which sets RETUBED_XR_LAYER for this script: on or off
+    given wins; otherwise (a start by hand) on with the Quest Link / Air Link runtime only. Never without a headset."""
+    import re
+    if desktop:
+        return False
+    given = env.get('RETUBED_XR_LAYER', '').strip().lower()
+    if given in ('on', 'off'):
+        return given == 'on'
+    return bool(re.match(LINK_RUNTIME, os.path.basename(os.path.expandvars(openxr_runtime(env))), re.I))
+
+
+def xr_layer_env(env, logs, stamp, desktop=False, folder=None):
+    """RETUBED's OpenXR API layer for the Vulkan start (recomp/player/xr_layer), named to the game in env (the game's
+    own environment only: nothing in the registry) when xr_layer_wanted says so and the folder (xr_layer beside this
+    file, or folder) has the layer. Its folder goes first in XR_API_LAYER_PATH and its name first in
+    XR_ENABLE_API_LAYERS, keeping what was there; its log goes beside the engine log. True when named."""
+    if not xr_layer_wanted(env, desktop):
+        return False
+    folder = folder or os.path.join(HERE, XR_LAYER_DIR)
+    if not os.path.isfile(os.path.join(folder, XR_LAYER + '.json')):
+        return False
+    paths = [p for p in env.get('XR_API_LAYER_PATH', '').split(os.pathsep)
+             if p and os.path.normcase(os.path.normpath(p)) != os.path.normcase(folder)]
+    env['XR_API_LAYER_PATH'] = os.pathsep.join([folder] + paths)
+    names = [n for n in env.get('XR_ENABLE_API_LAYERS', '').split(os.pathsep) if n and n != XR_LAYER]
+    env['XR_ENABLE_API_LAYERS'] = os.pathsep.join([XR_LAYER] + names)
+    env['RETUBED_XR_LAYER_LOG'] = os.path.join(logs, 'xr_layer_' + stamp + '.txt')
+    return True
 
 
 def problems(cfg, exe, content):
@@ -134,6 +194,7 @@ def main():
         if k: env['PORTTEST_FMOD_KEY'] = k
     if '--desktop' in opts:
         env['XR_RUNTIME_JSON'] = os.path.join(logs, 'no_openxr_runtime.json')   # a missing file = no OpenXR runtime
+    xr_layer_env(env, logs, stamp, desktop='--desktop' in opts)
     cmd = [exe, '-force-vulkan', '-porttest-boot', '-footlong-content', content, '-porttest-content', content, '-logFile', log]
     # add-on modules (the pre-order pack, converted Quest modules): the game loads the ones named here whose file is in
     # the content folder

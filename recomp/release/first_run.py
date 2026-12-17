@@ -29,7 +29,8 @@ The guided setup, in plain words, with Enter-to-accept defaults:
 The window stays open until Enter is pressed; Ctrl+C stops cleanly (the build is stopped with everything it started).
 What it remembers between runs: <data>\\setup.json (the two files picked last time, whether the saves were brought over
 or declined). It never prints or writes the FMOD bank key (it never reads it). Exit codes: 0 ready, 10 stopped by the
-person before the build, 15 stopped during the build, else rl_build.py's code.
+person before the build, 15 stopped during the build, 18 another RETUBED builds or updates in this data folder (said
+at once, nothing done: rl_build.py's setup.lock), else rl_build.py's code.
 """
 import argparse
 import json
@@ -206,6 +207,10 @@ class Setup:
 
     # -- the whole setup
     def run(self):
+        if RB.setup_busy(self.data):
+            # another RETUBED builds or updates in this data folder: nothing is copied, asked, or built here
+            say(RB.BUSY_LINE)
+            return RB.EXIT['busy']
         say('RETUBED setup', '=============',
             'This window builds RETUBED, the PC VR version of Hot Dogs, Horseshoes & Hand Grenades 2, from your own',
             'copy of the game on your Quest. When a question shows an answer in [brackets], just press Enter to take',
@@ -231,7 +236,7 @@ class Setup:
             if rc == RB.EXIT['wrong_input']:
                 files, force_ask = None, True       # back to step 1, and ask (the files there were not right)
                 continue
-            if rc == RB.EXIT['stopped']:
+            if rc in (RB.EXIT['stopped'], RB.EXIT['busy']):
                 return rc
             if not ask_yes('Try again? It continues where it stopped.', default=True):
                 say('', 'Start RETUBED.exe again later: it continues where it stopped.')
@@ -504,6 +509,8 @@ class Setup:
             self.save_state(files=None)
         elif rc == RB.EXIT['stopped']:
             say('Stopped. Start RETUBED.exe again to continue where it stopped.')
+        elif rc == RB.EXIT['busy']:
+            pass                    # rl_build.py's own line (BUSY_LINE) is shown above: nothing was built here
         else:
             say(f'The build stopped (code {rc}). The lines above say why.',
                 f'The full log is here: {newest_log(self.data)}',

@@ -177,6 +177,23 @@ class DeltaTest(unittest.TestCase):
         ready = rj(os.path.join(self.data, 'update', 'ready.json'))
         self.assertEqual((ready['version'], ready['build_id']), ('0.3.0', self.new['build_id']))
 
+    def test_the_setup_lock_is_not_part_of_the_release(self):
+        # gui.py holds <data>\setup.lock while it stages an update: the staged release is still the unpacked zip
+        import rl_build as RB
+        listed = B.file_table(self.app)
+        lock = RB.SetupLock(self.data)
+        self.assertTrue(lock.acquire(0) and lock.held)
+        try:
+            got = U.stage_delta(self.offer, self.app, self.data)
+            self.assertEqual(B.file_table(self.app), listed, 'the list of app/ (RELEASE_FILES.tsv) does not see it')
+        finally:
+            lock.release()
+        with zipfile.ZipFile(self.zip) as z:
+            z.extractall(os.path.join(self.tmp, 'whole'))
+        self.assertEqual(tree(self.staged()), tree(os.path.join(self.tmp, 'whole')))
+        self.assertEqual(got['downloaded'], 5)
+        self.assertFalse([n for n in tree(self.staged()) if n.endswith(RB.LOCK)])
+
     def test_a_file_changed_on_this_pc_is_downloaded_again(self):
         wr(os.path.join(self.app, 'tools', 'rewind', 'a.dll'), rd(os.path.join(self.app, 'tools', 'rewind', 'a.dll')) + b'x')   # another size
         p = os.path.join(self.app, 'python', 'python.exe')

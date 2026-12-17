@@ -19,6 +19,10 @@ RETUBED\RETUBED.cmd
 
 Every stage checks its inputs by hash and can be re-run. A stage whose inputs did not change is skipped.
 
+## The OpenXR layer
+
+With Quest Link / Air Link, the runtime often refuses the game's second request for the graphics device, and the game closes as it starts. RETUBED's own small OpenXR layer (`recomp/player/xr_layer`) answers the first request itself, and the launcher turns it on with that runtime only. `convert.py` builds it when Visual Studio's C++ compiler and the Windows SDK are installed. They are optional. Without them, `convert.py` says so in one line and builds the game without the layer, which then runs as before but may close at the start on Quest Link / Air Link. `--no-xr-layer` leaves the layer out.
+
 ## What is where
 
 | Folder | What it holds |

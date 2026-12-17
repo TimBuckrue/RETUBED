@@ -11,9 +11,10 @@ Where things are (all under <data>\\mods, outside the game folder: a rebuild del
                                      folder put into plugins by hand is listed and managed as it is
   BepInEx\\patchers\\<entry>           preloader patchers, the same way
   BepInEx\\config\\                    settings; a package's config files are added when they are not there yet, and never
-                                     removed (turning a mod off or uninstalling it keeps its settings). A plugin's
-                                     <GUID>.cfg is what the Settings view shows and changes in place (settings,
-                                     save_settings; bepcfg.py)
+                                     removed (turning a mod off or uninstalling it keeps its settings), but for a
+                                     plugin's own <GUID>.cfg when Uninstall's "Keep settings" is unticked
+                                     (own_settings_file). A plugin's <GUID>.cfg is what the Settings view shows and
+                                     changes in place (settings, save_settings; bepcfg.py)
   BepInEx\\disabled\\<key>\\plugins\\<entry>, ...\\patchers\\<entry>
                                      a mod that is off: its files are moved here, where BepInEx does not look, and back
                                      when it is turned on (BepInEx itself is not changed)
@@ -94,7 +95,7 @@ MAX_SHOWN_FILES = 20                 # a row's files: a sample (file_count says 
 MAX_SHOWN_SHARES = 10                # a row's shares: a sample (share_count says how many)
 MAX_STRING = 1024                    # one name read from a DLL's #Strings heap (bytes)
 DLL_CACHE = 'dll_cache.json'         # <data>\mods: what read_dll found, by path, size, and time (CACHE_FORMAT)
-CACHE_FORMAT = 1
+CACHE_FORMAT = 2                     # 2: empty minimum versions read as none, dependency flags as BepInEx reads them
 # the game's own content modules and their parts: never overwritten or removed by the mod manager, in any letter case
 GAME_PARTS = re.compile(r'^footlong\.(base|preorder_meta)(\.\d+)?\.hdog(\.part)?$', re.I)
 MODULE_NAME = re.compile(r'^[A-Za-z0-9_.\-]{1,120}\.hdog$')
@@ -136,12 +137,24 @@ TEXT = {
     'state_other_game': ('Mods page, a BepInEx row of a plugin that names another game program ([BepInProcess])', 'made for another game'),
     'problem_other_game': ('Mods page, below the list (amber); {programs}: the program names it is made for', 'It was made for another game, {programs}. BepInEx does not load it here.'),
     'state_needs_version': ('Mods page, a BepInEx row: it needs a newer version of another plugin; {name}: that plugin, {version}: the version it needs', 'needs {name} {version}'),
-    'problem_needs_version': ('Mods page, below the list (amber); {name}, {version} as above, {have}: the version installed', 'It needs {name} {version} or newer. You have {have}.'),
-    'have_other_version': ('the {have} of problem_needs_version when the installed plugin has no version', 'another version'),
+    'problem_needs_version': ('Mods page, below the list (amber); {name}, {version} as above, {have}: the version installed', 'Needs {name} {version} or newer. Version {have} is installed.'),
+    'problem_needs_version_none': ('the same, when the installed plugin has no version; {name}, {version} as above', 'Needs {name} {version} or newer. The installed copy has no version.'),
     'state_needs_off': ('Mods page, a BepInEx row: a plugin it needs is installed but off; {name}: that plugin', 'needs {name} turned on'),
-    'problem_needs_off': ('Mods page, below the list (amber); {name} as above', 'It needs {name}, which is turned off.'),
+    'problem_needs_off': ('Mods page, below the list (amber); {name} as above', 'Needs {name}. It is turned off.'),
     'state_missing_dep': ("Mods page, a BepInEx row: a plugin it needs is not installed; {dep}: that plugin's id (GUID)", 'needs {dep}'),
-    'problem_missing_dep': ('Mods page, below the list (amber); {dep} as above', 'It needs {dep}, which is not installed.'),
+    'problem_missing_dep': ('Mods page, below the list (amber); {dep} as above', 'Needs {dep}. It is not installed.'),
+    'state_dep_fails': ('Mods page, a BepInEx row: a plugin it needs is on but will not load itself (its own row says why); {name}: that plugin', 'needs {name}'),
+    'problem_dep_fails': ('Mods page, below the list (amber); {name} as above', 'Needs {name}, which will not load.'),
+    'state_dep_loop': ('Mods page, a BepInEx row: it and another plugin that is on need each other (BepInEx then starts no plugin at all); {name}: that plugin', 'loops with {name}'),
+    'problem_dep_loop': ('Mods page, below the list (amber); {name} as above', 'It and {name} need each other. BepInEx then loads no plugins.'),
+    'problem_dep_self': ('Mods page, below the list (amber): a plugin that names itself as a dependency (the short state: state_dep_loop with its own name)', 'It needs itself. BepInEx then loads no plugins.'),
+    'state_used_by_one': ('Mods page, a BepInEx row without a problem: one other installed mod needs it', 'used by 1 mod'),
+    'state_used_by': ('the same, several; {count}: how many', 'used by {count} mods'),
+    'used_by': ('Mods page, below the list for that row; {names}: up to three mods that need it ("Alpha, Beta, and Gamma")', 'Used by {names}.'),
+    'used_by_many': ('the same, more than three; {count}: how many', 'Used by {count} mods.'),
+    'list_two': ('between two names in a list (used_by)', ' and '),
+    'list_comma': ('between names in a list of three (used_by)', ', '),
+    'list_last': ('before the last name in a list of three (used_by)', ', and '),
     'state_conflict': ('Mods page, a BepInEx row: it does not work together with another plugin that is on; {name}: that plugin', 'conflicts with {name}'),
     'problem_conflict': ('Mods page, below the list (amber); {name} as above', 'It conflicts with {name}. BepInEx loads only one of them.'),
     'state_twice': ('Mods page, a BepInEx row: the same plugin is installed twice', 'installed twice'),
@@ -232,6 +245,9 @@ TEXT = {
     'in_use_on': ("status line: a mod's files are locked; {name}: the mod", 'Could not turn on {name}. Close the game and try again.'),
     'in_use_off': ('status line: the same, turning it off', 'Could not turn off {name}. Close the game and try again.'),
     'uninstalled': ('Details only (the page shows the change itself): status line after Uninstall; {names}: the mod, or "Alpha and Beta"', 'Uninstalled {names}.'),
+    'uninstalled_settings': ('Details only: the same, "Keep settings" unticked and the settings file removed; {names}: the mod', 'Uninstalled {names} and its settings.'),
+    'uninstalled_settings_many': ('Details only: the same, plugins that shared a file; {names}: "Alpha and Beta"', 'Uninstalled {names} and their settings.'),
+    'settings_not_removed': ('status line: uninstalled, but a settings file could not be deleted; {names}: as above', 'Uninstalled {names}. Could not remove the settings.'),
     'uninstall_in_use': ("status line: a mod's files are locked; {name}: the mod", 'Could not uninstall {name}. Close the game and try again.'),
     'id_ambiguous': ('status line (scripted tests, or a mod listed twice); {id}: the id given, {choices}: the full ids', 'More than one mod has the ID {id}. Use {choices}.'),
     'id_unknown': ('status line; {id}: the id given', 'No installed mod has the ID {id}.'),
@@ -726,15 +742,17 @@ def read_dll(path):
                   'version': clean(args[2] or '', 40) or None,
                   'deps': [], 'soft': [], 'processes': [], 'incompatible': []}
             for n, x in attrs:
-                if not x or not isinstance(x[0], str):
-                    continue
+                if not x or not isinstance(x[0], str) or not clean(x[0], 200):
+                    continue                                 # no id, or one of white space and control characters only
                 if len(pl['deps']) + len(pl['soft']) + len(pl['processes']) + len(pl['incompatible']) >= 64:
                     break
                 if n == 'BepInDependency':
                     flags = x[1] if len(x) > 1 and isinstance(x[1], int) else 1
                     if len(x) > 1 and isinstance(x[1], str):
-                        pl['deps'].append([clean(x[0], 200), clean(x[1], 40)])   # (guid, minimum version): a hard dependency
-                    elif flags & 2 and not flags & 1:
+                        # (guid, minimum version): a hard dependency (BepInEx's second constructor); "" is no minimum
+                        pl['deps'].append([clean(x[0], 200), clean(x[1], 40) or None])
+                    elif not flags & 1:
+                        # BepInEx checks a dependency only when its HardDependency bit (1) is set: anything else is soft
                         pl['soft'].append(clean(x[0], 200))
                     else:
                         pl['deps'].append([clean(x[0], 200), None])
@@ -1011,9 +1029,12 @@ def _bep_rows(data, unit):
                  unreadable=bool(dlls) and not any(i['managed'] for _, i in infos))
         rows.append(r)
     names = [r['name'] for r in rows]
+    # has_settings: a plugin of the unit has its own settings file, which Uninstall can take along ("Keep settings")
+    has = any(own_settings_file(data, r['guid']) for r in rows if r['guid'])
     for r in rows:
         others = [n for n in names if n != r['name']]
         r['shares'], r['share_count'] = others[:MAX_SHOWN_SHARES], len(others)
+        r['has_settings'] = has
     return rows
 
 
@@ -1026,42 +1047,204 @@ def _broken_rows(data, unit, error):
              'enabled': all(e[3] for e in unit['entries']), 'files': [], 'file_count': 0, 'size': 0,
              'installed': unit['rec'].get('installed') or _when(path), 'group': unit_group(unit), 'hand': unit['hand'],
              'deps': [], 'soft': [], 'processes': [], 'incompatible': [], 'first_game': False, 'unreadable': True,
-             'ts_deps': [], 'options': [], 'warnings': [], 'conflicts': [], 'position': None, 'can_up': False,
+             'ts_deps': [], 'options': [], 'warnings': [], 'conflicts': [], 'position': None, 'can_up': False, 'has_settings': False,
              'can_down': False, 'shares': [], 'share_count': 0, 'error': f'{error.__class__.__name__}'}]
 
 
+MAX_NAMED = 10                       # names of the mods that need one (a row's needed_by, used_by): a sample
+MAX_GRAPH = 2000                     # plugins that are on: more than this and dependency loops are not looked for
+
+
+def names_text(names, count=None):
+    """"A", "A and B", "A, B, and C" (count: how many there are in all, when names is a sample)"""
+    names = [str(n) for n in names]
+    if len(names) <= 1:
+        return names[0] if names else ''
+    if len(names) == 2:
+        return T('list_two').join(names)
+    return T('list_comma').join(names[:-1]) + T('list_last') + names[-1]
+
+
+def _dep_state(guid, least, on, every, skipped):
+    """what BepInEx finds for one hard dependency -> (state, the row it found or None, its version):
+    ok | old (older than asked) | off (installed, turned off) | missing | fails (on, but BepInEx skips it)"""
+    have = on.get(guid)
+    if have:
+        best = max(have, key=lambda x: version_tuple(x['version']))   # two copies: BepInEx keeps the newer one
+        if least and version_tuple(best['version']) < version_tuple(least):
+            return 'old', best, best['version']
+        if guid in skipped:
+            return 'fails', best, best['version']
+        return 'ok', best, best['version']
+    if guid in every:
+        return 'off', every[guid], every[guid]['version']
+    return 'missing', None, None
+
+
+def _other_game(r, exe):
+    return bool(r['processes']) and not any(
+        p.lower() in (exe, os.path.splitext(exe)[0]) or os.path.splitext(p.lower())[0] == os.path.splitext(exe)[0]
+        for p in r['processes'])
+
+
+def _skipped(rows, on, every, exe):
+    """the GUIDs of plugins that are on but that BepInEx skips at the start: another game's process filter, an
+    incompatible plugin that is on, a hard dependency that is missing, off, too old, or skipped itself (so a chain of
+    them is followed to its end)"""
+    skipped, todo, users = set(), [], {}
+    for r in rows:
+        if not (r['enabled'] and r.get('guid')):
+            continue
+        for g, _ in r['deps']:
+            users.setdefault(g, []).append(r)
+        if (_other_game(r, exe) or any(g in on for g in r['incompatible']) or
+                any(_dep_state(g, least, on, every, ())[0] != 'ok' for g, least in r['deps'])):
+            if r['guid'] not in skipped:
+                skipped.add(r['guid'])
+                todo.append(r['guid'])
+    while todo:                                        # what needs a skipped plugin is skipped too, to the chain's end
+        for r in users.get(todo.pop(), []):
+            if r['guid'] not in skipped:
+                skipped.add(r['guid'])
+                todo.append(r['guid'])
+    return skipped
+
+
+def _loops(rows, on):
+    """{guid: the GUID of the next plugin on its loop} for every plugin that is on and needs itself through others (hard
+    or soft dependencies among plugins that are on): BepInEx's sort then stops, and it starts no plugin at all"""
+    edges = {}
+    for r in rows:
+        if r['enabled'] and r.get('guid'):
+            edges.setdefault(r['guid'], [])
+            for g in [g for g, _ in r['deps']] + list(r['soft']):
+                if g in on and g not in edges[r['guid']]:
+                    edges[r['guid']].append(g)
+    if len(edges) > MAX_GRAPH:
+        return {}
+    # Tarjan's strongly connected components, without recursion: a component of two or more, or one with an edge to
+    # itself, is a loop
+    index, low, comp, stack, on_stack, n = {}, {}, {}, [], set(), 0
+    for root_ in edges:
+        if root_ in index:
+            continue
+        work = [(root_, 0)]
+        while work:
+            v, i = work.pop()
+            if i == 0:
+                index[v] = low[v] = n
+                n += 1
+                stack.append(v)
+                on_stack.add(v)
+            succ = edges[v]
+            if i < len(succ):
+                work.append((v, i + 1))
+                w = succ[i]
+                if w not in index:
+                    work.append((w, 0))
+                elif w in on_stack:
+                    low[v] = min(low[v], index[w])
+                continue
+            if low[v] == index[v]:
+                members = []
+                while True:
+                    w = stack.pop()
+                    on_stack.discard(w)
+                    members.append(w)
+                    if w == v:
+                        break
+                for w in members:
+                    comp[w] = v
+            if work:
+                parent = work[-1][0]
+                low[parent] = min(low[parent], low[v])
+    sizes = {}
+    for v, c in comp.items():
+        sizes[c] = sizes.get(c, 0) + 1
+    out = {}
+    for v, succ in edges.items():
+        if v in succ:
+            out[v] = v
+        elif sizes[comp[v]] > 1:
+            out[v] = next(w for w in succ if comp.get(w) == comp[v])
+    return out
+
+
 def _check_bepinex(rows, data, game):
-    """problems and needs of the BepInEx rows, all at once (dependencies are between them)"""
+    """problems and needs of the BepInEx rows, all at once (dependencies are between them). Each row gets 'requires'
+    (its dependencies and what BepInEx would find: [{'guid', 'name', 'version' (the least it asks for), 'soft', 'state',
+    'have'}]; a soft one is only listed), 'used_by' and 'used_by_count' (the other installed mods with a hard dependency
+    on a plugin of its row), and 'needed_by' and 'needed_by_count' (the mods that are on, outside its file or package,
+    with a hard dependency on a plugin in it: what turning it off or uninstalling it would stop; the window asks first)"""
     exe = exe_name(game).lower()
     on = {}
     for r in rows:
         if r['enabled'] and r.get('guid'):
             on.setdefault(r['guid'], []).append(r)
-    every = {r['guid']: r for r in rows if r.get('guid')}
+    every = {}
+    for r in rows:
+        if r.get('guid'):
+            every.setdefault(r['guid'], r)
     names = {re.sub(r'[\s_]+', '', str(n).lower()) for r in rows if r['enabled']
              for n in (r['name'], r['group'], r['group'].split('-', 1)[-1])}
     switch, complete = master_on(data), M.installed(data)
+    skipped = _skipped(rows, on, every, exe)
+    loops = _loops(rows, on)
+    group_guids, dependents = {}, {}
+    for i, r in enumerate(rows):
+        if r.get('guid'):
+            group_guids.setdefault(r['group'], set()).add(r['guid'])
+        for g in dict.fromkeys(g for g, _ in r['deps']):
+            dependents.setdefault(g, []).append(i)
+    needed_of = {}                                     # by group: the same for every row of one file or package
+    for r in rows:
+        users = sorted({i for i in dependents.get(r.get('guid'), []) if rows[i]['group'] != r['group']})
+        used = list(dict.fromkeys(rows[i]['name'] for i in users))
+        if r['group'] not in needed_of:
+            needers = sorted({i for g in group_guids.get(r['group'], ()) for i in dependents.get(g, [])
+                              if rows[i]['enabled'] and rows[i]['group'] != r['group']})
+            needed_of[r['group']] = list(dict.fromkeys(rows[i]['name'] for i in needers))
+        needed = needed_of[r['group']]
+        r['used_by'], r['used_by_count'] = used[:MAX_NAMED], len(used)
+        r['needed_by'], r['needed_by_count'] = needed[:MAX_NAMED], len(needed)
+        r['requires'] = []
+        for guid, least in r['deps']:
+            state, found, have = _dep_state(guid, least, on, every, skipped)
+            r['requires'].append({'guid': guid, 'name': found['name'] if found else guid, 'version': least, 'soft': False,
+                                  'state': state, 'have': have})
+        for guid in r['soft']:
+            state, found, have = _dep_state(guid, None, on, every, skipped)
+            r['requires'].append({'guid': guid, 'name': found['name'] if found else guid, 'version': None, 'soft': True,
+                                  'state': state, 'have': have})
     for r in rows:
         probs = []
         if r['unreadable']:
             probs.append((T('state_not_plugin'), T('problem_not_plugin')))
         if r['first_game']:
             probs.append((T('state_first_game'), T('problem_first_game')))
-        elif r['processes'] and not any(p.lower() in (exe, os.path.splitext(exe)[0]) or
-                                        os.path.splitext(p.lower())[0] == os.path.splitext(exe)[0] for p in r['processes']):
+        elif _other_game(r, exe):
             probs.append((T('state_other_game'), T('problem_other_game', programs=', '.join(r['processes'][:3]))))
         if r['enabled']:
-            for guid, least in r['deps']:
-                have = on.get(guid)
-                if have:
-                    if least and version_tuple(have[0]['version']) < version_tuple(least):
-                        probs.append((T('state_needs_version', name=have[0]['name'], version=least),
-                                      T('problem_needs_version', name=have[0]['name'], version=least,
-                                        have=have[0]['version'] or T('have_other_version'))))
-                elif guid in every:
-                    probs.append((T('state_needs_off', name=every[guid]['name']), T('problem_needs_off', name=every[guid]['name'])))
+            if r.get('guid') in loops:
+                nxt = loops[r['guid']]
+                name = on[nxt][0]['name']
+                probs.append((T('state_dep_loop', name=name),
+                              T('problem_dep_self') if nxt == r['guid'] else T('problem_dep_loop', name=name)))
+            for d in r['requires']:
+                if d['soft'] or d['state'] == 'ok':
+                    continue
+                name, least = d['name'], d['version']
+                if d['state'] == 'old':
+                    probs.append((T('state_needs_version', name=name, version=least),
+                                  T('problem_needs_version', name=name, version=least, have=d['have']) if d['have']
+                                  else T('problem_needs_version_none', name=name, version=least)))
+                elif d['state'] == 'fails':
+                    if not (r.get('guid') in loops and d['guid'] in loops):    # a loop is said once, above
+                        probs.append((T('state_dep_fails', name=name), T('problem_dep_fails', name=name)))
+                elif d['state'] == 'off':
+                    probs.append((T('state_needs_off', name=name), T('problem_needs_off', name=name)))
                 else:
-                    probs.append((T('state_missing_dep', dep=guid), T('problem_missing_dep', dep=guid)))
+                    probs.append((T('state_missing_dep', dep=d['guid']), T('problem_missing_dep', dep=d['guid'])))
             for guid in r['incompatible']:
                 if guid in on:
                     probs.append((T('state_conflict', name=on[guid][0]['name']), T('problem_conflict', name=on[guid][0]['name'])))
@@ -1081,9 +1264,13 @@ def _check_bepinex(rows, data, game):
             needs.append(NEED_BEPINEX)
         r['problems'] = [s for _, s in probs]
         short, note = _need_state(needs)
-        r['state'] = probs[0][0] if probs else short
+        n = r['used_by_count']
+        used_state = T('state_used_by_one') if n == 1 else T('state_used_by', count=n) if n else ''
+        r['state'] = probs[0][0] if probs else short or used_state
         r['note'] = note
         r['needs'] = needs
+        r['used_by_text'] = (T('used_by', names=names_text(r['used_by'])) if 0 < n <= 3 else
+                             T('used_by_many', count=n) if n else '')
     return rows
 
 
@@ -1169,7 +1356,7 @@ def _quest_rows(data, game, imp, q, write_checks=True):
             'description': str(rec.get('description') or ''), 'enabled': bool(rec.get('enabled')),
             'files': ['quest/' + rec['file']], 'file_count': 1, 'size': rec.get('size') or 0,
             'installed': rec.get('installed'), 'group': 'quest:' + mid, 'hand': False, 'shares': [], 'share_count': 0,
-            'problems': probs, 'needs': needs,
+            'has_settings': False, 'problems': probs, 'needs': needs,
             'state': short or _need_state(needs)[0] or (T('state_overridden', name=beaten) if beaten else '')
             or (T('state_warning') if len(warnings) == 1 else T('state_warnings', count=len(warnings)) if warnings else ''),
             'note': _need_state(needs)[1], 'options': options, 'warnings': warnings, 'conflicts': conflicts,
@@ -1232,7 +1419,10 @@ def list_mods(data, game=None):
       installed (date), problems [sentences], needs [short], state (what the list shows: short, or ""), note (the
       sentence for a need, shown below the list), group (the
       unit it is turned on and off with), shares [other rows of that unit], type (plugin | patcher | library | h3mod |
-      hdog), guid}]. Reads only (a Quest mod's check against the game is kept in the state)."""
+      hdog), guid, has_settings (a plugin of its unit has its own settings file: Uninstall offers "Keep settings")};
+      a BepInEx row also: requires, used_by, used_by_count, used_by_text, needed_by, needed_by_count (_check_bepinex),
+      packages (its manifest.json's dependency strings, as information)].
+    Reads only (a Quest mod's check against the game is kept in the state)."""
     game = game or game_dir(data)
     rows = []
     _load_dll_cache(data)
@@ -1250,6 +1440,8 @@ def list_mods(data, game=None):
         if n > 1:
             r['id'] += f'#{n}'
     for r in rows:
+        # the package dependencies its manifest.json names ("Author-Name-1.2.3"), BepInEx itself left out: information
+        r['packages'] = [d for d in r.get('ts_deps') or [] if not d.lower().startswith('bepinex-')][:50]
         for k in ('deps', 'soft', 'processes', 'incompatible', 'first_game', 'unreadable', 'ts_deps'):
             r.pop(k, None)
     q = _quest(data)
@@ -1957,6 +2149,55 @@ def settings_path(data, guid):
     return os.path.join(bep(data), 'config', g + '.cfg')
 
 
+def _reparse(st):
+    """a link, a junction, or another reparse point"""
+    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, 'st_file_attributes', 0) & 0x400)   # FILE_ATTRIBUTE_REPARSE_POINT
+
+
+def own_settings_file(data, guid):
+    """the plugin's settings file, the one file an uninstall may delete with it ("Keep settings" unticked), or None.
+    Only one regular file directly inside BepInEx\\config: settings_path refuses a GUID that cannot be a file name,
+    and a link (or a config folder that is one), a folder, BepInEx.cfg (by any name: letter case, a short name, a hard
+    link), or a file whose real place is not that folder is never named here"""
+    path = settings_path(data, guid)
+    if not path:
+        return None
+    cfg = os.path.dirname(path)
+    own = os.path.join(cfg, 'BepInEx.cfg')
+    try:
+        if _reparse(os.lstat(cfg)):
+            return None
+        st = os.lstat(path)
+        if not stat.S_ISREG(st.st_mode) or _reparse(st):
+            return None
+        real = os.path.realpath(path)
+        if os.path.normcase(os.path.dirname(real)) != os.path.normcase(os.path.realpath(cfg)):
+            return None
+        if 'bepinex.cfg' in (os.path.basename(path).lower(), os.path.basename(real).lower()):
+            return None
+        if os.path.lexists(own) and os.path.samefile(path, own):
+            return None
+    except (OSError, ValueError):
+        return None
+    return path
+
+
+def _drop_settings(data, rows):
+    """the settings files of the plugins just uninstalled deleted -> how many; one that is not there is no error.
+    Raises OSError when one could not be deleted."""
+    gone = 0
+    for r in rows:
+        path = own_settings_file(data, r.get('guid'))
+        if not path:
+            continue
+        try:
+            os.remove(path)
+            gone += 1
+        except FileNotFoundError:
+            pass
+    return gone
+
+
 def _plugin_row(data, ident):
     row = find(data, ident)
     if row['kind'] != 'bepinex' or row.get('type') != 'plugin' or not row.get('guid'):
@@ -2089,10 +2330,13 @@ def save_settings(data, ident, changes, running=False):
             'missing': len(missing)}
 
 
-def uninstall(data, ident):
+def uninstall(data, ident, drop_settings=False):
     """delete one mod's files (a BepInEx package or file with every plugin in it; a Quest mod) -> {'ok', 'id', 'line'}.
-    BepInEx config files stay (they are the player's settings). Raises Refuse."""
-    row = find(data, ident)
+    BepInEx config files stay (they are the player's settings), unless drop_settings ("Keep settings" unticked): then
+    the own settings file of every plugin uninstalled goes too (own_settings_file, nothing else). A Quest mod's options
+    always go with it. Raises Refuse (settings_not_removed: the mod is gone, a settings file could not be deleted)."""
+    rows = list_mods(data)
+    row = find(data, ident, rows)
     if row['kind'] == 'quest':
         mid = row['id'].split(':', 1)[1]
         q = _quest(data)
@@ -2117,8 +2361,15 @@ def uninstall(data, ident):
         recs = _recs(data)
         recs.pop(unit['key'], None)
         _save(data, bepinex_mods=recs)
-    names = [row['name']] + row['shares'][:3]
-    return {'ok': True, 'id': row['id'], 'line': T('uninstalled', names=T('and').join(names))}
+    names = T('and').join([row['name']] + row['shares'][:3])
+    gone = 0
+    if drop_settings:
+        try:
+            gone = _drop_settings(data, [r for r in rows if r['kind'] == 'bepinex' and r['group'] == row['group']])
+        except OSError:
+            raise Refuse(T('settings_not_removed', names=names))
+    key = 'uninstalled' if not gone else 'uninstalled_settings_many' if row['shares'] else 'uninstalled_settings'
+    return {'ok': True, 'id': row['id'], 'line': T(key, names=names)}
 
 
 # ------------------------------------------------------------------------------------------------- before a start

@@ -142,6 +142,10 @@ namespace PortTest
         static readonly string[] againWhy = new string[2];     // send this controller's effect again, and why (null: no)
         static readonly bool[] againQuiet = new bool[2];       // ... without a log line
 
+        /// <summary>Tests: why each controller's effect (left, right) was last sent again; the worker writes it just
+        /// before it sends.</summary>
+        public static readonly string[] SentAgainWhy = new string[2];
+
         public static Effect WantedLeft { get { lock (gate) return wantLeft; } }
         public static Effect WantedRight { get { lock (gate) return wantRight; } }
         public static int WantedRumbleHz { get { lock (gate) return wantRumble; } }
@@ -244,9 +248,9 @@ namespace PortTest
                 {
                     int rc = 0;
                     if (dirtyAll || !l.Equals(sentLeft)) { l.Encode(cmd); int r1 = b.SetTrigger(0, cmd); rc |= r1; sentLeft = l; RecompPsvr2Log.Line($"send left trigger: {l} -> result {r1}"); }
-                    else if (againL != null && l.mode != 0) { l.Encode(cmd); int r1 = b.SetTriggerAgain(0, cmd); rc |= r1; if (!quietL) RecompPsvr2Log.Line($"send left trigger again ({againL}): {l} -> result {r1}"); }
+                    else if (againL != null && l.mode != 0) { SentAgainWhy[0] = againL; l.Encode(cmd); int r1 = b.SetTriggerAgain(0, cmd); rc |= r1; if (!quietL) RecompPsvr2Log.Line($"send left trigger again ({againL}): {l} -> result {r1}"); }
                     if (dirtyAll || !r.Equals(sentRight)) { r.Encode(cmd); int r2 = b.SetTrigger(1, cmd); rc |= r2; sentRight = r; RecompPsvr2Log.Line($"send right trigger: {r} -> result {r2}"); }
-                    else if (againR != null && r.mode != 0) { r.Encode(cmd); int r2 = b.SetTriggerAgain(1, cmd); rc |= r2; if (!quietR) RecompPsvr2Log.Line($"send right trigger again ({againR}): {r} -> result {r2}"); }
+                    else if (againR != null && r.mode != 0) { SentAgainWhy[1] = againR; r.Encode(cmd); int r2 = b.SetTriggerAgain(1, cmd); rc |= r2; if (!quietR) RecompPsvr2Log.Line($"send right trigger again ({againR}): {r} -> result {r2}"); }
                     if (dirtyAll || hz != sentRumble) { int r3 = b.SetRumble(hz); rc |= r3; sentRumble = hz; RecompPsvr2Log.Line($"send headset motor: {(hz == 0 ? "off" : hz + " Hz")} -> result {r3}"); }
                     dirtyAll = false;
                     failures = rc != 0 ? failures + 1 : 0;

@@ -14,7 +14,9 @@ import re
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
+import unittest.mock
 import zipfile
 
 RECOMP = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -86,6 +88,58 @@ FAKE_CONVERT = textwrap.dedent(r'''
     for n in ('RETUBED.exe', 'recomp_assembly.json'):
         with open(os.path.join(out, n), 'w') as f: f.write('x')
 ''')
+
+
+HOLDER = textwrap.dedent(r'''
+    import sys
+    sys.path.insert(0, sys.argv[1])
+    import rl_build as RB
+    lock = RB.SetupLock(sys.argv[2])
+    print('held' if lock.acquire(0) and lock.held else 'busy', flush=True)
+    sys.stdin.read()            # until the test closes stdin (a normal end) or kills this process
+''')
+
+
+class HeldLock:
+    """another RETUBED that holds <data>\\setup.lock: a process of its own, as a build from a command line would be.
+    end(): it ends normally; kill(): it is killed (taskkill /F, as Stop and the job object do)"""
+
+    def __init__(self, data):
+        import subprocess
+        self.p = subprocess.Popen([sys.executable, '-c', HOLDER, RELEASE, data], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, encoding='utf-8')
+        self.said = self.p.stdout.readline().strip()
+
+    def end(self):
+        if self.p.poll() is None:
+            self.p.stdin.close()
+            self.p.wait(timeout=30)
+        self.p.stdout.close()
+
+    def kill(self):
+        RB.kill_tree(self.p)
+        for f in (self.p.stdin, self.p.stdout):
+            try:
+                f.close()
+            except OSError:
+                pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.end()
+
+
+def snapshot(folder):
+    """every file and folder under folder with its size and time: what "nothing was changed" is checked against"""
+    out = {}
+    for dp, dns, fns in os.walk(folder):
+        for n in dns + fns:
+            p = os.path.join(dp, n)
+            st = os.stat(p)
+            out[os.path.relpath(p, folder)] = (os.path.isdir(p), st.st_size if not os.path.isdir(p) else 0, st.st_mtime_ns)
+    return out
 
 
 def run_args(**kw):
@@ -161,7 +215,7 @@ class ProtocolTests(FakeRelease):
         b.run()
         p.close()
         # the note about this machine's memory (check_memory) depends on what else runs here
-        lines = [ln for ln in self.lines(out) if not ln.startswith('Note: ')]
+        lines = [ln for ln in self.lines(out) if not ln.startswith(('Note: ', 'Warning: '))]
         fr = [float(PROGRESS.match(ln).group(1)) for ln in lines if PROGRESS.match(ln)]
         self.assertTrue(all(PROGRESS.match(ln) for ln in lines), [ln for ln in lines if not PROGRESS.match(ln)])
         self.assertEqual(fr, sorted(fr), 'progress never goes backwards')
@@ -254,7 +308,7 @@ class ProtocolTests(FakeRelease):
         rc = RB.main(['--apk=' + self.apk, '--data=' + self.hdog, '--install', self.install, '--datadir', self.data],
                      out=out)
         self.assertEqual(rc, RB.EXIT['wrong_input'])
-        self.assertRegex(self.lines(out)[-1], r'^wrong-input game This APK is another build .* v200596')
+        self.assertRegex(self.lines(out)[-1], r'^wrong-input game This APK is another build .* v200599')
         out = io.StringIO()
         rc = RB.main(['--apk=' + self.apk, '--install', self.install, '--datadir', self.data], out=out)
         self.assertEqual(rc, RB.EXIT['args'])
@@ -278,6 +332,92 @@ class ProtocolTests(FakeRelease):
             RB.long_paths_enabled = old
         self.assertEqual(cm.exception.code, RB.EXIT['path'])
         self.assertIn('The filename or extension is too long', cm.exception.lines[0])
+
+
+class LockTests(FakeRelease):
+    """one build at a time per data folder (RB.SetupLock, <data>\\setup.lock)"""
+
+    def main(self, out):
+        return RB.main(['--apk=' + self.apk, '--data=' + self.hdog, '--install', self.install, '--datadir', self.data],
+                       out=out)
+
+    def test_a_second_build_is_refused_and_changes_nothing(self):
+        # what a first build has written so far (the one that lost its work files to a second build, 0.2.14)
+        put_runs = os.path.join(self.data, 'cache', 'work', 'recover', 'runs', 'g00', 'src', 'x.cs')
+        os.makedirs(os.path.dirname(put_runs))
+        put(put_runs, 'class X {}')
+        with HeldLock(self.data) as first:
+            self.assertEqual(first.said, 'held')
+            before = snapshot(self.data)
+            out = io.StringIO()
+            t0 = time.time()
+            self.assertEqual(self.main(out), RB.EXIT['busy'])
+            self.assertLess(time.time() - t0, RB.LOCK_WAIT + 5, 'it ends at once, it does not wait for the first')
+            self.assertEqual(self.lines(out), [RB.BUSY_LINE])
+            self.assertEqual(snapshot(self.data), before, 'not a file changed, not even a log')
+            self.assertTrue(RB.setup_busy(self.data, wait=0))
+        self.assertEqual(snapshot(self.data), before)
+
+    def test_the_lock_is_free_after_a_normal_end_and_after_a_kill(self):
+        first = HeldLock(self.data)
+        self.assertEqual(first.said, 'held')
+        first.end()
+        self.assertFalse(RB.setup_busy(self.data))
+        # a build that ends (here at once: the stand-in APK is not the game) lets go of it too
+        self.assertEqual(self.main(io.StringIO()), RB.EXIT['wrong_input'])
+        self.assertFalse(RB.setup_busy(self.data))
+        killed = HeldLock(self.data)
+        self.assertEqual(killed.said, 'held')
+        self.assertTrue(RB.setup_busy(self.data, wait=0))
+        killed.kill()                            # no finally of its own runs: Windows lets go of the lock
+        self.assertFalse(RB.setup_busy(self.data))
+        lock = RB.SetupLock(self.data)
+        self.assertTrue(lock.acquire(0) and lock.held)
+        lock.release()
+        self.assertTrue(os.path.isfile(os.path.join(self.data, RB.LOCK)), 'the file stays, empty')
+        self.assertEqual(os.path.getsize(os.path.join(self.data, RB.LOCK)), 0)
+
+    def test_looking_never_creates_the_file(self):
+        self.assertFalse(RB.setup_busy(self.data))
+        self.assertFalse(os.path.exists(self.data))
+
+    def test_play_is_refused_while_a_build_holds_the_folder(self):
+        game = os.path.join(self.data, 'game')
+        os.makedirs(game)
+        put(os.path.join(game, RP.STAMP), '{}', 'w')
+        json.dump({}, Out(os.path.join(game, 'recomp_player.json')))
+        old = RP.openxr_runtime
+        RP.openxr_runtime = lambda: None
+        try:
+            with HeldLock(self.data):
+                before = snapshot(self.data)
+                err = io.StringIO()
+                with unittest.mock.patch('sys.stderr', err):
+                    self.assertEqual(RP.main(['--game', game]), RP.EXIT_BUSY)
+                self.assertEqual(err.getvalue().strip(), RP.BUSY)
+                self.assertEqual(snapshot(self.data), before, 'no play log either')
+            self.assertEqual(RP.main(['--game', game]), RP.EXIT_NO_RUNTIME, 'free again: the usual checks')
+            # the build's own key check runs while the build holds the lock
+            with HeldLock(self.data), unittest.mock.patch.object(RP, 'key_check', lambda g: 0):
+                self.assertEqual(RP.main(['--game', game, '--key-check']), 0)
+        finally:
+            RP.openxr_runtime = old
+            if RP._log:
+                RP._log.close()
+                RP._log = None
+
+    def test_the_lock_file_is_not_counted_as_a_file_of_the_release(self):
+        # the data folder inside the install folder (as here) with the lock held: the release check counts only its list
+        tool = os.path.join(self.install, 'tools', 'a.dll')
+        os.makedirs(os.path.dirname(tool))
+        put(tool, 'dll')
+        put(os.path.join(self.install, 'RELEASE_FILES.tsv'), 'path\tsize\tsha256\ntools/a.dll\t3\tab\n', 'w')
+        with HeldLock(self.data):
+            out = io.StringIO()
+            b, p = self.build(out, verify_release=False)
+            p.log = io.StringIO()
+            b.check_release()
+            self.assertIn('1 files present', p.log.getvalue())
 
 
 class StageMapTests(unittest.TestCase):
@@ -408,7 +548,8 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(data['sha256'].lower(), RB.supported_container_sha256().lower())
         codes = {int(k) for k in m['exit_codes']}
         self.assertTrue(set(RB.EXIT.values()) <= codes)
-        self.assertTrue({RP.EXIT_NOT_BUILT, RP.EXIT_NO_RUNTIME} <= codes)
+        self.assertTrue({RP.EXIT_NOT_BUILT, RP.EXIT_NO_RUNTIME, RP.EXIT_BUSY} <= codes)
+        self.assertEqual(RP.EXIT_BUSY, RB.EXIT['busy'])
         done = {os.path.basename(d) for d in m['prepare']['done']}
         self.assertTrue(done <= {'RETUBED.exe', RB.STAMP})
         self.assertNotIn('repo', m, 'repo is added at release time (build_release.py --repo)')
@@ -498,7 +639,7 @@ class LayoutTests(unittest.TestCase):
         text = '\n'.join(t)
         self.assertTrue(15 <= len([x for x in t if x.strip()]) <= 25, len(t))
         self.assertTrue(all(len(x) <= 120 for x in t))
-        for need in ('RETUBED.exe', 'v200596', 'USB', self.BR.EXAMPLE_FOLDER, self.BR.PROJECT_PAGE, 'app folder', '15 GB',
+        for need in ('RETUBED.exe', 'v200599', 'USB', self.BR.EXAMPLE_FOLDER, self.BR.PROJECT_PAGE, 'app folder', '15 GB',
                      'LocalLow'):
             self.assertIn(need, text)
         for never in ('RecompLauncher', '\u2014', '--prepare', 'python', 'converter', 'adb'):

@@ -42,6 +42,9 @@ FAKE_BUILD = textwrap.dedent(r'''
         out('progress 0.300 Recovering the game code (part 3 of 10)')
         out('Stopped. Press Set Up again to continue where it stopped.')
         sys.exit(15)
+    if mode == 'busy':
+        out('RETUBED is already setting up the game in another window.')
+        sys.exit(18)
     if mode == 'fail':
         out('progress 0.500 Repairing the code (120 of 294)')
         out('The conversion stopped: something broke')
@@ -383,6 +386,28 @@ class FlowTests(FirstRunTest):
         calls = self.build_calls()
         self.assertEqual(len(calls), 3)
         self.assertTrue(all(c == calls[0] for c in calls), 'every run calls rl_build.py the same way: it resumes')
+
+    def test_another_build_in_this_folder_is_said_and_nothing_is_done(self):
+        import test_rl_release as TR
+        with TR.HeldLock(self.data) as first:
+            self.assertEqual(first.said, 'held')
+            before = TR.snapshot(self.data)
+            code = self.run_setup('a')
+            self.assertEqual(code, FR.RB.EXIT['busy'], self.text)
+            self.assertEqual(self.text.strip().splitlines()[0], FR.RB.BUSY_LINE)
+            self.assertEqual(self.prompts, ['\nPress Enter to close this window.'], 'nothing asked')
+            self.assertEqual(self.build_calls(), [])
+            self.assertEqual(self.adb_calls(), [])
+            self.assertEqual(TR.snapshot(self.data), before)
+        # the build step itself finds the folder taken (another build started meanwhile): said once, no "try again"
+        self.dev_state['devices'] = []
+        mine = os.path.join(self.tmp, 'mine')
+        self.own_files(mine)
+        self.modes = ['busy']
+        self.assertEqual(self.run_setup('b', mine), 18, self.text)
+        self.assertEqual(self.text.count(FR.RB.BUSY_LINE), 1, self.text)
+        self.assertNotIn('Try again', self.text)
+        self.assertNotIn('The build stopped', self.text)
 
     def test_no_headset_then_quit(self):
         self.dev_state['devices'] = []

@@ -7,7 +7,7 @@
 Input: the APK (or the folder it was unpacked into, which must hold assets/bin/Data/data.unity3d) AND the game's content
 container footlong.base.hdog. The container is NOT inside the APK: the game downloads it to the headset's storage
 (com.rustltd.h3vr2/footlong.base.hdog). Default: <apk folder>/com.rustltd.h3vr2/footlong.base.hdog.
-Both are checked against the supported build (v200596) by SHA-256; anything else stops (--allow-unknown continues).
+Both are checked against the supported build (v200599) by SHA-256; anything else stops (--allow-unknown continues).
 
 Stages (each resumable: skipped when its tool, its inputs and its outputs are unchanged; recorded with hashes in
 <out>/recomp_content.json):
@@ -41,11 +41,11 @@ KIT_TOOLS = os.path.join(ROOT, 'port', 'unity_test_kit', 'tools')
 MANIFEST = 'recomp_content.json'
 VERSION = 1
 
-# the one supported game build: v200596 (versionCode 200596, versionName 20261210B; the game's menu shows 20261208A)
+# the one supported game build: v200599 (versionCode 200599, versionName 20261215C; the game's menu shows 20261210B)
 SUPPORTED = {
-    'apk': '9ac9efef30bc1be5c9317202b7f6bae309a10d3bc8e04ba2e75dd3774732e80c',
-    'data.unity3d': 'bf315266ac075935ef649e4b07061dd14e8ce1801c1db2d8499a59bc0cc10b4f',
-    'footlong.base.hdog': '250950832ad4461d7d08a7746d9649635db463359653847454ee8037d6f58eb8',
+    'apk': 'd7708b0509773b8460ee124bfe3af8d12d256808ac6d4e1414671326764933df',
+    'data.unity3d': '34aa541cf7af45ca3b80af3959e2e4f9bc52bd3f4f968d1a61f18a53e15d1b42',
+    'footlong.base.hdog': 'c15b57720a058792d884653d720f96e682aac8ef5c1180baaacaa2d698529ee0',
 }
 # add-on modules of that build, by file name (the pre-order pack: IAP "PreposterousPreorderPackage")
 ADDONS = {
@@ -183,9 +183,9 @@ def identify_inputs(source, container, allow_unknown):
     info['footlong.base.hdog'] = sha256(container)
     bad = [k for k, v in info.items() if SUPPORTED.get(k) != v]
     for k in bad:
-        print(f'  {k}: {info[k]} is not the supported build (v200596 expects {SUPPORTED[k]})')
+        print(f'  {k}: {info[k]} is not the supported build (v200599 expects {SUPPORTED[k]})')
     if bad and not allow_unknown:
-        sys.exit('input is not the supported game build v200596; stop (--allow-unknown to try anyway)')
+        sys.exit('input is not the supported game build v200599; stop (--allow-unknown to try anyway)')
     return info
 
 

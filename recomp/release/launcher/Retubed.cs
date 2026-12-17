@@ -24,6 +24,10 @@
 // The window shows and asks; the work is recomp/release/gui.py, run hidden with the release's own Python, one command
 // per run, whose JSON lines it reads (see there). A command that is running is ended, with everything it started,
 // when Stop is pressed or the window is closed (a Windows job object); a build continues the next time.
+// One window per data folder (a named mutex), and one build at a time per data folder: a build, an update, and the
+// pre-order DLC hold <data>\setup.lock (rl_build.py SetupLock; ApplyUpdate here too). While another RETUBED holds it
+// (a build from a command line, the console setup, RecompLauncher), gui.py says "busy" and the window shows only
+// "Setup in progress" with Try again and Close; nothing is changed.
 // The game is started as before (rl_play.py through pythonw.exe); the window steps aside and comes back when the
 // game is closed.
 //
@@ -44,8 +48,10 @@
 //          continue, update, play-as-is, nosaves, noupdates, options, check, back, ok, exit; saves, and on that
 //          page SavesView's own: drag=pc,1,hs,3, pickfile=PATH, dest=pc|hs|venture, select=pc,2, export=PATH,
 //          holddelete=SECONDS ... (SavesView.Auto); modspage (the Mods page, from the main page or Options), and on
-//          it: mods / nomods (the switch), install=PATH[|PATH...], toggle=ID, select=ID, uninstall=ID (then confirm or
-//          cancel), move=ID,up|down, option=ID,OPTION,on|off, console=on|off (the Console window box), settings=ID
+//          it: mods / nomods (the switch), install=PATH[|PATH...], toggle=ID (turning off a mod others that are on
+//          need: then confirm or cancel), select=ID, uninstall=ID (then confirm or
+//          cancel, keepsettings=off before confirm unticks Keep settings), move=ID,up|down, option=ID,OPTION,on|off,
+//          console=on|off (the Console window box), settings=ID
 //          (a plugin's Settings view, and on it: set=KEY=VALUE or set=SECTION/KEY=VALUE, defaults, save, cancel),
 //          prepare (the Quest mods prepared as before Play, then
 //          back to the page), back; drop=PATH[|PATH...] there installs too), --shots DIR (a PNG of every page), --saves-dest DIR and
@@ -183,11 +189,14 @@ internal static class LauncherText
     public const string BuildTitle = "Building the game";                    // progress page headline
     public const string BuildAgainText = "Only changed parts are rebuilt. Your saves and settings stay.";  // its text when the game was built before
     public const string BuildText = "This takes about {0} minutes. Keep this window open. If you close it, the build continues next time.";  // its text the first time; {0}: "10 to 30"
+    public const string LowMemory = "Warning: system memory is less than 16 GB. Build times may be extended.";  // in red under its text, on a PC with less than 16 GB (gui.py status "low_memory"; rl_build.py LOW_MEMORY_LINE says the same)
     public const string FilesProblem = "There is a problem with your game files";  // message headline
     public const string BuildStopped = "The build stopped";                  // message headline
     public const string Unsupported = "This RETUBED does not support this game version, and there is no support for it. Update the game, or wait for a RETUBED release for your version.";  // its text after the checksum bypass
     public const string BuildRetry = "Try again to continue where it stopped. If it stops at the same place, report it on the project page with the log.";  // its text
     public const string OpenLog = "Open the log";                            // button
+    public const string BusyTitle = "Setup in progress";                     // message headline: another RETUBED builds or updates in this folder (gui.py "busy"), nothing was changed
+    public const string Busy = "RETUBED is already setting up the game in another window.";  // its text when gui.py gives none; also the update's when it cannot be put in place then (gui.py TEXT busy says the same)
 
     // ---- updating RETUBED
     public const string UpdateTitle = "Updating RETUBED";                    // progress page headline
@@ -242,8 +251,8 @@ internal static class LauncherText
     public const string ZippedTitle = "Your logs are zipped";                // message headline
     public const string ZipFile = "{0}, {1} MB";                             // its first line; {0}: the zip, {1}: its size
     public const string NoSessions = "No play sessions yet.";                // its text
-    public const string SessionsOne = "Logs of your last play session and the latest setup.";
-    public const string Sessions = "Logs of your last {0} play sessions and the latest setup.";  // {0}: how many
+    public const string SessionsOne = "Logs of your last play session, the latest setup, and your VR app.";
+    public const string Sessions = "Logs of your last {0} play sessions, the latest setup, and your VR app.";  // {0}: how many
     public const string Trimmed = "A debug log was too large, so only its start, its end, and its important lines are in the zip.";
     public const string Dropped = "Only the newest {0} of {1} sessions fit under {2} MB. The older {3} were left out.";  // {0} kept, {1} found, {2} the limit, {3} left out
     public const string ShowInFolder = "Show in folder";                     // button
@@ -256,6 +265,7 @@ internal static class LauncherText
     // ---- the game
     public const string RunningTitle = "The game is running";                // headline while the game runs
     public const string RunningText = "This window comes back when you close the game.";  // its text
+    public const string StartingAgain = "Starting again (try {0} of {1}).";  // under it: the PC VR app refused the start, rl_play.py starts the game again; {0} this try, {1} the most
     public const string DebugTitle = "Debug session running";                // the same for Play (Debug)
     public const string DebugText = "A detailed log is being written. Play until the problem happens. This window comes back when you close the game.";  // its text
     public const string NotStarted = "The game could not be started";        // message headline: the program could not be run
@@ -356,9 +366,9 @@ internal sealed class Launcher : Form
     string mode, zip;                 // what the command line asked for: "", "setup", "update", "addon" (zip: the file)
     IDictionary st;                   // gui.py status
     readonly float scale;
-    readonly Label title, sub, head, body, stat;
+    readonly Label title, sub, head, body, stat, warn;     // warn: a red line under a progress page's text (Work)
     readonly Bar bar;
-    readonly CheckBox chkSaves, chkAsk, chkOpt, chkDlc;
+    readonly CheckBox chkSaves, chkAsk, chkOpt, chkDlc, chkKeep;    // chkKeep: "Keep settings", asked before Uninstall
     readonly Button[] buttons = new Button[4];
     readonly LinkLabel lnkSaves, lnkOptions, lnkDetails;
     readonly LinkLabel[] optLinks = new LinkLabel[4];
@@ -452,10 +462,14 @@ internal sealed class Launcher : Form
         main.Controls.Add(bar);
         stat = Text_("", "Segoe UI", 9f, Dim, Left_ + 1, 250, Wide, 20);
         stat.AutoEllipsis = true;
+        warn = Text_("", "Segoe UI", 9f, Color.FromArgb(235, 100, 100), Left_ + 1, 210, Wide, 20);
+        warn.AutoEllipsis = true;
+        warn.Visible = false;
         chkSaves = Check(LauncherText.BringSaves, 212);
         chkAsk = Check(LauncherText.UpdatesAuto, 238);
         chkDlc = Check(LauncherText.CheckDlc, 238);
         chkOpt = Check(LauncherText.UpdatesAuto, 150);
+        chkKeep = Check(ModsText.KeepSettings, 142);
         chkOpt.CheckedChanged += (s, e) => { if (!settingOpt) SetUpdates(chkOpt.Checked); };
         for (int i = 0; i < buttons.Length; i++)
         {
@@ -608,7 +622,7 @@ internal sealed class Launcher : Form
         head.Text = headline;
         body.Text = text;
         body.Height = S(138);
-        bar.Visible = stat.Visible = chkSaves.Visible = chkAsk.Visible = chkOpt.Visible = chkDlc.Visible = false;
+        bar.Visible = stat.Visible = warn.Visible = chkSaves.Visible = chkAsk.Visible = chkOpt.Visible = chkDlc.Visible = chkKeep.Visible = false;
         afterAddon = null;
         foreach (LinkLabel l in optLinks) l.Visible = false;
         lnkBrowse.Visible = lnkAnyway.Visible = false;
@@ -705,6 +719,8 @@ internal sealed class Launcher : Form
                 continue;
             }
             if (t == "nopack" && page == "welcome") { auto.Dequeue(); Remember(); NoPackOnQuest(); return; }     // tests: that page, without a Quest
+            // keepsettings=on|off: the "Keep settings" box of Uninstall's question, with a picture
+            if ((t == "keepsettings=on" || t == "keepsettings=off") && chkKeep.Visible) { auto.Dequeue(); chkKeep.Checked = t.EndsWith("on"); Shot(page + "_keepsettings_" + t.Substring(13)); continue; }
             if (t == "exit")
             {
                 if (task != null || playing) return;             // when what is running has come to an end
@@ -777,6 +793,7 @@ internal sealed class Launcher : Form
 
     void Route()
     {
+        if (Busy(st, Reload)) return;          // what --update or a dropped file asked for (mode) waits for Try again
         string m = mode;
         mode = "";
         if (m == "update") { StartUpdate(zip); return; }
@@ -916,6 +933,17 @@ internal sealed class Launcher : Form
         Entered();
     }
 
+    // another RETUBED (a build from a command line, the console setup, RecompLauncher) builds or updates in this data
+    // folder: it holds <data>\setup.lock (rl_build.py SetupLock) and gui.py says "busy" (status, build, update, addons).
+    // Nothing was changed. The page says so and offers only Try again and Close.
+    bool Busy(IDictionary res, Action retry)
+    {
+        if (res == null || !Get(res, "busy", false)) return false;
+        Message(LauncherText.BusyTitle, Join(Lines(res), LauncherText.Busy),
+                new Act("retry", LauncherText.TryAgain, retry, true), new Act("close", LauncherText.Close, Close));
+        return true;
+    }
+
     static string Join(List<string> lines, string fallback)
     {
         var keep = new List<string>();
@@ -923,10 +951,17 @@ internal sealed class Launcher : Form
         return keep.Count > 0 ? string.Join("\n", keep.ToArray()) : fallback;
     }
 
-    void Work(string name, string headline, string text)
+    // warning: one line in red under the text, above the progress line (null: none)
+    void Work(string name, string headline, string text, string warning = null)
     {
         Page(name, headline, text, new Act("stop", LauncherText.Stop, StopTask));
         body.Height = S(88);
+        if (warning != null)
+        {
+            body.Height = S(64);         // the text's three lines at most, then the warning in the space left
+            warn.Text = warning;
+            warn.Visible = true;
+        }
         bar.Value = -1;
         bar.Visible = stat.Visible = true;
         statText = "";
@@ -1148,10 +1183,12 @@ internal sealed class Launcher : Form
     {
         bool again = Get(st, "built", false);
         Work("build", LauncherText.BuildTitle,
-             again ? LauncherText.BuildAgainText : string.Format(LauncherText.BuildText, Get(st, "build_minutes", "10 to 30")));
+             again ? LauncherText.BuildAgainText : string.Format(LauncherText.BuildText, Get(st, "build_minutes", "10 to 30")),
+             Get(st, "low_memory", false) ? LauncherText.LowMemory : null);
         Run("build" + (anyBuild ? " --any-build" + anyFiles : "") + askArg + dlcArg, true, OnEvent, (code, res) =>
         {
             if (stopping) { Reload(); return; }
+            if (Busy(res, StartBuild)) return;
             if (Get(res, "ok", false))
             {
                 if (!ContainsFocus) FlashWindow(Handle, true);
@@ -1191,6 +1228,7 @@ internal sealed class Launcher : Form
         Run("update" + (fromZip != null ? " --zip " + Retubed.Quote(fromZip) : ""), true, OnEvent, (code, res) =>
         {
             if (stopping) { Reload(); return; }
+            if (Busy(res, () => StartUpdate(fromZip))) return;
             if (Get(res, "ok", false) && Get(res, "staged", false))
             {
                 string why = Retubed.ApplyUpdate(here, app, data);
@@ -1309,6 +1347,22 @@ internal sealed class Launcher : Form
     void ModsToggle(string id, bool on)
     {
         if (task != null) return;
+        // turning off a mod other mods that are on need: asked first, on a page of its own (they would not load)
+        ModItem it = on ? null : modsView.Find(id);
+        if (it != null && it.Enabled && it.NeededBy.Count > 0)
+        {
+            ShowMain();
+            Page("message", string.Format(ModsText.TurnOffTitle, it.Name), it.NeededText(),
+                    new Act("confirm", ModsText.TurnOffYes, () =>
+                    {
+                        ModsShown();
+                        modsView.Busy(true, "");
+                        Run("mods disable " + Retubed.Quote(it.Id), false, null, (code, res) => ShowModsWith(res, it.Id, Quiet(res)));
+                    }, true),
+                    new Act("cancel", ModsText.Cancel, () => { ModsShown(); Shot("mods"); if (auto.Count > 0) Post(AutoStep); }));
+            Entered();
+            return;
+        }
         modsView.Busy(true, "");
         Run("mods " + (on ? "enable " : "disable ") + Retubed.Quote(id), false, null, (code, res) =>
             ShowModsWith(res, id, Quiet(res)));
@@ -1503,16 +1557,29 @@ internal sealed class Launcher : Form
         var said = new List<string>();
         if (it.Shares.Count > 0)
             said.Add(string.Format(it.ShareCount == 1 ? ModsText.UninstallSharesOne : ModsText.UninstallSharesMany, it.SharesText()));
-        if (it.Kind == "bepinex") said.Add(ModsText.UninstallConfig);
+        if (it.NeededBy.Count > 0) said.Add(it.NeededText());                 // other mods that are on need it
         string text = string.Join(" ", said.ToArray());
         ShowMain();
-        Message(string.Format(ModsText.UninstallTitle, it.Name), text,
+        Page("message", string.Format(ModsText.UninstallTitle, it.Name), text,
                 new Act("confirm", ModsText.UninstallYes, () =>
                 {
+                    string drop = chkKeep.Visible && !chkKeep.Checked ? " --drop-settings" : "";
                     Page("looking", string.Format(ModsText.Uninstalling, it.Name), "");
-                    Run("mods uninstall " + Retubed.Quote(it.Id), false, null, (code, res) => ShowModsWith(res, null, Quiet(res)));
+                    Run("mods uninstall " + Retubed.Quote(it.Id) + drop, false, null, (code, res) => ShowModsWith(res, null, Quiet(res)));
                 }, true),
                 new Act("cancel", ModsText.Cancel, () => { ModsShown(); Shot("mods"); if (auto.Count > 0) Post(AutoStep); }));
+        // a BepInEx mod with a settings file: "Keep settings", checked, under the text (unticked, the file goes too)
+        if (it.Kind == "bepinex" && it.HasSettings)
+        {
+            // under the text as it wraps (two sentences can take three lines), never into the buttons
+            int lines = text.Length == 0 ? 0 : TextRenderer.MeasureText(text, body.Font, new Size(body.Width, int.MaxValue),
+                                                                          TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+            int top = text.Length > 0 ? Math.Min(250, Math.Max(190, 142 + (int)Math.Ceiling(lines / scale) + 10)) : 142;
+            body.Height = S(top - 142);
+            chkKeep.Top = S(top);
+            chkKeep.Visible = chkKeep.Checked = true;
+        }
+        Entered();
     }
 
     void OpenMods()
@@ -1643,7 +1710,7 @@ internal sealed class Launcher : Form
     {
         if (task != null) return;
         Work("looking", LauncherText.LookingDlc, LauncherText.LookingDlcText);
-        Run("addons", true, OnEvent, (code, res) => { if (stopping) { Reload(); return; } AddonsResult(res); });
+        Run("addons", true, OnEvent, (code, res) => { if (stopping) { Reload(); return; } if (Busy(res, LookForAddons)) return; AddonsResult(res); });
     }
 
     // the gray "Browse this PC...": the pack's own file, chosen by hand (footlong.preorder_meta.hdog and nothing else)
@@ -1671,6 +1738,7 @@ internal sealed class Launcher : Form
         Page("looking", LauncherText.LookingFile, "");
         Run("addons --file " + Retubed.Quote(path), false, OnEvent, (code, res) =>
         {
+            if (Busy(res, () => PickAddon(path))) return;
             if (setup && Get(res, "ok", false)) { if (then != null) then(); else Reload(); return; }       // that page says it is included
             AddonsResult(res);
         });
@@ -2082,7 +2150,19 @@ internal sealed class Launcher : Form
             int code = 1;
             try
             {
-                p.OutputDataReceived += (s, e) => { };
+                // rl_play.py starts the game again when the PC VR app refused it as it began: one line under the text,
+                // and the minute of "did not start" counts from that try
+                p.OutputDataReceived += (s, e) =>
+                {
+                    int[] t = Retubed.PlayRetry(e.Data);
+                    if (t != null) Post(() =>
+                    {
+                        began = DateTime.UtcNow;
+                        if (playing && page == "playing")
+                            body.Text = (debugPlay ? LauncherText.DebugText : LauncherText.RunningText) + "\n"
+                                        + string.Format(LauncherText.StartingAgain, t[0], t[1]);
+                    });
+                };
                 p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (err) { if (err.Length < 4000) err.AppendLine(e.Data); } };
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();
@@ -2230,6 +2310,17 @@ internal static class Retubed
         return "-E -s " + Quote(script) + " --game " + Quote(game) + (debug ? " --debug" : "");
     }
 
+    // rl_play.py's line on stdout when it starts the game again (RETRY_LINE "retry <try> <most>"): {try, most}, else null
+    internal static int[] PlayRetry(string line)
+    {
+        if (line == null) return null;
+        string[] w = line.Trim().Split(' ');
+        int n, most;
+        if (w.Length == 3 && w[0] == "retry" && int.TryParse(w[1], out n) && int.TryParse(w[2], out most) && n > 1 && n <= most && most < 100)
+            return new[] { n, most };
+        return null;
+    }
+
     private static void Write(string line)
     {
         if (line == null) return;
@@ -2266,6 +2357,8 @@ internal static class Retubed
         if (!File.Exists(Path.Combine(newApp, "release.json")) || !File.Exists(Path.Combine(staged, "RETUBED.exe")))
             return LauncherText.StagedIncomplete;
         string self = Process.GetCurrentProcess().MainModule.FileName;
+        FileStream held;
+        if (!TakeSetupLock(data, out held)) return LauncherText.Busy;     // a build runs from this app folder now
         try
         {
             TryDelete(oldApp);
@@ -2291,6 +2384,41 @@ internal static class Retubed
         catch (Exception e)
         {
             return string.Format(LauncherText.NotPlaced, e.Message);
+        }
+        finally
+        {
+            if (held != null) held.Dispose();       // the lock goes with the handle
+        }
+    }
+
+    // <data>\setup.lock, the lock rl_build.py and gui.py hold while they build or update (rl_build.py SetupLock): its
+    // first byte locked, the same LockFile lock as Python's msvcrt.locking. Windows lets go of it when the process ends,
+    // however it ends. False: another RETUBED holds it (waited for up to 3 seconds, as rl_build.py LOCK_WAIT). True with
+    // held null: the file cannot be opened at all (a read-only folder), and the work goes on unlocked, as rl_build.py does.
+    internal static bool TakeSetupLock(string data, out FileStream held)
+    {
+        held = null;
+        FileStream fs;
+        try
+        {
+            Directory.CreateDirectory(data);
+            fs = new FileStream(Path.Combine(data, "setup.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite);
+        }
+        catch (Exception) { return true; }
+        for (int i = 0; ; i++)
+        {
+            try
+            {
+                fs.Lock(0, 1);
+                held = fs;
+                return true;
+            }
+            catch (IOException)
+            {
+                if (i >= 30) { fs.Dispose(); return false; }
+                Thread.Sleep(100);
+            }
+            catch (Exception) { fs.Dispose(); return true; }
         }
     }
 

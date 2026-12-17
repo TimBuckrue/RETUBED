@@ -50,7 +50,6 @@ one switch between the two variants).
 import argparse
 import fnmatch
 import hashlib
-import io
 import json
 import os
 import re
@@ -58,6 +57,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import urllib.request
 import zipfile
@@ -460,6 +460,34 @@ def place_vendor(src, stage):
     return dest
 
 
+XR_LAYER = 'xr_layer'     # app/xr_layer: RETUBED's OpenXR layer for the Vulkan start (rl_build.py puts it in the game)
+
+
+def place_xr_layer(stage, build=None):
+    """RETUBED's own OpenXR layer (recomp/player/xr_layer, built here with MSVC by build_xr_layer.py) -> app/xr_layer:
+    exactly its DLL and its manifest. Returns the layout entry, or None when it could not be built: the release goes
+    without it, and the game starts as before. build: stands in for build_xr_layer.build in the tests."""
+    sys.path.insert(0, os.path.join(RECOMP, 'player'))
+    sys.path.insert(0, os.path.join(RECOMP, 'player', 'xr_layer'))
+    import assemble
+    import build_xr_layer
+    tmp = tempfile.mkdtemp(prefix='xr_layer_')
+    try:
+        ok, why = build_xr_layer.build_quietly(tmp, build)
+        if not ok:
+            log(f'OpenXR layer: NOT BUILT ({why}). The release goes without it, and the game starts as before '
+                '(Visual Studio\'s C++ compiler and the Windows SDK build it).')
+            return None
+        dest = os.path.join(stage, XR_LAYER)
+        os.makedirs(dest)
+        for f in assemble.XR_LAYER_FILES:          # the two files only: the stand-in runtime of the checks stays out
+            shutil.copy2(os.path.join(tmp, f), dest)
+        log(f'OpenXR layer: {", ".join(assemble.XR_LAYER_FILES)} in app/{XR_LAYER}')
+        return XR_LAYER
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def place_converter(stage):
     rules = EXP.parse_allowlist(open(os.path.join(RECOMP, 'export', 'allowlist.txt'), encoding='utf-8').read())
     plan = EXP.select(rules, EXP.candidates(ROOT))
@@ -695,7 +723,7 @@ def readme_lines(version, standin=None):
     t = [f'RETUBED {version}', '',
          'RETUBED turns your own copy of Hot Dogs, Horseshoes & Hand Grenades 2 from your Meta Quest into a PC VR game.',
          '', 'What you need:',
-         '- A Meta Quest with the game installed (version v200596), started once so it has downloaded everything.',
+         '- A Meta Quest with the game installed (version v200599), started once so it has downloaded everything.',
          '- Developer mode switched on for that Quest (the RETUBED window explains how).',
          '- A USB cable that connects the Quest to this PC.',
          '- A way to play PC VR: Quest Link, Air Link, Virtual Desktop, or SteamVR.',
@@ -863,6 +891,9 @@ def main(argv=None):
     write_headset_cmd(stage)
     layout ={'python': 'python', 'dotnet': 'dotnet', 'converter': 'converter',
               'player': PINS['components']['empty-player']['dest'], 'vendor': 'vendor'}
+    xr_layer = place_xr_layer(stage)
+    if xr_layer:
+        layout['xr_layer'] = xr_layer
     with open(os.path.join(RECOMP, 'supported.json'), encoding='utf-8') as f:
         game_build = json.load(f)['game']['build']     # the one game build this release converts
     rel = {'name': 'RETUBED', 'version': a.version, 'game_build': game_build, 'vendor': a.vendor, 'layout': layout,

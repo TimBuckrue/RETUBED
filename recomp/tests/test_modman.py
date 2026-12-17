@@ -319,6 +319,67 @@ class BepInExTest(ModmanTest):
         self.assertTrue(os.path.isfile(os.path.join(self.bep, 'config', 'test.lib.cfg')))
         self.assertFalse(self.run_cmd('mods', 'uninstall', 'test.lib')['ok'])
 
+    def test_uninstall_keeps_the_settings_unless_keep_settings_is_unticked(self):
+        cfg = os.path.join(self.bep, 'config')
+        self.on()
+        self.install(self.put('Lib.dll', F.lib()), self.put('Alpha.dll', F.alpha()))
+        rows = self.rows()
+        self.assertFalse(rows['bepinex:test.lib']['has_settings'] or rows['bepinex:test.alpha']['has_settings'],
+                         'no settings file yet: no box')
+        for name in ('test.lib.cfg', 'test.beta.cfg', 'other.cfg'):
+            TH.put(os.path.join(cfg, name), b'[General]\nx = 1\n')
+        bepinex_cfg = TH.rd(os.path.join(cfg, 'BepInEx.cfg'))
+        rows = self.rows()
+        self.assertTrue(rows['bepinex:test.lib']['has_settings'])
+        self.assertTrue(rows['bepinex:test.alpha']['has_settings'], 'Beta, in the same file, has one')
+        # checked (the default): as before
+        r = self.run_cmd('mods', 'uninstall', 'test.lib')
+        self.assertEqual((r['ok'], r['lines']), (True, [T('uninstalled', names='Lib')]))
+        self.assertTrue(os.path.isfile(os.path.join(cfg, 'test.lib.cfg')))
+        # unticked: the settings files of every plugin uninstalled, and nothing else
+        r = self.run_cmd('mods', 'uninstall', 'test.alpha', '--drop-settings')
+        self.assertEqual((r['ok'], r['lines']), (True, [T('uninstalled_settings_many', names='Alpha and Beta')]))
+        self.assertEqual(sorted(os.listdir(cfg)), ['BepInEx.cfg', 'other.cfg', 'test.lib.cfg'])
+        self.assertEqual(TH.rd(os.path.join(cfg, 'BepInEx.cfg')), bepinex_cfg)
+        self.install(self.put('Lib.dll', F.lib()))
+        r = self.run_cmd('mods', 'uninstall', 'test.lib', '--drop-settings')
+        self.assertEqual(r['lines'], [T('uninstalled_settings', names='Lib')])
+        self.assertEqual(sorted(os.listdir(cfg)), ['BepInEx.cfg', 'other.cfg'])
+        # no settings file: not an error, and the line says only what happened
+        self.install(self.put('Lib.dll', F.lib()))
+        r = self.run_cmd('mods', 'uninstall', 'test.lib', '--drop-settings')
+        self.assertEqual((r['ok'], r['lines']), (True, [T('uninstalled', names='Lib')]))
+        # a plugin put in by hand: the same
+        TH.put(os.path.join(self.bep, 'plugins', 'Hand.dll'), F.plugin('Hand', 'test.hand', '0.1'))
+        TH.put(os.path.join(cfg, 'test.hand.cfg'), b'[General]\nx = 1\n')
+        self.assertTrue(self.rows()['bepinex:test.hand']['has_settings'])
+        r = self.run_cmd('mods', 'uninstall', 'test.hand', '--drop-settings')
+        self.assertEqual((r['ok'], r['lines']), (True, [T('uninstalled_settings', names='Hand')]))
+        self.assertFalse(os.path.exists(os.path.join(cfg, 'test.hand.cfg')))
+        # a settings file that cannot be deleted: the mod is gone, and the line says the settings stayed
+        self.install(self.put('Lib.dll', F.lib()))
+        TH.put(os.path.join(cfg, 'test.lib.cfg'), b'[General]\nx = 1\n')
+        real = os.remove
+
+        def locked(p, *a, **k):
+            if str(p).endswith('.cfg'):
+                raise PermissionError(13, 'in use')
+            return real(p, *a, **k)
+        with mock.patch.object(MM.os, 'remove', locked):
+            with self.assertRaises(MM.Refuse) as e:
+                MM.uninstall(self.data, 'test.lib', True)
+        self.assertEqual(str(e.exception), T('settings_not_removed', names='Lib'))
+        self.assertNotIn('bepinex:test.lib', self.rows())
+        self.assertTrue(os.path.isfile(os.path.join(cfg, 'test.lib.cfg')))
+
+    def test_a_quest_mod_has_no_keep_settings(self):
+        """its options and its place in the order always go with it (as before): the flag changes nothing"""
+        self.install(h3mod(os.path.join(self.files, 'Mod_A.h3mod'), 'Mod_A'))
+        self.assertFalse(self.rows()['quest:Mod_A']['has_settings'])
+        r = self.run_cmd('mods', 'uninstall', 'Mod_A', '--drop-settings')
+        self.assertEqual((r['ok'], r['lines']), (True, [T('uninstalled', names='Mod_A')]))
+        self.assertNotIn('Mod_A', M.state(self.data)['quest']['mods'])
+
     def test_a_dll_with_two_plugins_lists_each_and_they_go_together(self):
         self.install(self.put('Alpha.dll', F.alpha()), self.put('Lib.dll', F.lib('2.0.0')))
         rows = self.rows()
@@ -357,6 +418,115 @@ class BepInExTest(ModmanTest):
         self.assertEqual(self.rows()['bepinex:test.other']['state'], T('state_other_game'))
         self.install(self.put('Mine.dll', F.plugin('Mine', 'test.mine', processes=['RETUBED.exe'])))
         self.assertEqual(self.rows()['bepinex:test.mine']['problems'], [])
+
+    def test_a_library_and_the_mods_that_need_it(self):
+        """what a row needs and what it finds (requires), who uses a library (used_by), and who would stop loading
+        without it (needed_by: the window asks before Uninstall or turning it off)"""
+        self.on()
+        self.install(self.put('Lib.dll', F.lib('0.1.0')),
+                     self.put('Newer.dll', F.plugin('Newer', 'test.newer', deps=[('test.lib', '0.2.0')])),
+                     self.put('Any.dll', F.plugin('Any', 'test.any', deps=['test.lib'])),
+                     self.put('Soft.dll', F.plugin('Soft', 'test.softuser', deps=[('test.lib', F.SOFT), ('test.nowhere', F.SOFT)])))
+        rows = self.rows()
+        newer, lib = rows['bepinex:test.newer'], rows['bepinex:test.lib']
+        self.assertEqual(newer['problems'], [T('problem_needs_version', name='Lib', version='0.2.0', have='0.1.0')])
+        self.assertEqual(newer['state'], T('state_needs_version', name='Lib', version='0.2.0'))
+        self.assertEqual(newer['requires'], [{'guid': 'test.lib', 'name': 'Lib', 'version': '0.2.0', 'soft': False,
+                                              'state': 'old', 'have': '0.1.0'}])
+        self.assertEqual((rows['bepinex:test.any']['problems'], rows['bepinex:test.any']['requires'][0]['state']), ([], 'ok'))
+        soft = rows['bepinex:test.softuser']
+        self.assertEqual(soft['problems'], [], 'soft dependencies are listed, never a problem')
+        self.assertEqual([(d['guid'], d['soft'], d['state']) for d in soft['requires']],
+                         [('test.lib', True, 'ok'), ('test.nowhere', True, 'missing')])
+        # the library: used by the two with a hard dependency, and said so on its row
+        self.assertEqual((lib['used_by'], lib['used_by_count'], lib['problems']), (['Any', 'Newer'], 2, []))
+        self.assertEqual(lib['state'], T('state_used_by', count=2))
+        self.assertEqual(lib['used_by_text'], T('used_by', names='Any' + T('list_two') + 'Newer'))
+        self.assertEqual((lib['needed_by'], lib['needed_by_count']), (['Any', 'Newer'], 2))
+        self.assertEqual((rows['bepinex:test.any']['used_by'], rows['bepinex:test.any']['state']), ([], ''))
+        # a user turned off: still a user, no longer one that would stop loading
+        self.run_cmd('mods', 'disable', 'test.any')
+        lib = self.rows()['bepinex:test.lib']
+        self.assertEqual((lib['used_by_count'], lib['needed_by']), (2, ['Newer']))
+        self.assertEqual(self.rows()['bepinex:test.any']['problems'], [], 'a mod that is off needs nothing')
+        self.run_cmd('mods', 'enable', 'test.any')
+        # the library off, then gone
+        self.run_cmd('mods', 'disable', 'test.lib')
+        rows = self.rows()
+        self.assertEqual(rows['bepinex:test.any']['problems'], [T('problem_needs_off', name='Lib')])
+        self.assertEqual(rows['bepinex:test.any']['requires'][0]['state'], 'off')
+        self.assertEqual(rows['bepinex:test.lib']['needed_by'], ['Any', 'Newer'], 'off, it is still asked about')
+        self.run_cmd('mods', 'uninstall', 'test.lib')
+        rows = self.rows()
+        self.assertEqual(rows['bepinex:test.any']['problems'], [T('problem_missing_dep', dep='test.lib')])
+        self.assertEqual(rows['bepinex:test.any']['state'], T('state_missing_dep', dep='test.lib'))
+        # a newer one installed: every problem is gone
+        self.install(self.put('Lib.dll', F.lib('0.2.0')))
+        rows = self.rows()
+        self.assertEqual([rows[k]['problems'] for k in ('bepinex:test.newer', 'bepinex:test.any', 'bepinex:test.lib')], [[], [], []])
+
+    def test_a_dependency_that_will_not_load_and_loops(self):
+        self.on()
+        self.install(self.put('Top.dll', F.plugin('Top', 'test.top', deps=['test.mid'])),
+                     self.put('Mid.dll', F.plugin('Mid', 'test.mid', deps=['test.gone'])))
+        rows = self.rows()
+        self.assertEqual(rows['bepinex:test.mid']['problems'], [T('problem_missing_dep', dep='test.gone')])
+        self.assertEqual(rows['bepinex:test.top']['problems'], [T('problem_dep_fails', name='Mid')])
+        self.assertEqual(rows['bepinex:test.top']['state'], T('state_dep_fails', name='Mid'))
+        self.assertEqual(rows['bepinex:test.top']['requires'][0]['state'], 'fails')
+        # a plugin it needs that BepInEx skips for another reason (an incompatible plugin that is on)
+        self.install(self.put('Picky.dll', F.plugin('Picky', 'test.picky', incompatible=['test.top'])),
+                     self.put('UsesPicky.dll', F.plugin('UsesPicky', 'test.usespicky', deps=['test.picky'])))
+        self.assertEqual(self.rows()['bepinex:test.usespicky']['problems'], [T('problem_dep_fails', name='Picky')])
+        # two that need each other, and one that needs itself: BepInEx starts no plugin then
+        self.install(self.put('Ping.dll', F.plugin('Ping', 'test.ping', deps=['test.pong'])),
+                     self.put('Pong.dll', F.plugin('Pong', 'test.pong', deps=[('test.ping', F.SOFT)])),
+                     self.put('Self.dll', F.plugin('Self', 'test.self', deps=['test.self'])))
+        rows = self.rows()
+        self.assertEqual(rows['bepinex:test.ping']['problems'], [T('problem_dep_loop', name='Pong')])
+        self.assertEqual(rows['bepinex:test.pong']['problems'], [T('problem_dep_loop', name='Ping')])
+        self.assertEqual(rows['bepinex:test.self']['problems'], [T('problem_dep_self')])
+        self.assertEqual(rows['bepinex:test.self']['state'], T('state_dep_loop', name='Self'))
+        self.assertEqual(rows['bepinex:test.self']['used_by'], [], 'its own row is not a user of itself')
+        # off, a loop is no loop
+        self.run_cmd('mods', 'disable', 'test.pong')
+        self.assertEqual(self.rows()['bepinex:test.ping']['problems'], [T('problem_needs_off', name='Pong')])
+
+    def test_a_library_without_a_version_and_many_users(self):
+        self.on()
+        self.install(self.put('Lib.dll', F.lib('')), *[self.put(f'U{i}.dll', F.plugin(f'U{i}', f'test.u{i}', deps=['test.lib']))
+                                                       for i in range(3)])
+        lib = self.rows()['bepinex:test.lib']
+        self.assertEqual(lib['used_by_text'], T('used_by', names='U0' + T('list_comma') + 'U1' + T('list_last') + 'U2'))
+        self.install(self.put('U3.dll', F.plugin('U3', 'test.u3', deps=[('test.lib', '1.0')])))
+        rows = self.rows()
+        self.assertEqual((rows['bepinex:test.lib']['used_by_text'], rows['bepinex:test.lib']['state']),
+                         (T('used_by_many', count=4), T('state_used_by', count=4)))
+        self.assertEqual(rows['bepinex:test.u3']['problems'], [T('problem_needs_version_none', name='Lib', version='1.0')])
+        self.assertEqual(MM.names_text(['A']), 'A')
+        self.assertEqual(MM.names_text([]), '')
+
+    def test_plugins_of_one_file_are_not_their_own_users(self):
+        """two plugins in one DLL: one needing the other is no reason to ask before the file is turned off"""
+        self.on()
+        self.install(self.put('Pair.dll', F.assembly('Pair', plugins=[
+            dict(cls='CoreP', guid='test.core', name='Core', version='1.0.0'),
+            dict(cls='AddP', guid='test.add', name='Add', version='1.0.0', deps=['test.core'])])),
+            self.put('Outer.dll', F.plugin('Outer', 'test.outer', deps=['test.add'])))
+        rows = self.rows()
+        self.assertEqual((rows['bepinex:test.core']['used_by'], rows['bepinex:test.core']['needed_by']), ([], ['Outer']),
+                         'the file as a whole is needed by Outer')
+        self.assertEqual(rows['bepinex:test.add']['used_by'], ['Outer'])
+        self.assertEqual(rows['bepinex:test.outer']['problems'], [])
+
+    def test_a_manifests_package_dependencies_are_listed(self):
+        man = json.dumps({'name': 'Needy', 'version_number': '1.0.0', 'description': 'x',
+                          'dependencies': ['BepInEx-BepInExPack-5.4.2100', 'Someone-Helper-1.0.0']}).encode()
+        self.install(self.zipped('Someone-Needy-1.0.0.zip', {'manifest.json': man,
+                                                             'Needy.dll': F.plugin('Needy', 'test.needy', deps=['test.helper'])}))
+        row = self.rows()['bepinex:test.needy']
+        self.assertEqual(row['packages'], ['Someone-Helper-1.0.0'])
+        self.assertEqual(row['requires'][0]['state'], 'missing')
 
     def test_the_switch_and_bepinex_itself_are_what_a_row_needs(self):
         self.install(self.put('Lib.dll', F.lib()))

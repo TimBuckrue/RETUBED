@@ -14,11 +14,12 @@ Back to the [front page](../README.md). Want to make mods? See [Making mods](MOD
 ## Managing mods
 
 - **Turn one mod on or off.** Use its checkbox. A mod that is off stays installed. Plugins you put in `BepInEx\plugins` yourself are listed too.
-- **Uninstall.** Select the mod and press **Uninstall**. Plugin settings are kept.
+- **Uninstall.** Select the mod and press **Uninstall**. Plugin settings are kept unless you uncheck **Keep settings**.
 - **Mods for the first game.** Mods made for H3VR do not work in H3VR2. Sideloader mods are refused, and plugins are marked "made for H3VR".
 
 ## BepInEx plugins
 
+- **Mods that need other mods.** Some plugins need a library mod. When the library is missing, turned off, or too old, the plugin's row says what it needs. A library's row shows how many installed mods use it. RETUBED asks before you turn off or uninstall a library that other mods need.
 - **Plugin settings.** Select a plugin and press **Settings**. Change a value and press **Save**. A folder setting has **Browse...**. **Defaults** puts back each default. A plugin's settings show after the game has started once with it. Close the game before you save.
 - **Console window.** With mods on, the game opens BepInEx's console window, like other BepInEx games. It shows the log as the game runs and closes with the game. Uncheck **Console window** at the top of the page to turn it off.
 

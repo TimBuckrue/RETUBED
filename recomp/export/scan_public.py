@@ -6,7 +6,7 @@ usage: python recomp/export/scan_public.py <dir> [--game-src DIR ...] [--no-game
 Rules (each finding names the rule, the file and the line; personal values are masked in the output):
   recovered-source   a file equal to, or partly copied from, recovered game source: whole-file hash (whitespace-
                      normalized) and shingles of 6 consecutive non-trivial lines, against --game-src (default:
-                     _analysis/v200596/rewind_out/src) and the repaired versions of the same files (--patched-src,
+                     _analysis/v200599/rewind_out/src) and the repaired versions of the same files (--patched-src,
                      default port/src; files a repair adds are not recovered source). Also counts long single lines.
   binary             a file that is not UTF-8 text (NUL bytes / undecodable), unless its extension is in BINARY_OK
   vendor-file        vendor or game binaries by name / extension: *.dll *.so *.exe *.pdb *.bank *.unity3d *.hdog
@@ -30,7 +30,7 @@ import argparse, fnmatch, hashlib, json, math, os, re, subprocess, sys
 from collections import Counter, defaultdict
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-DEFAULT_GAME_SRC = [os.path.join(ROOT, '_analysis', 'v200596', 'rewind_out', 'src')]
+DEFAULT_GAME_SRC = [os.path.join(ROOT, '_analysis', 'v200599', 'rewind_out', 'src')]
 DEFAULT_PATCHED_SRC = [os.path.join(ROOT, 'port', 'src')]
 DEFAULT_EXCEPTIONS = os.path.join(ROOT, 'recomp', 'export', 'scan_exceptions.tsv')
 RULES = ['recovered-source', 'binary', 'vendor-file', 'secret', 'personal', 'abs-path', 'log', 'oversized']
@@ -284,7 +284,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('dir')
     ap.add_argument('--game-src', action='append', help='recovered game source to compare with (repeatable; '
-                    'default: _analysis/v200596/rewind_out/src)')
+                    'default: _analysis/v200599/rewind_out/src)')
     ap.add_argument('--patched-src', action='append', help='a repaired tree of the same files (repeatable; default: '
                     'port/src); only its files that exist in --game-src are used')
     ap.add_argument('--no-game-src', action='store_true', help='skip recovered-source (CI has no game source)')

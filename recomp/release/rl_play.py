@@ -8,9 +8,13 @@ pythonw.exe with it):
   ... rl_play.py --game <data>\\game --key-check     (rl_build.py: can the FMOD key be read? prints yes/no only)
 
 What it does before handing over to the game folder's own launcher (launch.py, written by recomp/player/assemble.py):
+  * no build or update of this data folder is running (rl_build.py's <data>\\setup.lock is free), else exit 18 and
+    nothing is written, not even the play log;
   * the game is built: <game>\\rl_build_stamp.json and the player program exist, else exit 20;
   * an OpenXR runtime is registered (Quest Link / Air Link, Virtual Desktop, SteamVR), else exit 21; --desktop skips
     this and starts the game as on a PC without a headset (looking around only);
+  * RETUBED_XR_LAYER=on|off for launch.py: RETUBED's OpenXR layer for the Vulkan start (<game>\\xr_layer) with the
+    Quest Link / Air Link runtime only, or as given from outside (xr_layer_choice); the play log says which and why;
   * recomp_player.json points at this folder's own files (the launcher moves game folders): the APK copy in
     <game>\\source, the converted content's footlong.base.1.hdog, the kit tools of this release;
   * recomp/player/hdog.py is installed as the `hdog` module the FMOD key reader imports;
@@ -20,13 +24,19 @@ What it does before handing over to the game folder's own launcher (launch.py, w
     mods' modules are removed).
 Then launch.py runs in this process: it derives the FMOD bank key in memory and passes it to the player in the
 player's environment only (never on a command line, never printed or written), and returns the game's exit code.
+A start the PC VR app refused as it began (VR_REFUSED in the engine log, see START_TRIES) is made again by itself, up to
+START_TRIES starts in all, once the old game's programs are gone; the window is told each try on stdout (RETRY_LINE).
 --debug (Play (Debug): the window's Play with Shift held): the game writes its detailed log and this script records
 the PC around it, in <data>\\logs\\debug (rl_debug.py; a normal start never loads it).
+-no-muzzle-flash (a debug switch of the game, GAME_FLAGS; `RETUBED.exe -no-muzzle-flash` starts the game with it, no
+window): passed to the game after `--`, on every try; the play log says so. The game keeps its muzzle flash light off.
+-pc-light-limits (the same way): the game keeps URP's desktop light limits, as before the light limits fix.
 Under RecompLauncher (RECOMPLAUNCHER=1) nothing is ever downloaded or updated; there is no self-update at all.
 A newer RETUBED is the window's business (RETUBED.exe, gui.py): nothing here looks for one.
 Exit codes: the game's own (0 = quit normally; 22610 = it ended itself because the VR session was lost and Unity's
-OpenXR shutdown did not come back, see vr_lost), 1 the game folder is incomplete, 2 unknown option, 20 not built yet,
-21 no OpenXR runtime. A log of this wrapper: <data>\\logs\\play_<time>.log (the game's own: <game>\\logs).
+OpenXR shutdown did not come back, see vr_lost), 1 the game folder is incomplete, 2 unknown option, 18 a build or an
+update of this folder is running, 20 not built yet, 21 no OpenXR runtime. A log of this wrapper:
+<data>\\logs\\play_<time>.log (the game's own: <game>\\logs).
 """
 import json
 import os
@@ -42,6 +52,8 @@ STAMP_ENV = 'RETUBED_LOG_STAMP'   # launch.py names the engine log player_<stamp
 APK_COPY = os.path.join('source', 'com.rustltd.h3vr2.apk')
 CONTAINER = os.path.join('Content', 'footlong.base.1.hdog')   # the usual part with the FMOD banks; see bank_container()
 EXIT_NOT_BUILT, EXIT_NO_RUNTIME = 20, 21
+EXIT_BUSY = 18                    # rl_build.EXIT['busy']: a build or an update holds <data>\setup.lock
+BUSY = 'RETUBED is setting up the game in another window. Press Play when it is done.'
 
 _log = None
 
@@ -230,6 +242,48 @@ def runtime_record():
     return lines
 
 
+XR_LAYER_ENV = 'RETUBED_XR_LAYER'         # on / off: launch.py names the OpenXR layer to the game when on
+XR_LAYER_DIR = 'xr_layer'                 # <game>\xr_layer: the layer's DLL and manifest (assemble.place_xr_layer)
+XR_LAYER_MANIFEST = 'XR_APILAYER_RETUBED_vulkan_start.json'
+LINK_RUNTIME = re.compile(r'^oculus_openxr(_64)?\.json$', re.I)    # the Quest Link / Air Link runtime's manifest
+
+
+def xr_layer_choice(rt, desktop=False, env=None):
+    """Whether the game gets RETUBED's OpenXR layer for the Vulkan start (recomp/player/xr_layer): (on, why). The runtime
+    of Quest Link / Air Link refuses the game's second request for the graphics device at most starts (VR_REFUSED), so
+    the layer is asked for with that runtime only. RETUBED_XR_LAYER=on or off given from outside wins, on any runtime
+    (a test start). Never on a start without a headset."""
+    env = os.environ if env is None else env
+    given = (env.get(XR_LAYER_ENV) or '').strip().lower()
+    if desktop:
+        return False, 'a start without a headset'
+    if given in ('on', 'off'):
+        return given == 'on', f'{XR_LAYER_ENV}={given} given from outside'
+    name = os.path.basename(os.path.expandvars(rt or ''))
+    if LINK_RUNTIME.match(name):
+        return True, f'the OpenXR runtime is Quest Link / Air Link ({name})'
+    return False, f'the OpenXR runtime is another ({name or "none found"})'
+
+
+def xr_layer_start(game, rt, desktop):
+    """sets RETUBED_XR_LAYER=on for launch.py (it runs in this process), or takes it away: without it the game's
+    environment is as before the layer. An off given from outside stays, because launch.py applies the same rule
+    itself when the value is unset (a start by hand) and would find the runtime again. Says in the play log what was
+    chosen."""
+    on, why = xr_layer_choice(rt, desktop)
+    if on:
+        os.environ[XR_LAYER_ENV] = 'on'
+    elif (os.environ.get(XR_LAYER_ENV) or '').strip().lower() != 'off':
+        os.environ.pop(XR_LAYER_ENV, None)
+    there = os.path.isfile(os.path.join(game, XR_LAYER_DIR, XR_LAYER_MANIFEST))
+    if on and not there:
+        log(f'OpenXR layer for the Vulkan start: asked for ({why}), but this game folder has none, so the game starts '
+            'without it', also_stderr=False)
+    else:
+        log(f'OpenXR layer for the Vulkan start: {"asked for" if on else "not asked for"} ({why})', also_stderr=False)
+    return on and there
+
+
 def key_check(game):
     """rl_build.py's check: prints only whether the key can be derived"""
     cfg = json.load(open(os.path.join(game, 'recomp_player.json'), encoding='utf-8'))
@@ -273,11 +327,35 @@ def mods_start(data, game, argv):
     return argv + extra if '--' in argv else argv + ['--'] + extra
 
 
-def mods_hint(data, code):
-    """the game ended with an error while mods were on: the window shows this line (it shows what is said on stderr)"""
+GAME_FLAGS = {'-no-muzzle-flash': 'the muzzle flash light stays off for this start (port/REPAIRS.md #573)',
+              '-pc-light-limits': "URP's desktop light limits for this start, as before the light limits fix (port/REPAIRS.md #574)"}
+
+
+def game_flags(argv):
+    """The game's own debug switches (GAME_FLAGS, any letter case) given before `--` are moved after it, where launch.py
+    passes them to the game as they are (a launch.py of any release does that; before `--` an earlier one refuses them).
+    Returns (argv, the switches the game gets, in the order given). Without one argv comes back as it came."""
+    argv = list(argv)
+    i = argv.index('--') if '--' in argv else len(argv)
+    head, tail = argv[:i], argv[i + 1:]
+    moved = [x for x in head if x.lower() in GAME_FLAGS]
+    given = []
+    for x in tail + moved:
+        if x.lower() in GAME_FLAGS and x.lower() not in given:
+            given.append(x.lower())
+    if not moved:
+        return argv, given
+    head = [x for x in head if x.lower() not in GAME_FLAGS]
+    return head + ['--'] + tail + [x for x in given if x not in (t.lower() for t in tail)], given
+
+
+def mods_hint(data, code, explained=False):
+    """the game ended with an error while mods were on: the window shows this line (it shows what is said on stderr).
+    Not when the end is already explained as the VR runtime's refusal at the start (start_failure): that happens before
+    any plugin runs, and the line would point the player at their mods"""
     try:
         import mods
-        if code and mods.is_on(data):
+        if code and not explained and mods.is_on(data):
             import modman
             log(modman.T('play_hint'))
     except Exception:  # noqa: BLE001
@@ -335,23 +413,134 @@ def engine_log_since(data, since):
     return max(logs, key=os.path.getmtime) if logs else None
 
 
-def start_failure(data, since, code):
-    """What the engine log says about a game that ended with an error as it started: one line for the window (it
-    shows what is said on stderr), or None. Says what happened only."""
+def vr_refused(data, since, code):
+    """the game ended with an error, and the engine log of the start that began at `since` has the PC VR app's refusal
+    of the graphics device (VR_REFUSED)"""
     if not code:
-        return None
+        return False
     path = engine_log_since(data, since)
     if not path:
-        return None
+        return False
     try:
         with open(path, encoding='utf-8', errors='replace') as f:
             text = f.read(2_000_000)
     except OSError:
+        return False
+    return VR_REFUSED in text
+
+
+def start_failure(data, since, code, tries=1):
+    """What the engine log says about a game that ended with an error as it started: one line for the window (it
+    shows what is said on stderr), or None. Says what happened only. tries: the starts in a row that ended so (the
+    automatic starts again, START_TRIES)."""
+    if not vr_refused(data, since, code):
         return None
-    if VR_REFUSED in text:
-        return ('The game closed as it started: the VR runtime did not tell the game which graphics card drives the '
-                'headset (' + VR_REFUSED + ').')
-    return None
+    if tries > 1:
+        return (f'The game closed as it started, {tries} times in a row: the PC VR app answered the game with an error ('
+                + VR_REFUSED + ').')
+    return 'The game closed as it started: the PC VR app answered the game with an error (' + VR_REFUSED + ').'
+
+
+# The PC VR app's refusal at the start (VR_REFUSED) comes by chance: Meta's runtime refuses the game's second request
+# for the graphics device unless it sees the same Vulkan instance, and about one start in five passes. The game is
+# started again by itself then, START_TRIES starts in all. A try that ended so ends within seconds (about 2.4 s in,
+# then up to about 8 s while the crash handler writes its report): a refusal counts only within REFUSED_WITHIN seconds
+# of its start. Before the next try the old game's processes must be gone (GONE_WAIT at most, else no further try),
+# then PAUSE seconds for the PC VR app to let go of the old session.
+START_TRIES = 5
+REFUSED_WITHIN = 60.0
+GONE_WAIT = 20.0
+PAUSE = 3.0
+RETRY_LINE = 'retry {0} {1}'      # stdout, for the window (Retubed.cs PlayStatus): try {0} of {1} starts now
+CRASH_HANDLER = 'UnityCrashHandler64.exe'
+
+
+def game_processes(game, exe):
+    """full paths of running programs of this game folder: the game (exe) and the engine's crash handler, or None when
+    they cannot be listed (not Windows, no access)"""
+    if sys.platform != 'win32':
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k32, psapi = ctypes.WinDLL('kernel32'), ctypes.WinDLL('psapi')
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+                                                   ctypes.POINTER(wintypes.DWORD)]
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        ids = (wintypes.DWORD * 8192)()
+        got = wintypes.DWORD()
+        if not psapi.EnumProcesses(ids, ctypes.sizeof(ids), ctypes.byref(got)):
+            return None
+        want = {os.path.normcase(os.path.join(os.path.abspath(game), n)) for n in (exe, CRASH_HANDLER)}
+        out = []
+        for pid in ids[:got.value // ctypes.sizeof(wintypes.DWORD)]:
+            h = k32.OpenProcess(0x1000, False, pid)    # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                continue
+            try:
+                buf = ctypes.create_unicode_buffer(32768)
+                n = wintypes.DWORD(32768)
+                if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)) and os.path.normcase(buf.value) in want:
+                    out.append(buf.value)
+            finally:
+                k32.CloseHandle(h)
+        return out
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+def wait_game_gone(game, exe, most=None):
+    """Waits until no program of this game folder runs (the game, its crash handler). Returns the time they were seen
+    gone, or None when one still ran after `most` seconds (GONE_WAIT). launch.py already waited for the game's own
+    process: this covers the crash handler and anything else of the old start. When the programs cannot be listed,
+    now."""
+    end = time.time() + (GONE_WAIT if most is None else most)
+    while True:
+        left = game_processes(game, exe)
+        if not left:
+            return time.time()
+        if time.time() >= end:
+            return None
+        time.sleep(0.25)
+
+
+def keep_try_log(data, since, n):
+    """the engine log of try n (it ended with the refusal) is kept beside the next try's, which takes its name:
+    player_<stamp>.log -> player_<stamp>.log.try<n>.txt (the logs zip takes it with the session)"""
+    path = engine_log_since(data, since)
+    if path:
+        try:
+            os.replace(path, f'{path}.try{n}.txt')
+        except OSError:
+            pass
+
+
+def last_game_end(data, stamp):
+    """when the game started before this session ended, as near as the logs say: the last write of the newest engine
+    log but this session's own, or None"""
+    folder = os.path.join(data, 'logs', 'game')
+    try:
+        times = [os.path.getmtime(os.path.join(folder, n)) for n in os.listdir(folder)
+                 if n.startswith('player_') and n.endswith('.log') and n != f'player_{stamp}.log']
+    except OSError:
+        return None
+    return max(times) if times else None
+
+
+def ago(t):
+    return 'not known' if t is None else f'{max(0.0, time.time() - t):.1f} s ago'
+
+
+def say_retry(n):
+    """the window's line for a try that starts now (stdout: the window ignores the rest of it)"""
+    try:
+        if sys.stdout is not None:
+            sys.stdout.write(RETRY_LINE.format(n, START_TRIES) + '\n')
+            sys.stdout.flush()
+    except (OSError, ValueError):
+        pass
 
 
 EXIT_VR_LOST = 22610             # the game's own: RecompXrLossGuard.ExitCode (0x5852)
@@ -395,6 +584,18 @@ def vr_lost(data, since, code):
     return line, details
 
 
+def setup_running(data):
+    """a build or an update of this data folder is running (rl_build.setup_busy: <data>\\setup.lock is held). The game
+    is not started then: its files are being replaced. Never the reason the game does not start otherwise."""
+    try:
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import rl_build
+        return rl_build.setup_busy(data, wait=1.0)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def main(argv=None):
     global _log
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -414,7 +615,10 @@ def main(argv=None):
     game = os.path.abspath(game)
     data = os.path.dirname(game)
     if '--key-check' in argv:
-        return key_check(game)
+        return key_check(game)          # rl_build.py asks this while it holds the lock below
+    if setup_running(data):
+        log(BUSY)                       # before the play log: a start refused here leaves nothing behind
+        return EXIT_BUSY
     stamp = time.strftime('%Y%m%d_%H%M%S')
     try:
         os.makedirs(os.path.join(data, 'logs'), exist_ok=True)
@@ -427,7 +631,11 @@ def main(argv=None):
         log('RETUBED is not built yet: press Set Up in RecompLauncher (it builds the game from your APK and '
             'content file, about half an hour).')
         return EXIT_NOT_BUILT
+    argv, switches = game_flags(argv)
+    for x in switches:
+        log(f'debug switch for the game: {x} ({GAME_FLAGS[x]})', also_stderr=False)
     flags = [x for x in argv if x != '--']
+    rt = None
     if '--desktop' not in flags and '--check' not in flags and '--help' not in flags:
         rt = openxr_runtime()
         under_wine = wine()
@@ -449,6 +657,8 @@ def main(argv=None):
                 'without a headset, choose "Without a headset" in the game\'s settings.')
             return EXIT_NO_RUNTIME
         log(f'OpenXR runtime: {rt}', also_stderr=False)
+    if '--check' not in flags and '--help' not in flags:
+        xr_layer_start(game, rt, '--desktop' in flags)
     if fix_player_json(game):
         log('recomp_player.json updated with this folder\'s paths', also_stderr=False)
     cfg = json.load(open(os.path.join(game, 'recomp_player.json'), encoding='utf-8'))
@@ -456,32 +666,57 @@ def main(argv=None):
     launch = os.path.join(game, 'launch.py')
     argv = mods_start(data, game, argv)
     dbg, argv = debug_start(data, stamp, game, argv, cfg) if debug else (None, argv)
-    sys.argv = [launch] + argv
     log('handing over to ' + launch + ' ' + ' '.join(argv), also_stderr=False)
     for line in start_record():
         log(line, also_stderr=False)
-    began = time.time()
-    try:
-        os.environ.setdefault('RETUBED_LOGS', os.path.join(data, 'logs', 'game'))
-        # every start: the engine log takes this play log's stamp (player_<stamp>.log), however long the hand-over took
-        os.environ[STAMP_ENV] = stamp
-        runpy.run_path(launch, run_name='__main__')
-    except SystemExit as e:
-        code = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+    os.environ.setdefault('RETUBED_LOGS', os.path.join(data, 'logs', 'game'))
+    # every start: the engine log takes this play log's stamp (player_<stamp>.log), however long the hand-over took
+    os.environ[STAMP_ENV] = stamp
+    tries, ended = 1, last_game_end(data, stamp)
+    log(f'try 1 of up to {START_TRIES}: the last game ended {ago(ended)} (its engine log\'s last write)', also_stderr=False)
+    while True:
+        began = time.time()
+        sys.argv = [launch] + argv
+        try:
+            runpy.run_path(launch, run_name='__main__')
+        except SystemExit as e:
+            code = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+        else:
+            debug_end(dbg, 0)
+            return 0
         log(f'game finished with exit code {code}', also_stderr=False)
         lost = vr_lost(data, began, code)
+        refused = not lost and time.time() - began <= REFUSED_WITHIN and vr_refused(data, began, code)
+        if refused and tries < START_TRIES:
+            exe = os.path.basename(cfg.get('exe') or 'RETUBED.exe')
+            try:
+                ended = wait_game_gone(game, exe)
+                if ended is not None:
+                    time.sleep(PAUSE)
+            except KeyboardInterrupt:
+                log(f'try {tries + 1} not started: stopped by the player', also_stderr=False)
+                ended = None
+            else:
+                if ended is None:
+                    log(f'try {tries + 1} not started: a program of the last game still ran after {GONE_WAIT:.0f} s',
+                        also_stderr=False)
+            if ended is not None:
+                keep_try_log(data, began, tries)
+                tries += 1
+                log(f'try {tries} of up to {START_TRIES}: the PC VR app refused the graphics device on try {tries - 1} '
+                    f'({VR_REFUSED}), the last game ended {ago(ended)}', also_stderr=False)
+                say_retry(tries)
+                continue
         if lost:
             for d in lost[1]:
                 log(d, also_stderr=False)
             log(lost[0])
-        why = None if lost else start_failure(data, began, code)
+        why = None if lost else start_failure(data, began, code, tries)
         if why:
             log(why)
-        mods_hint(data, code)
+        mods_hint(data, code, explained=bool(why))
         debug_end(dbg, code)
         return code
-    debug_end(dbg, 0)
-    return 0
 
 
 def debug_start(data, stamp, game, argv, cfg):

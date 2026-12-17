@@ -164,7 +164,8 @@ class AboutLineTests(unittest.TestCase):
                  '--- after the game ended ---\nGraphics driver errors during this session: 9 at 16:43:28.\n--- end ---\n')
         out = os.path.join(self.tmp, 'sent', 'logs.zip')
         with mock.patch.object(H, 'locallow_dir', lambda: os.path.join(self.tmp, 'LocalLow')), \
-                mock.patch.dict(os.environ, {'RETUBED_CRASHES': os.path.join(self.tmp, 'no_crashes')}), \
+                mock.patch.dict(os.environ, {'RETUBED_CRASHES': os.path.join(self.tmp, 'no_crashes'),
+                                             'RETUBED_VR_LOGS': os.path.join(self.tmp, 'no_vr_apps')}), \
                 mock.patch.object(sys, 'stdout', io.StringIO()):
             G.cmd_logs(argparse.Namespace(data=data, out=out, max_bytes=None))
         about = zipfile.ZipFile(out).read('about.txt').decode('utf-8').splitlines()

@@ -24,7 +24,9 @@
 //                                                "From a folder or file..." reads the saves in a folder or a backup
 //                                                file the player picks; they show in the lower row ("FROM FILE"), and
 //                                                the upper row becomes the place they go to (This PC, Quest, Venture).
-//                                                Found saves have no Export or Delete: the picked file is only read
+//                                                Found saves have no Export or Delete: the picked file is only read.
+//                                                A folder of backup files stands for the newest one that holds saves;
+//                                                for a backup file the row shows its name and when it was made
 //   import-saves / export-saves / export-venture --restore --yes        the two undo buttons
 // so the backups, the checks and the refusals (game running, Venture running, newer save) are the tool's own.
 // Everything it draws is drawn here: no picture, font or text file of the game is used or shipped.
@@ -165,13 +167,21 @@ internal static class SavesText
     public const string PickFolderHelp = "Pick the folder that holds the saves.";  // the folder browser's line
     public const string PickFileTitle = "Pick a backup file";                // the file browser's title
     public const string PickFilter = "Backups (*.zip, *.tar, *.tar.gz, *.tgz)|*.zip;*.tar;*.tar.gz;*.tgz;*.gz|All files (*.*)|*.*";
-    public const string NothingFoundTitle = "Nothing to import";             // panel headline (one of the five lines follows)
+    public const string NothingFoundTitle = "Nothing to import";             // panel headline (one of the Why lines follows)
     public const string WhyNone = "No saves of the game were found there.";
     public const string WhyMissing = "That folder or file is not there anymore.";
     public const string WhyUnreadable = "That file could not be read. Pick a folder, a .zip file, or a .tar file.";
     public const string WhyTooMany = "That holds too many files to search. Pick the backup itself or a folder closer to the saves.";
     public const string WhyTooBig = "That holds files far larger than any save. Nothing was taken from it.";
+    public const string WhyDamaged = "The saves there are damaged and cannot be used. Pick another backup.";
+    public const string WhyOtherGame = "The backups there are of another game. Pick a backup of this game.";
+    public const string WhyBackupsNone = "The backup files there hold no saves of the game. Pick another folder or backup.";
+    public const string WhyBackupsUnreadable = "The backup files there could not be read. Make a new backup, or pick another one.";
+    public const string WhyBackupsUntried = "The newest backups there could not be used. To use an older one, pick its file.";
+    public const string FileMade = "{0}, made {1}";                          // the found row's info for a backup file; {0}: its name, {1}: when it was made
     public const string NotAllTitle = "Not every save is shown";             // panel headline
+    public const string BackupNewest = "The newest of the {0} backups there is shown. To use another, pick its file.";  // {0}: how many
+    public const string BackupOlder = "Newer backups there could not be used, so an older one is shown.";
     public const string MoreInside = "There are more saves inside. The newest are shown.";
     public const string Damaged = "Some saves in it are damaged and are left out.";
     public const string Export = "Export";                                   // button over a selected card
@@ -733,10 +743,22 @@ internal sealed class SavesView : Control
             if (d.ShowDialog(FindForm()) == DialogResult.OK) Scan(d.FileName);
     }
 
+    // the save tool's reason (headset.py's FOUND_WHY keys) -> its line
     static string WhyText(string why)
     {
-        return why == "missing" ? SavesText.WhyMissing : why == "unreadable" ? SavesText.WhyUnreadable
-             : why == "too_many" ? SavesText.WhyTooMany : why == "too_big" ? SavesText.WhyTooBig : SavesText.WhyNone;
+        switch (why)
+        {
+            case "missing": return SavesText.WhyMissing;
+            case "unreadable": return SavesText.WhyUnreadable;
+            case "too_many": return SavesText.WhyTooMany;
+            case "too_big": return SavesText.WhyTooBig;
+            case "damaged": return SavesText.WhyDamaged;
+            case "other_game": return SavesText.WhyOtherGame;
+            case "backups_none": return SavesText.WhyBackupsNone;
+            case "backups_unreadable": return SavesText.WhyBackupsUnreadable;
+            case "backups_untried": return SavesText.WhyBackupsUntried;
+            default: return SavesText.WhyNone;
+        }
     }
 
     void Scan(string path)
@@ -763,9 +785,15 @@ internal sealed class SavesView : Control
             cards["slots"] = doc["cards"];
             cards["vault_files"] = Get(doc, "vault_files", 0);
             ReadSlots(foundSide, cards);
-            foundSide.Info = Shorten(path, 62);
+            // a backup file: its name and when it was made (the tool gives "" when no believable time is known)
+            string made = Get(doc, "made", "");
+            int backups = Get(doc, "backups", 0), passed = Get(doc, "passed", 0);
+            foundSide.Info = made.Length > 0 ? string.Format(SavesText.FileMade, Shorten(foundName, 40), made)
+                           : backups > 0 ? Shorten(foundName, 62) : Shorten(path, 62);
             Arrange();
             var notes = new List<string>();
+            if (passed > 0) notes.Add(SavesText.BackupOlder);
+            else if (backups > 1) notes.Add(string.Format(SavesText.BackupNewest, backups));
             if (Get(doc, "more", 0) > 0) notes.Add(SavesText.MoreInside);
             if (Get(doc, "damaged", 0) > 0) notes.Add(SavesText.Damaged);
             if (notes.Count > 0) Over(SavesText.NotAllTitle, notes.ToArray(), false, new Btn { Text = SavesText.Ok, Act = CloseOver, Primary = true });

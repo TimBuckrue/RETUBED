@@ -1,0 +1,10 @@
+{
+    "file_format_version": "1.0.0",
+    "api_layer": {
+        "name": "XR_APILAYER_RETUBED_vulkan_start",
+        "library_path": "./retubed_xr_layer.dll",
+        "api_version": "1.0",
+        "implementation_version": "1",
+        "description": "RETUBED: one Vulkan start per OpenXR instance (the engine's Vulkan detection pass runs without OpenXR)"
+    }
+}

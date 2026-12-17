@@ -21,7 +21,8 @@ namespace PortTest
     // by FLSceneManager.SceneTransitionAsync as FadeProbe; "reached" compares SceneSettings.Current.SceneDef with the
     // resolved SceneDef object (asset names are "Hub", not the reference id). A first scene off the route is scanned too.
     //  L1 I2 has a source: LocalizationManager.Sources holds the table "I2Languages" with as many terms as the shipped
-    //     table, and CurrentLanguage is one of its languages.
+    //     table, and CurrentLanguage is one of its languages with a language code (not a notes column such as
+    //     "Description", which I2 falls back to on a system language the table lacks: port/REPAIRS.md #575).
     //  L2 20 sample terms (10 "UIStrings/..." + 10 spread over the table) through the game's StringExtension.T() and
     //     .Title() give the table's English / Title_English text.
     //  L3 every term of the table through T() / Title() / Desc() gives the table's English / Title_English / Desc_English
@@ -45,6 +46,22 @@ namespace PortTest
     //     W1 the toast (left hand) comes up within 10 s; W2 its title and description are the table's text for the
     //     NewWorkOrder localization in the current language with {NAME} = the work order's Title_English text; then S.
     //     PNG from the head toward the toast.
+    // Language mode (-porttest-strings-language <English|French|...>, port/REPAIRS.md #575; with RecompI2StartLanguage's
+    // -porttest-device-language / -porttest-culture standing in for a system set to another language): the Hub only
+    // (L1-L3, H, V, W, S), the drawn-text check S and the toast W2 judged against that language's texts instead of the
+    // current one, and:
+    //  G1 CurrentLanguage is the expected language. G2 the VendO's own texts through the game's LocalizedString path
+    //     (VendOS/SpawnR/FillableSpawnPrefix: the SpawnR fill button "Spawn ×<N>", FillableUnknownName,
+    //     Vendos/SpawnR/EmptyablePrefix, VendOS/ChipR/UploadingItem, UploadComplete) read as the table's text in that
+    //     language. G3 a term the game has in French (ItemSpawner/Blade/ItemSpawner) reads in the expected language
+    //     through LocalizedString and in English through the game's StringExtension.T(), which pins English.
+    //  G4 after the VendO pass: every LocalizedString field of every component in the Hub (VendO included) whose term is
+    //     in the table reads as the table's text in that language. A census line counts those fields and the I2 Localize
+    //     components (in the VendO and elsewhere): the texts that go through I2's current language.
+    //  G5 numbers: the thread culture is the system's (-porttest-culture when given) and a mass formatted as the VendO
+    //     does (float.ToString("F", CultureInfo.CurrentCulture)) reads in that culture's format, as on a Quest set to it.
+    //  G6 the start did not save a language choice (I2's "I2 Language" setting unchanged).
+    //  At the end: "keys drawn: N distinct texts" (the drawn texts that showed a key in any S scan, VendO counted apart).
     // Oracle: <content dir>/i2languages.json (tools/build_i2_languages.py's field-for-field copy of the APK's I2Languages
     // object), read here into the probe's own classes; the expected text follows I2's rule for a lookup (exact column, an
     // empty cell falls back to the other columns whose code shares the language prefix, then to any other column; a
@@ -70,6 +87,7 @@ namespace PortTest
             var p = go.AddComponent<StringsProbe>();
             p.outDir = Arg("-porttest-content") ?? RecompPaths.PersistentDataPath;
             p.contentDir = Arg("-footlong-content") ?? p.outDir;
+            p.expectLang = Arg("-porttest-strings-language");
         }
 
         static string Arg(string name)
@@ -85,6 +103,7 @@ namespace PortTest
 
         int passed, failed, skipped;
         string outDir, contentDir;
+        string expectLang;   // language mode: the language the texts must read in (null: the usual run)
         bool running, pauseBefore;
 
         void Check(string what, bool ok, object detail = null)
@@ -219,8 +238,150 @@ namespace PortTest
                 }
             Check("L1 I2 source I2Languages registered with the shipped table's terms", found,
                 $"{sources?.Count ?? -1} source(s) [{string.Join("; ", parts)}], shipped table {table.mTerms.Count} terms");
-            Check("L1 CurrentLanguage is a language of the table", !string.IsNullOrEmpty(lang) && LangIndex(lang) >= 0, $"'{lang}'");
+            int li = string.IsNullOrEmpty(lang) ? -1 : LangIndex(lang);
+            string code = li >= 0 ? table.mLanguages[li].Code ?? "" : "";
+            Check("L1 CurrentLanguage is a language of the table with a language code", li >= 0 && code.Length > 0, $"'{lang}' (code '{code}')");
         }
+
+        // ---------------------------------------------------------------- language mode (G1-G6, port/REPAIRS.md #575)
+
+        static readonly Type LocString = Type.GetType("I2.Loc.LocalizedString, I2.Runtime");
+        static readonly Type LocalizeComp = Type.GetType("I2.Loc.Localize, I2.Runtime");
+
+        // the game's path for a LocalizedString text (its ToString: GetTranslation in the current language + parameters)
+        static string ViaLocalizedString(object ls)
+        {
+            try { return ls.ToString(); }
+            catch (Exception ex) { return "<threw " + ex.GetType().Name + ": " + ex.Message + ">"; }
+        }
+
+        static object NewLocalizedString(string term)
+        {
+            var ls = Activator.CreateInstance(LocString);   // a boxed struct: SetValue changes the box
+            LocString.GetField("mTerm").SetValue(ls, term);
+            return ls;
+        }
+
+        static readonly string[] VendoTerms =
+        {
+            "VendOS/SpawnR/FillableSpawnPrefix", "VendOS/SpawnR/FillableUnknownName", "Vendos/SpawnR/EmptyablePrefix",
+            "VendOS/ChipR/UploadingItem", "VendOS/ChipR/UploadComplete",
+        };
+        const string FrenchTerm = "ItemSpawner/Blade/ItemSpawner";
+        const float SampleMass = 7.62f;
+
+        void LanguageChecks()
+        {
+            string lang = CurrentLanguage();
+            Log($"language mode: expected '{expectLang}', current '{lang}', device language '{RecompI2StartLanguage.DeviceLanguage}', " +
+                $"start language '{RecompI2StartLanguage.StartLanguage}', switched {RecompI2StartLanguage.Switched}, " +
+                $"culture {System.Globalization.CultureInfo.CurrentCulture.Name} (test switches: language '{RecompI2StartLanguage.TestDeviceLanguage}', culture '{RecompI2StartLanguage.TestCulture}')");
+            Check($"G1 CurrentLanguage is {expectLang}", lang == expectLang, $"'{lang}'");
+            if (LocString == null) { Check("G2 I2 LocalizedString found", false); return; }
+            foreach (var term in VendoTerms)
+            {
+                if (!byTerm.ContainsKey(term)) { Check($"G2 '{term}' is in the table", false); continue; }
+                string got = ViaLocalizedString(NewLocalizedString(term)), exp = Expected(term, expectLang);
+                Check($"G2 VendO '{term}' through LocalizedString", got == exp && got != term, $"'{Short(got)}' (table, {expectLang}: '{Short(exp)}')");
+            }
+            if (byTerm.TryGetValue(FrenchTerm, out var ft))
+            {
+                string got = ViaLocalizedString(NewLocalizedString(FrenchTerm)), exp = Expected(FrenchTerm, expectLang);
+                Check($"G3 '{FrenchTerm}' through LocalizedString reads in {expectLang}", got == exp && got != FrenchTerm, $"'{Short(got)}' (table: '{Short(exp)}')");
+                string gotT = ExtT != null ? Call(ExtT, FrenchTerm) : null, expT = Expected(FrenchTerm, "English");
+                Check($"G3 '{FrenchTerm}' through StringExtension.T() stays English (the game pins it)", gotT == expT, $"'{Short(gotT)}' (table, English: '{Short(expT)}')");
+            }
+            else Check($"G3 '{FrenchTerm}' is in the table", false);
+            var cur = System.Globalization.CultureInfo.CurrentCulture;
+            string want = RecompI2StartLanguage.TestCulture ?? cur.Name;
+            string shown = SampleMass.ToString("F", cur);
+            string expNum = SampleMass.ToString("F", System.Globalization.CultureInfo.GetCultureInfo(want));
+            Check("G5 the culture is the system's and a VendO number reads in its format", cur.Name == want && shown == expNum,
+                $"culture {cur.Name} (system {want}), {SampleMass} as the VendO formats it: '{shown}' (expected '{expNum}')");
+            string saved = null;
+            try { saved = RecompI2StartLanguage.SavedLanguage() ?? ""; } catch (Exception ex) { saved = "<threw " + ex.GetType().Name + ">"; }
+            Check("G6 the start saved no language choice", saved == (RecompI2StartLanguage.SavedLanguageAtStart ?? ""),
+                $"'I2 Language' at start '{RecompI2StartLanguage.SavedLanguageAtStart}', now '{saved}'");
+        }
+
+        static bool InVendo(Transform t)
+        {
+            for (; t != null; t = t.parent)
+                if (t.GetComponent<Footlong.VendOS.VendOS>() != null) return true;
+            return false;
+        }
+
+        // G4 and the census: the LocalizedString fields of every component in the loaded scenes, the I2 Localize components
+        void LocalizedStringCensus()
+        {
+            if (LocString == null) return;
+            int fields = 0, vendoFields = 0, notInTable = 0, bad = 0;
+            var diffs = new List<string>();
+            var fieldCache = new Dictionary<Type, FieldInfo[]>();
+            foreach (var mb in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (mb == null || !mb.gameObject.scene.IsValid()) continue;
+                var type = mb.GetType();
+                if (!fieldCache.TryGetValue(type, out var fs))
+                {
+                    var list = new List<FieldInfo>();
+                    for (var t = type; t != null && t != typeof(MonoBehaviour); t = t.BaseType)
+                        foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                            if (f.FieldType == LocString || (f.FieldType.IsArray && f.FieldType.GetElementType() == LocString)) list.Add(f);
+                    fieldCache[type] = fs = list.ToArray();
+                }
+                if (fs.Length == 0) continue;
+                bool vendo = InVendo(mb.transform);
+                foreach (var f in fs)
+                {
+                    object v;
+                    try { v = f.GetValue(mb); } catch (Exception) { continue; }
+                    var items = v is Array arr ? arr.Cast<object>() : new[] { v };
+                    foreach (var ls in items)
+                    {
+                        string term = ls == null ? null : LocString.GetField("mTerm").GetValue(ls) as string;
+                        if (string.IsNullOrEmpty(term)) continue;
+                        fields++; if (vendo) vendoFields++;
+                        if (!byTerm.ContainsKey(term)) { notInTable++; continue; }
+                        string got = ViaLocalizedString(ls), exp = Expected(term, expectLang);
+                        if (got == exp || exp.Contains("{[")) continue;   // {[...]} parameters are filled in by the game
+                        bad++;
+                        if (diffs.Count < 15) diffs.Add($"{type.Name}.{f.Name} '{term}' -> '{Short(got)}' (table '{Short(exp)}')" + (vendo ? " [VendO]" : ""));
+                    }
+                }
+            }
+            // the I2 Localize components: their term through I2's current language, as Localize.OnLocalize looks it up
+            int loc = 0, vendoLoc = 0, locTerms = 0, locBad = 0;
+            var locDiffs = new List<string>();
+            var getTr = LocMgr?.GetMethod("GetTranslation", BindingFlags.Public | BindingFlags.Static);
+            if (LocalizeComp != null)
+                foreach (var o in FindObjectsByType(LocalizeComp, FindObjectsInactive.Include, FindObjectsSortMode.None))
+                {
+                    if (!(o is Component c) || !c.gameObject.scene.IsValid()) continue;
+                    bool vendo = InVendo(c.transform);
+                    loc++; if (vendo) vendoLoc++;
+                    string term = LocalizeComp.GetField("FinalTerm")?.GetValue(c) as string;
+                    if (string.IsNullOrEmpty(term)) term = LocalizeComp.GetField("mTerm")?.GetValue(c) as string;
+                    if (string.IsNullOrEmpty(term) || !byTerm.ContainsKey(term) || getTr == null) continue;
+                    locTerms++;
+                    string got;
+                    try { got = getTr.Invoke(null, new object[] { term, false, 0, true, false, null, null, true }) as string; }
+                    catch (Exception ex) { got = "<threw " + (ex.InnerException ?? ex).GetType().Name + ">"; }
+                    string exp = Expected(term, expectLang);
+                    if (got == exp || exp.Contains("{[")) continue;
+                    locBad++;
+                    if (locDiffs.Count < 15) locDiffs.Add($"{PathOf(c.transform)} '{term}' -> '{Short(got)}' (table '{Short(exp)}')" + (vendo ? " [VendO]" : ""));
+                }
+            Log($"census: {fields} LocalizedString fields with a term in the loaded scenes ({vendoFields} in the VendO, {notInTable} with a term not in the table), " +
+                $"{loc} I2 Localize components ({vendoLoc} in the VendO, {locTerms} with a table term)");
+            Check($"G4 every LocalizedString field in the Hub reads as the table's {expectLang} text", bad == 0,
+                $"{fields - notInTable} fields with a table term, {bad} different" + (diffs.Count > 0 ? ": " + string.Join(" || ", diffs) : ""));
+            Check($"G4 every I2 Localize component in the Hub reads as the table's {expectLang} text", locBad == 0,
+                $"{locTerms} components with a table term, {locBad} different" + (locDiffs.Count > 0 ? ": " + string.Join(" || ", locDiffs) : ""));
+        }
+
+        readonly HashSet<string> keysDrawn = new HashSet<string>(StringComparer.Ordinal);
+        int keysDrawnVendo;
 
         void LookupChecks()
         {
@@ -327,6 +488,14 @@ namespace PortTest
             foreach (var (c, text) in active)
             {
                 string why = Unresolved(text);
+                // language mode, the tally only (not the check): a drawn term the expected language has a text for, also
+                // one whose FullKey column (the term itself) puts it among the table's values
+                if (expectLang != null && Rendered(c))
+                {
+                    string s = Norm(text);
+                    if ((why != null || (byTerm.ContainsKey(s) && Expected(s, expectLang) != s)) &&
+                        keysDrawn.Add(PathOf(c.transform) + "=" + s) && InVendo(c.transform)) keysDrawnVendo++;
+                }
                 if (why == null) continue;
                 if (Rendered(c)) bad.Add($"{PathOf(c.transform)} = '{Short(Norm(text))}' ({why})");
                 else hiddenBad++;
@@ -518,12 +687,14 @@ namespace PortTest
             if (!LoadTable()) { Finish(); yield break; }
             try { SourceChecks(); } catch (Exception ex) { Check("L1 source checks ran", false, ex.ToString()); }
             try { LookupChecks(); } catch (Exception ex) { Check("L2/L3 lookups ran", false, ex.ToString()); }
+            if (expectLang != null)
+                try { LanguageChecks(); } catch (Exception ex) { Check("G language checks ran", false, ex.ToString()); }
 
             var first = CurrentDef();
             Log($"first scene {(first != null ? first.name : "(none)")}");
             bool firstScanned = false;
             if (!Route.Any(r => Resolve(r.refs, out _) == first)) { Scan((first != null ? first.name : "scene") + " (first scene, not on the route)"); firstScanned = true; }
-            foreach (var (label, refs) in Route)
+            foreach (var (label, refs) in expectLang != null ? Route.Take(1) : Route)   // language mode: the Hub only
             {
                 var target = Resolve(refs, out string used);
                 if (target == null) { Check($"scene {label} found", false, "none of " + string.Join(", ", refs) + " resolves"); continue; }
@@ -537,6 +708,8 @@ namespace PortTest
                 {
                     yield return HubPanels();
                     yield return VendOSPass();
+                    if (expectLang != null)
+                        try { LocalizedStringCensus(); } catch (Exception ex) { Check("G4 census ran", false, ex.ToString()); }
                     yield return WorkOrderToast();
                 }
                 if (label == "StartScreen")
@@ -785,7 +958,7 @@ namespace PortTest
             yield return new WaitForSecondsRealtime(0.8f);
 
             // expected: the NewWorkOrder localization's terms in the current language, {NAME} = the work order's title
-            string expTitle = null, expDesc = null, lang = CurrentLanguage();
+            string expTitle = null, expDesc = null, lang = expectLang ?? CurrentLanguage();
             try
             {
                 var locs = typeof(ActivityTracker).GetProperty("Localizations", Any).GetValue(tracker) as IDictionary;
@@ -818,6 +991,7 @@ namespace PortTest
         {
             running = false;
             try { Pause.BlockPauseUnpause = pauseBefore; } catch (Exception) { }
+            if (expectLang != null) Log($"keys drawn: {keysDrawn.Count} distinct texts ({keysDrawnVendo} in the VendO)");
             Log($"{passed} passed, {failed} failed, {skipped} skipped");
             if (Has("-porttest-auto")) StartCoroutine(QuitSoon());
         }

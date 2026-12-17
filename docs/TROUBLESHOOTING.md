@@ -38,7 +38,7 @@ in a USB 3 port of the PC (often blue, or marked SS).
 
 ## The setup says the game is the wrong version
 
-Your headset has a different version of the game than 20261210B (build v200596). The message names the version you
+Your headset has a different version of the game than 20261215C (build v200599). The message names the version you
 have. Only that build can be converted: a game update on your headset means waiting for a matching RETUBED release,
 and an older game means updating it.
 
@@ -54,20 +54,25 @@ support for it.
   the whole folder to a short place such as `C:\RETUBED`, and start `RETUBED.exe` there. Zip programs often put the
   folder inside a second folder of the same name: move the inner one.
 - "Not enough disk space": free about 15 GB on the drive the RETUBED folder is on.
+- "RETUBED is already setting up the game in another window": another RETUBED is building or updating in the same
+  folder. Let it finish, then press **Try again**.
 - "The build ran out of memory": close other programs (browsers, games) and start it again. With little free memory
   the build still finishes, only slower.
 - Anything else: send your logs with your report. In the RETUBED window, **Options**, **Zip my logs...** puts the logs
   of your last 5 play sessions and of the latest setup into one zip file (under 20 MB) wherever you choose. Crash
-  reports of those sessions and the PlayStation VR2 log are included.
+  reports of those sessions and the PlayStation VR2 log are included. So are the last two days of logs from SteamVR,
+  Virtual Desktop, and Quest Link, with your user name, e-mail, and account numbers taken out.
 
 ## The game does not start
 
 - Nothing happens in the headset: start your PC VR app (Quest Link / Air Link, Virtual Desktop, or SteamVR) first and
   put the headset on.
-- "The game closed as it started: the VR runtime did not tell the game which graphics card drives the headset":
-  the PC VR app refused the game before it drew anything. Start the PC VR app and put the headset on before you press
-  Play. It has also been seen when RETUBED was started through Steam with Steam's overlay loaded into it; start
-  `RETUBED.exe` directly, or turn the overlay and game recording off for it.
+- "The game closed as it started: the PC VR app answered the game with an error": the PC VR app refused the game
+  before it drew anything. Start the PC VR app and put the headset on before you press Play. With Quest Link / Air Link
+  it happens by chance on some starts, so RETUBED starts the game again by itself, up to 5 times. If it still fails,
+  press Play again. It happens before any mod runs. It has also been seen when
+  RETUBED was started through Steam with Steam's overlay loaded into it. Start `RETUBED.exe` directly, or turn the
+  overlay and game recording off for it.
 - `RETUBED.exe --desktop` starts without VR (you can only look around). Use it to check that the game itself runs.
 - `RETUBED.exe --check` checks the game folder without starting the game.
 
@@ -291,6 +296,6 @@ game with `RETUBED.exe -- -pcvr-desktop-ui on`.
 
 ## Known issues
 
-- Only build v200596 of the game is supported.
+- Only build v200599 of the game is supported.
 - Some rarely used code of the game could not be recovered; the game skips it and lists it in the log.
 - The PC version renders with Vulkan only (the game's shaders are the Quest's Vulkan programs).

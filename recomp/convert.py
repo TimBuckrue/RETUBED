@@ -29,7 +29,9 @@ options:
   --tools FILE        tools.json from bootstrap.py: default --rewind, --roslyn, --netstandard, --unity-packages
   --rewind DIR        unpacked Rewind-main-Portable.zip (holds current/rewind.exe)            [recover]
   --threads N         Rewind worker threads (default: Rewind's own, one per CPU)               [recover]
-  --min-free-gb G     kill Rewind / the content conversion if free memory drops below G GB (default 1.5)
+  --min-free-gb G     kill Rewind / the content conversion if free memory drops below G GB (default 1.5; on a PC with
+                      less than 16 GB, by default: Windows pages, and they are killed only when less than 1 GB is left
+                      with the page file; see procmon.watch_rule)
   --empty-player DIR  the prebuilt empty player; its <X>_Data/Managed is the default --player   [compile, assemble]
   --player DIR        the player's Managed folder: reference assemblies                        [patch, compile]
   --roslyn DIR        an unpacked Microsoft.Net.Compilers.Toolset package, or a folder with csc.dll [patch, compile]
@@ -50,6 +52,8 @@ options:
   --vendor DIR        vendor DLLs (FMOD, atmoky, haptics) if the empty player lacks them               [assemble]
   --settings-from-apk assemble.py --game-settings-from-apk (for a player built with RECOMP_GAME_SETTINGS=apk)
   --content-mode link|copy|reference   how assemble.py places the content (default link)
+  --no-xr-layer       assemble without RETUBED's OpenXR layer for the Vulkan start (recomp/player/xr_layer). By default
+                      it is built when MSVC and the Windows SDK are found, and left out with one line when not [assemble]
   --ugate shim|real|file:<ugate.py>  compiler-guided patches: shim = editor-free (default); real = the project's
                       _analysis/compile_gate/ugate.py (needs unity/PortT3); file: a modified copy of it run in its place
   --keep-going        run every patch even if one fails (reports the failures; the stage still fails)
@@ -108,6 +112,21 @@ class Ctx:
 
     def p(self, *parts):
         return os.path.join(self.work, *parts)
+
+    @property
+    def low_memory(self):
+        """a PC with less than 16 GB (procmon.low_memory): the heavy steps one at a time, with the fewest workers"""
+        if getattr(self, '_low', None) is None:
+            self._low = procmon.low_memory()
+        return self._low
+
+    @property
+    def watch(self):
+        """the watchdog's rule for Rewind and the content conversion (procmon.watch_rule; --min-free-gb keeps the
+        free-memory rule)"""
+        if getattr(self, '_watch', None) is None:
+            self._watch = procmon.watch_rule(getattr(self.a, 'min_free_gb', None))
+        return self._watch
 
     def need(self, opt, what):
         v = getattr(self.a, opt)
@@ -243,6 +262,8 @@ def recover_jobs(c, n_groups, free_bytes):
     is its own process writing its own folder, so the recovered tree is the same whatever this number is."""
     if c.a.recover_jobs:
         return max(1, min(n_groups, c.a.recover_jobs))
+    if getattr(c, 'low_memory', False):
+        return 1        # under 16 GB: one at a time, Windows pages what does not fit
     by_mem = int((free_bytes / 2**30 - RECOVER_GB_RESERVE) // RECOVER_GB_PER_RUN) if free_bytes else 1
     by_cpu = max(1, (os.cpu_count() or 2) - 2)   # most of a run is one thread reading the game binary
     return max(1, min(n_groups, by_mem, by_cpu))
@@ -258,7 +279,9 @@ def recover_run(c):
     groups = r['groups']
     total, mem = procmon.machine_memory()
     jobs = recover_jobs(c, len(groups), mem)
-    log(f'recover: machine {procmon.gb(total)} GB, {procmon.gb(mem)} GB free; {len(groups)} Rewind runs, {jobs} at a time')
+    log(f'recover: machine {procmon.gb(total)} GB, {procmon.gb(mem)} GB free; {len(groups)} Rewind runs, {jobs} at a time'
+        + ('; under 16 GB: the page file carries what does not fit' if c.low_memory else ''))
+    watch = c.watch
     # invariant culture: the output must not depend on the user's locale (tested: same bytes as the en-US runs
     # the tracked tree came from)
     env = dict(os.environ, DOTNET_SYSTEM_GLOBALIZATION_INVARIANT='1')
@@ -276,9 +299,12 @@ def recover_run(c):
         if t:
             cmd += ['--threads', str(t)]
         log(f'recover: Rewind {", ".join(group)}')
-        res = procmon.run(cmd, cwd=os.path.dirname(exe), log=out + '.log', min_free_gb=c.a.min_free_gb, env=env)
+        res = procmon.run(cmd, cwd=os.path.dirname(exe), log=out + '.log', env=env, **watch)
         log(f'recover:   {res["wall_s"]} s, peak {procmon.gb(res["peak_private"])} GB'
             + ('  STOPPED (low memory)' if res['killed'] else '') + f'  [{", ".join(group)}]')
+        if res['min_free'] is not None:
+            log(f'recover:   least free memory {procmon.gb(res["min_free"])} GB'
+                + (f', with the page file {procmon.gb(res["min_commit"])} GB' if res.get('min_commit') is not None else ''))
         return res
 
     if jobs > 1:
@@ -302,7 +328,7 @@ def recover_run(c):
                'peak_ws_gb': procmon.gb(res['peak_ws']), 'killed': res['killed']}
         metrics.append(rec)
         if res['killed']:
-            raise SystemExit(f'Rewind was stopped: free memory fell below {c.a.min_free_gb} GB. Close other programs, or '
+            raise SystemExit(f'Rewind was stopped: {procmon.stopped_why(watch)}. Close other programs, or '
                              'use --threads 2, and run again.')
         if res['rc'] != 0:
             raise SystemExit(f'Rewind failed (exit {res["rc"]}), see {out}.log')
@@ -758,6 +784,19 @@ def content_fp(c):
                        file_sha256(script) if script else 'none', c.a.content_jobs or '', *([repr(addons)] if addons else []))
 
 
+# A PC with less than 16 GB: two content workers at most. A worker holds about 0.5 GB, up to 2.3 GB for the largest
+# bundle (build_test_content.entry_cost); two of those and the conversion itself stay within what an 8 GB PC has free
+# with Windows paging, and the conversion still starts one entry alone when memory is short (it never waits for more).
+CONTENT_JOBS_LOW = 2
+
+
+def content_jobs(c):
+    """the content conversion's --jobs: --content-jobs, two on a PC with less than 16 GB, else its own choice (None)"""
+    if c.a.content_jobs:
+        return c.a.content_jobs
+    return CONTENT_JOBS_LOW if getattr(c, 'low_memory', False) else None
+
+
 def content_run(c, started=None, background=False):
     script = player_script(c, 'convert_content.py')
     if not c.a.data or not script:
@@ -766,24 +805,32 @@ def content_run(c, started=None, background=False):
     cmd = [sys.executable, script, c.apk, '--out', c.p('content'), '--container', os.path.abspath(c.a.data)]
     if os.environ.get('RECOMP_ALLOW_UNKNOWN_BUILD') == '1':
         cmd.append('--allow-unknown')
-    if c.a.content_jobs:
-        cmd += ['--jobs', str(c.a.content_jobs)]
-    log('content: ' + os.path.basename(script) + ' (resumable on its own; see <work>/content/recomp_content.json)')
-    res = procmon.run(cmd, cwd=c.root, log=c.p('content.log'), min_free_gb=c.a.min_free_gb, started=started,
-                      background=background)
-    if res['killed'] and c.a.content_jobs != 1:
+    jobs = content_jobs(c)
+    if jobs:
+        cmd += ['--jobs', str(jobs)]
+    log('content: ' + os.path.basename(script) + ' (resumable on its own; see <work>/content/recomp_content.json)'
+        + (f'; under 16 GB: {jobs} workers at most' if c.low_memory and not c.a.content_jobs else ''))
+    watch = c.watch
+    res = procmon.run(cmd, cwd=c.root, log=c.p('content.log'), started=started, background=background, **watch)
+    if res['killed'] and jobs != 1:
         # The conversion chooses its workers by the free memory and holds back while it is short; if the machine
-        # still ran out (another program took the memory meanwhile), one more try with two workers before giving up.
-        log('content: memory ran short; trying once more with 2 workers (slower, needs far less memory)')
+        # still ran out (another program took the memory meanwhile), one more try with fewer workers before giving up:
+        # two, or one where it had two at most already (a PC with less than 16 GB).
+        fewer = 1 if jobs and jobs <= 2 else 2
+        log(f'content: memory ran short; trying once more with {"1 worker" if fewer == 1 else "2 workers"} '
+            '(slower, needs far less memory)')
         keep = c.p('content.log') + '.first'
         if os.path.exists(keep):
             os.remove(keep)
         os.replace(c.p('content.log'), keep)
-        again = [x for i, x in enumerate(cmd) if x != '--jobs' and (i == 0 or cmd[i - 1] != '--jobs')] + ['--jobs', '2']
-        res = procmon.run(again, cwd=c.root, log=c.p('content.log'), min_free_gb=c.a.min_free_gb, started=started,
-                          background=background)
+        again = [x for i, x in enumerate(cmd) if x != '--jobs' and (i == 0 or cmd[i - 1] != '--jobs')] + ['--jobs', str(fewer)]
+        res = procmon.run(again, cwd=c.root, log=c.p('content.log'), started=started, background=background, **watch)
+    if res['min_free'] is not None:
+        log(f'content: least free memory {procmon.gb(res["min_free"])} GB'
+            + (f', with the page file {procmon.gb(res["min_commit"])} GB' if res.get('min_commit') is not None else ''))
     if res['killed'] or res['rc']:
-        raise SystemExit(f'content conversion failed (exit {res["rc"]}{", low memory" if res["killed"] else ""}), '
+        raise SystemExit(f'content conversion failed (exit {res["rc"]}'
+                         f'{", low memory: " + procmon.stopped_why(watch) if res["killed"] else ""}), '
                          f'see {c.p("content.log")}')
     return {'wall_s': res['wall_s'], 'peak_private_gb': procmon.gb(res['peak_private']),
             'output': file_sha256(c.p('content', 'recomp_content.json'))}
@@ -841,6 +888,8 @@ def content_beside_wanted(c, wanted, force=()):
             pass
     if c.a.content_beside == 'yes':
         return True
+    if getattr(c, 'low_memory', False):
+        return False   # under 16 GB: one heavy step at a time
     total, _ = procmon.machine_memory()
     return total >= CONTENT_BESIDE_GB * 2**30
 
@@ -947,17 +996,63 @@ def empty_player(c):
     return os.path.abspath(c.a.empty_player) if c.a.empty_player else None
 
 
+XR_LAYER_SRC = os.path.join(HERE, 'player', 'xr_layer')   # RETUBED's OpenXR layer for the Vulkan start
+
+
+def xr_layer_tools():
+    """recomp/player/xr_layer/build_xr_layer.py as a module"""
+    if XR_LAYER_SRC not in sys.path:
+        sys.path.insert(0, XR_LAYER_SRC)
+    import build_xr_layer
+    return build_xr_layer
+
+
+def xr_layer_fp(c):
+    """what the layer in the game folder depends on: its source and whether the compiler is there (installing it
+    later assembles the game again, now with the layer). '' with --no-xr-layer."""
+    if c.a.no_xr_layer:
+        return ''
+    BX = xr_layer_tools()
+    tools = bool(BX.find_msvc_bin()) and bool(BX.find_kernel32_lib_dir())
+    return text_digest('xr_layer', tools, *(file_sha256(os.path.join(XR_LAYER_SRC, f))
+                                            for f in ('retubed_xr_layer.c', BX.MANIFEST, 'build_xr_layer.py')))
+
+
+def xr_layer_build(c):
+    """RETUBED's OpenXR layer for the Vulkan start (recomp/player/xr_layer), built into <work>/xr_layer for assemble.py
+    with the compiler build_xr_layer.py finds (MSVC and the Windows SDK). The game works without it, so without a
+    compiler or after a failed build the folder is assembled without it and one line says so. --no-xr-layer leaves it
+    out without building. Returns the folder or None. The release's setup step passes --no-xr-layer: it places the
+    layer the release carries."""
+    if c.a.no_xr_layer:
+        return None
+    out = c.p('xr_layer')
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    ok, why = xr_layer_tools().build_quietly(out)
+    if not ok:
+        log(f'assemble: OpenXR layer not built ({why}). The game works without it. It helps the start on Quest Link / '
+            'Air Link and needs Visual Studio\'s C++ compiler and the Windows SDK')
+        return None
+    log('assemble: OpenXR layer built')
+    return out
+
+
 def assemble_fp(c):
     ep = empty_player(c)
     script = player_script(c, 'assemble.py')
     # game_settings.py decides what assemble writes into globalgamemanagers (--game-settings-from-apk): a change there
     # (e.g. the nav mesh agent settings, port/REPAIRS.md #566) must assemble an already built game again
     settings = player_script(c, 'game_settings.py')
-    return text_digest('assemble', c.m.stage('stubs')['output'], c.m.stage('content')['output'],
-                       (c.m.stage('textures') or {}).get('output', ''), ep or '',
-                       tree_digest(ep)[0] if ep else '', file_sha256(script) if script else 'none', c.out,
-                       c.a.vendor or '', bool(c.a.settings_from_apk), c.a.content_mode,
-                       file_sha256(settings) if settings and c.a.settings_from_apk else 'none')
+    parts = [c.m.stage('stubs')['output'], c.m.stage('content')['output'],
+             (c.m.stage('textures') or {}).get('output', ''), ep or '',
+             tree_digest(ep)[0] if ep else '', file_sha256(script) if script else 'none', c.out,
+             c.a.vendor or '', bool(c.a.settings_from_apk), c.a.content_mode,
+             file_sha256(settings) if settings and c.a.settings_from_apk else 'none']
+    layer = xr_layer_fp(c)
+    if layer:      # without the layer the fingerprint stays what it was before the layer existed
+        parts.append(layer)
+    return text_digest('assemble', *parts)
 
 
 def assemble_run(c):
@@ -978,6 +1073,9 @@ def assemble_run(c):
         cmd += ['--vendor', os.path.abspath(c.a.vendor)]
     if c.a.settings_from_apk:
         cmd += ['--game-settings-from-apk', c.apk]
+    layer = xr_layer_build(c)
+    if layer:
+        cmd += ['--xr-layer', layer]
     log('assemble: ' + os.path.basename(script) + f' -> {c.out}')
     r = subprocess.run(cmd, cwd=c.root, capture_output=True, encoding='utf-8', errors='replace')
     open(c.p('assemble.log'), 'w', encoding='utf-8').write(r.stdout + r.stderr)
@@ -1010,7 +1108,9 @@ def main():
     ap.add_argument('--rewind')
     ap.add_argument('--threads', type=int)
     ap.add_argument('--recover-jobs', type=int, help='Rewind runs at a time (default: by free memory and cores)')
-    ap.add_argument('--min-free-gb', type=float, default=1.5)
+    ap.add_argument('--min-free-gb', type=float, default=None,
+                    help='stop Rewind / the content conversion under this much free memory (default 1.5; on a PC with '
+                         'less than 16 GB, by default: only when less than 1 GB is left with the page file)')
     ap.add_argument('--keep-runs', action='store_true')
     ap.add_argument('--player')
     ap.add_argument('--roslyn')
@@ -1036,6 +1136,8 @@ def main():
     ap.add_argument('--content-beside', choices=['auto', 'yes', 'no'], default='auto',
                     help='run the content conversion beside the code stages (auto: with 24 GB of memory or more)')
     ap.add_argument('--content-mode', choices=['link', 'copy', 'reference'], default='link')
+    ap.add_argument('--no-xr-layer', action='store_true',
+                    help='assemble without RETUBED\'s OpenXR layer for the Vulkan start (built when a compiler is found)')
     a = ap.parse_args()
     if not a.player and a.empty_player:
         datas = [d for d in os.listdir(a.empty_player) if d.endswith('_Data')]

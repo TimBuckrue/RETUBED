@@ -93,7 +93,8 @@ class GpuMemoryAboutTests(unittest.TestCase):
         put(os.path.join(data, 'logs', 'game', f'player_{st}.log'), OLD)
         out = os.path.join(self.tmp, 'sent', 'logs.zip')
         with mock.patch.object(H, 'locallow_dir', lambda: os.path.join(self.tmp, 'LocalLow')), \
-                mock.patch.dict(os.environ, {'RETUBED_CRASHES': os.path.join(self.tmp, 'no_crashes')}), \
+                mock.patch.dict(os.environ, {'RETUBED_CRASHES': os.path.join(self.tmp, 'no_crashes'),
+                                             'RETUBED_VR_LOGS': os.path.join(self.tmp, 'no_vr_apps')}), \
                 mock.patch.object(sys, 'stdout', io.StringIO()):
             G.cmd_logs(argparse.Namespace(data=data, out=out, max_bytes=None))
         about = zipfile.ZipFile(out).read('about.txt').decode('utf-8').splitlines()
@@ -123,7 +124,8 @@ class GpuMemoryAboutTests(unittest.TestCase):
                            'launcher/play_20261214_153110.log']])
         out = os.path.join(self.tmp, 'sent', 'logs.zip')
         with mock.patch.object(H, 'locallow_dir', lambda: os.path.join(self.tmp, 'LocalLow')), \
-                mock.patch.dict(os.environ, {'RETUBED_CRASHES': os.path.join(self.tmp, 'no_crashes')}), \
+                mock.patch.dict(os.environ, {'RETUBED_CRASHES': os.path.join(self.tmp, 'no_crashes'),
+                                             'RETUBED_VR_LOGS': os.path.join(self.tmp, 'no_vr_apps')}), \
                 mock.patch.object(sys, 'stdout', io.StringIO()):
             G.cmd_logs(argparse.Namespace(data=data, out=out, max_bytes=None))
         z = zipfile.ZipFile(out)

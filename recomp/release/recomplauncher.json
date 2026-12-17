@@ -6,11 +6,11 @@
     {
       "id": "game",
       "role": "game",
-      "label": "Your copy of the game's app from your Quest: com.rustltd.h3vr2.apk, build v200596 (20261208A), about 111 MB.",
+      "label": "Your copy of the game's app from your Quest: com.rustltd.h3vr2.apk, build v200599 (20261210B), about 111 MB.",
       "help": "Copy it off your Quest in developer mode with adb: adb shell pm path com.rustltd.h3vr2, then adb pull that path. Only this build works.",
       "formats": [{ "type": "file", "extensions": ["apk"] }],
-      "sha256": "9ac9efef30bc1be5c9317202b7f6bae309a10d3bc8e04ba2e75dd3774732e80c",
-      "dumps": [{ "name": "Quest build v200596 (20261208A)", "size": 111035876, "crc32": "744556e2" }]
+      "sha256": "d7708b0509773b8460ee124bfe3af8d12d256808ac6d4e1414671326764933df",
+      "dumps": [{ "name": "Quest build v200599 (20261210B)", "size": 111033544, "crc32": "a7f07d5f" }]
     },
     {
       "id": "content",
@@ -18,7 +18,7 @@
       "label": "The game's content file from the same Quest: footlong.base.hdog, about 2.8 GB.",
       "help": "On the Quest in Android/obb/com.rustltd.h3vr2 (adb pull /sdcard/Android/obb/com.rustltd.h3vr2). Start the game on the Quest once and let it finish its download first.",
       "formats": [{ "type": "file", "extensions": ["hdog"] }],
-      "sha256": "250950832ad4461d7d08a7746d9649635db463359653847454ee8037d6f58eb8"
+      "sha256": "c15b57720a058792d884653d720f96e682aac8ef5c1180baaacaa2d698529ee0"
     }
   ],
   "prepare": {
@@ -91,7 +91,7 @@
     "0": "ok",
     "1": "The game folder is incomplete. Press Set Up Again to build it again.",
     "2": "A launch option was not understood. Remove your own launch options and press Play again.",
-    "10": "One of your files is not the supported build v200596. Pick the APK and content file of that build.",
+    "10": "One of your files is not the supported build v200599. Pick the APK and content file of that build.",
     "11": "Not enough free disk space for the build (it needs about 14 GB).",
     "12": "The game's folder path is too long for the build. Move the game to a library folder with a shorter path, or turn on long paths in Windows.",
     "13": "This RETUBED folder is incomplete. Reinstall it.",
@@ -99,6 +99,7 @@
     "15": "The build was stopped. Press Set Up Again to continue.",
     "16": "The build ran out of memory. Close other programs and press Set Up Again.",
     "17": "Downloading Meta's haptics library failed. Check the connection, or turn the haptics option off.",
+    "18": "RETUBED is already setting up the game in another window. Wait for it to finish, then try again.",
     "20": "RETUBED is not built yet. Press Set Up.",
     "21": "No VR runtime is running. Start Quest Link / Air Link, Virtual Desktop or SteamVR, put the headset on, and press Play again. To start without a headset, change Headset in the game's settings."
   },

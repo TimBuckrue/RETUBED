@@ -14,6 +14,8 @@
              at --content where it is
   --apk / --container  recorded for the launcher, which derives the FMOD bank key from them at every start
   --replace  player DLLs the --dlls set may replace (default: none - an added DLL that already exists is an error)
+  --xr-layer a built OpenXR layer folder (xr_layer/build_xr_layer.py --out): its DLL and manifest go to <out>/xr_layer
+             (a release build puts them there in rl_build.py's finish step instead)
 
 What it does: copies the player (without *_DoNotShip), adds the DLLs and checks that every one is a managed assembly
 whose name is its file name; appends them to ScriptingAssemblies.json (type 16, user assembly); regenerates
@@ -71,6 +73,29 @@ def place(src, dst, mode, record, root):
     record[os.path.relpath(dst, root).replace(os.sep, '/')] = {'size': os.path.getsize(dst), 'source': src}
 
 
+XR_LAYER_DIR = 'xr_layer'     # launch.py names this folder to the game's OpenXR loader (launcher.py xr_layer_env)
+XR_LAYER_FILES = ('retubed_xr_layer.dll', 'XR_APILAYER_RETUBED_vulkan_start.json')   # xr_layer/build_xr_layer.py's
+
+
+def place_xr_layer(src, game, record=None):
+    """RETUBED's OpenXR layer for the Vulkan start into <game>\\xr_layer: exactly its DLL and its manifest (the OpenXR
+    loader reads every .json in that folder as a layer). The folder is made anew. Without a src that has both files
+    it is removed, and the game starts as without the layer. Returns the files placed ([] when none). record: assemble's
+    record of placed files."""
+    dst = os.path.join(game, XR_LAYER_DIR)
+    if os.path.isdir(dst):
+        shutil.rmtree(dst)
+    if not src or not all(os.path.isfile(os.path.join(src, f)) for f in XR_LAYER_FILES):
+        return []
+    os.makedirs(dst)
+    for f in XR_LAYER_FILES:
+        s, d = os.path.join(src, f), os.path.join(dst, f)
+        shutil.copy2(s, d)
+        if record is not None:
+            record[os.path.relpath(d, game).replace(os.sep, '/')] = {'size': os.path.getsize(d), 'source': s}
+    return list(XR_LAYER_FILES)
+
+
 def riol_entries(path, unity_class=False):
     a = Assembly.load(path)
     return [dict(assemblyName=a.name, nameSpace=m['nameSpace'], className=m['className'], methodName=m['methodName'],
@@ -90,6 +115,8 @@ def main():
     ap.add_argument('--content-mode', choices=['link', 'copy', 'reference'], default='link')
     ap.add_argument('--replace', default=''); ap.add_argument('--force', action='store_true')
     ap.add_argument('--verify', action='store_true')
+    ap.add_argument('--xr-layer', help='a built OpenXR layer folder (xr_layer/build_xr_layer.py --out): its two files go '
+                                       'to <out>/xr_layer')
     ap.add_argument('--burst-lib', help='a lib_burst_generated.dll built for exactly these assemblies (replaces the player\'s)')
     a = ap.parse_args()
     player, out = os.path.abspath(a.player), os.path.abspath(a.out)
@@ -255,6 +282,9 @@ def main():
     json.dump({'exe': product + '.exe', 'content': content_rel, 'apk': os.path.abspath(a.apk) if a.apk else '',
                'container': os.path.abspath(a.container) if a.container else '', 'kit_tools': KIT_TOOLS, 'env': run_env},
               open(os.path.join(out, 'recomp_player.json'), 'w', encoding='utf-8'), indent=1)
+    if a.xr_layer:
+        if not place_xr_layer(os.path.abspath(a.xr_layer), out, placed):
+            print(f'NOTE no OpenXR layer in {a.xr_layer} ({", ".join(XR_LAYER_FILES)}): the game starts without it')
 
     # 8. verify what was placed and record it
     bad = []

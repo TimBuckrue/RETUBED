@@ -9,6 +9,13 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
   bootflow   the opening as a player goes through it (save slot, Continue, Hub)       "bootflow: N passed, 0 failed"
   fade       Hub: ViewFade / scene-transition fades on the rendered picture          "fade: 9 passed, 0 failed" (today)
   strings    Hub, indoor range, StartScreen: localized texts                          "strings: N passed, 0 failed"
+  langdanish, langturkish, langfrench (on request): the Hub started as a system set to Danish (da-DK), Turkish
+             (tr-TR), or French (fr-FR) (a stand-in, Windows' settings untouched): the texts through I2's current
+             language (the VendO's SpawnR and ChipR texts, every LocalizedString in the Hub, the drawn texts) read in
+             English, English, and French, a term the game pins to English stays English, numbers keep the system's
+             format, no language choice is saved (port/REPAIRS.md #575)            "strings: N passed, 0 failed"
+             langdanishbefore: Danish without the fix (-porttest-no-i2-english), the comparison: texts show their keys
+                                                                                    "strings: N passed, M failed"
   withdraw   a Facility run's Vendo resource withdraw buttons                          "withdraw: N passed, 0 failed"
   lodrender  a Facility run: LOD / mip rendering of props at distances                "lodrender: RESULT p/t PASS"
   comparers  the projectile hit comparer agrees with itself, sorts without throwing    "comparers: 3 passed, 0 failed"
@@ -72,6 +79,14 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
              ring or throw lever and turns about its axis): the ring follows, reaches both ends of the zoom curve, keeps
              the 5 degree deadzone; the lever changes and keeps its setting (port/REPAIRS.md #563)
                                                                                     "scopezoom: N passed, 0 failed"
+  scopedof   Hub: the spectator's Depth of Field while looking through the 1-4x scope (spawned as scopezoom does, held on
+             the head's axis at its eye relief, time frozen): the scope renders its picture, the lens region is as sharp
+             with Depth of Field on as with it off (the effect is off in scope view), and with the scope lowered the
+             effect is back                                                      "scopedof: 3 passed, 0 failed"
+             (on request, and NOT VALID yet, 2026-12-17: the probe holds the scope the wrong way round and its two
+             pictures are of a scene that moved, so it fails with and without the rule. To repair with the proper fix.)
+             scopedofbefore (on request): the same with -porttest-no-scope-dof-off, the comparison: the lens picture is
+             blurred                                                             "scopedof: 2 passed, 1 failed"
   challengetargets  the small challenges range: every range challenge's target groups spawned by the game's own
              Challenge.StartGroup; each target carries its definition's score / hit / multi-hit type and score target,
              no-shoot targets drawn as no-shoot, and a made-up target set (port/REPAIRS.md #564)
@@ -82,6 +97,23 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
              affix and unaffix (an M1911A1 and its magazine), destroying the firearm, joined or after the magazine is
              released, logs no exception and the compound's Throwable takes all its handlers off
                                                                                     "attachdestroy: N passed, 0 failed"
+  melee      Hub: a melee weapon hits a collider once per physics step (game build v200599): the Hammer is an
+             UpdateManager FixedUpdate behaviour while enabled and not while disabled, the colliders it touched are
+             forgotten at the next physics step, and thrown at a probe target with each collision delivered twice in the
+             same step it deals one blunt hit per step (with the game's own log line), and hits again on a later throw
+                                                                                    "melee: 6 passed, 0 failed"
+  muzzlelight     Hub: the muzzle flash light as the game makes it (port/REPAIRS.md #573): the shared muzzle profile at
+             the derringer's .357 strengths shows its flash and smoke and reports the light flash it asks for; the light
+             is on in a render after it and after a direct CreateLightFlash, never for a .22-like flash, and off again
+             when switched on from outside with no flash                     "muzzlelight: 7 passed, 0 failed"
+  muzzlelightoff  the same with -no-muzzle-flash: the flash and smoke as before, the flashes reported, the light off in
+             every render                                                    "muzzlelight: 7 passed, 0 failed"
+  lightlimits     Hub: URP's light limits as the game's shaders were compiled (the Quest's, port/REPAIRS.md #574):
+             the limits at start, the light tiles of a 1280x720 and a 2016x2224 picture against the
+             shaders' 4096 words with the Quest's limits and with URP's desktop limits, the probe's own light rendered
+             with each (pictures and porttest_lightlimits_table.txt in the report)  "lightlimits: 5 passed, 0 failed"
+  lightlimitsoff  the same with -pc-light-limits: the desktop limits at start, the same pictures and table
+                                                                             "lightlimits: 5 passed, 0 failed"
   mods       on request only (--only mods): BepInEx as RETUBED starts it with mods on (winhttp.dll beside the game
              program of a test copy of its own, <folder>_selftest_mods; BepInEx outside it, <report>/mods/BepInEx, with
              core from --mods and the test plugin --mod-plugin, recomp/player/modtest/ModTest.cs built by
@@ -94,11 +126,26 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
              shaders, and PC texture formats, its re-encoded textures load as compiled (BC7), and the fields the
              recipes set hold the compiled values (h3mods.json beside the modules lists them)
                                                                                     "h3mods: N passed, 0 failed"
-  debuglog   Play (Debug)'s log (-recomp-debug): Hub, a deliberate 2 s main-thread stall (-porttest-debug-stall); the
+  h3modsave, h3modload  on request only, in this order, with the same --report: a save that names an item of a Quest
+             mod that was removed afterwards (port/unity_test_kit/Assets/PortTest/Game/H3ModSavesProbe.cs).
+             h3modsave on a folder made by h3mod.py stage (the mods compiled in), in the Hub: vault entries (a mod item alone,
+             a game gun with the mod's magazine, a game gun with the mod's rounds, two made by the probe with a part
+             whose content ID no content has) and the Hub's saved player state (a mod item in the left hand, a game gun
+             with the mod's magazine in the right, the mod's round and a magazine of them in pockets), copied to
+             <report>/h3modsaves/userdata, and its own save folder is put back.
+             h3modload on the same game without the mods, its save folder begun as a copy of that copy: what Player.Start
+             and the game's next save do with the saved state, each part restored alone, each vault entry restored, and
+             the VendO's vault page in the Indoor Range (the text each entry's page ends on, a Load press)
+             (findings: <report>/h3modsaves/load_findings.txt)       "h3modsave: N passed, 0 failed", "h3modload: ..."
+  debuglog  Play (Debug)'s log (-recomp-debug): Hub, a deliberate 2 s main-thread stall (-porttest-debug-stall); the
              log has its header, heartbeats, the stall (start, while, end), the slow frame, Unity's messages; the
              heartbeat's graphics memory (used > 0, within the budget) and XR frames (the game's frames counted), and
-             the one-time "Graphics memory is full" line (made to appear) once in the debug and engine logs
-                                                                                    "debuglog: 10 passed, 0 failed"
+             the one-time "Graphics memory is full" line (made to appear) once in the debug and engine logs; shots by
+             others (made-up shooters through the game's own paths: a Sosig gun's shot event with its muzzle light, a
+             turret through EventTracker, two projectiles one line, 25 in a frame: 20 lines and a "more" line); the
+             engine log's VR lines: a made-up OpenXR error mirrored as XR once, harmless lines not, and a warning
+             through Unity's own log not repeated
+                                                                                    "debuglog: 16 passed, 0 failed"
              (its file: <report>/debug_selftest_debuglog.log; with the debug start's engine switches, -timestamps
              and -log-memory-performance-stats, so its engine log lines begin with a time: its exceptions count 0)
 Each probe passes when its summary line says 0 failed (lodrender: p == t), the player exits without "Crash!!!", and
@@ -123,6 +170,17 @@ PROBES = {   # name: (scene ref or None, extra flags, seconds, timeout, summary 
     'bootflow': (None, ['-porttest-bootflow'], 150, 330, r'\[PortTest\] bootflow: (\d+) passed, (\d+) failed'),
     'fade': (HUB, ['-porttest-fade'], 60, 300, r'\[PortTest\] fade: (\d+) passed, (\d+) failed'),
     'strings': (HUB, ['-porttest-strings'], 600, 900, r'\[PortTest\] strings: (\d+) passed, (\d+) failed'),
+    # on request only: the strings probe's language mode (port/REPAIRS.md #575), the Hub started as a system set to
+    # another language (-porttest-device-language stands in for Windows' display language, -porttest-culture for its
+    # format); langdanishbefore is the comparison run without the fix (it fails: texts show their keys)
+    'langdanishbefore': (HUB, ['-porttest-strings', '-porttest-strings-language', 'English', '-porttest-device-language', 'Danish',
+                               '-porttest-culture', 'da-DK', '-porttest-no-i2-english'], 420, 720, r'\[PortTest\] strings: (\d+) passed, (\d+) failed'),
+    'langdanish': (HUB, ['-porttest-strings', '-porttest-strings-language', 'English', '-porttest-device-language', 'Danish',
+                         '-porttest-culture', 'da-DK'], 420, 720, r'\[PortTest\] strings: (\d+) passed, (\d+) failed'),
+    'langturkish': (HUB, ['-porttest-strings', '-porttest-strings-language', 'English', '-porttest-device-language', 'Turkish',
+                          '-porttest-culture', 'tr-TR'], 420, 720, r'\[PortTest\] strings: (\d+) passed, (\d+) failed'),
+    'langfrench': (HUB, ['-porttest-strings', '-porttest-strings-language', 'French', '-porttest-device-language', 'French',
+                         '-porttest-culture', 'fr-FR'], 420, 720, r'\[PortTest\] strings: (\d+) passed, (\d+) failed'),
     'withdraw': (HUB, ['-porttest-facility', '-porttest-withdraw'], 300, 480, r'\[PortTest\] withdraw: (\d+) passed, (\d+) failed'),
     'lodrender': (HUB, ['-porttest-facility', '-porttest-lodrender'], 300, 480, r'\[PortTest\] lodrender: RESULT (\d+)/(\d+)'),
     'comparers': (None, ['-porttest-comparers'], 40, 240, r'\[PortTest\] comparers: (\d+) passed, (\d+) failed'),
@@ -139,9 +197,17 @@ PROBES = {   # name: (scene ref or None, extra flags, seconds, timeout, summary 
     'indexsqueeze': (HUB, ['-porttest-indexsqueeze'], 120, 300, r'\[PortTest\] indexsqueeze: (\d+) passed, (\d+) failed'),
     'xrlost': (HUB, ['-porttest-xrlost'], 60, 200, r'\[PortTest\] xrlost: (\d+) passed, (\d+) failed'),
     'scopezoom': (HUB, ['-porttest-scopezoom'], 240, 480, r'\[PortTest\] scopezoom: (\d+) passed, (\d+) failed'),
+    'scopedof': (HUB, ['-porttest-scopedof'], 120, 300, r'\[PortTest\] scopedof: (\d+) passed, (\d+) failed'),
+    # on request only: the comparison run without the scope view rule (it fails: the lens picture is blurred)
+    'scopedofbefore': (HUB, ['-porttest-scopedof', '-porttest-no-scope-dof-off'], 120, 300, r'\[PortTest\] scopedof: (\d+) passed, (\d+) failed'),
     'challengetargets': ('extref://footlong.base/SceneDef_ChallengesRange', ['-porttest-challengetargets'], 120, 360,
                          r'\[PortTest\] challengetargets: (\d+) passed, (\d+) failed'),
     'attachdestroy': (HUB, ['-porttest-attachdestroy'], 120, 300, r'\[PortTest\] attachdestroy: (\d+) passed, (\d+) failed'),
+    'melee': (HUB, ['-porttest-melee'], 90, 300, r'\[PortTest\] melee: (\d+) passed, (\d+) failed'),
+    'muzzlelight': (HUB, ['-porttest-muzzlelight'], 60, 240, r'\[PortTest\] muzzlelight: (\d+) passed, (\d+) failed'),
+    'muzzlelightoff': (HUB, ['-porttest-muzzlelight', '-no-muzzle-flash'], 60, 240, r'\[PortTest\] muzzlelight: (\d+) passed, (\d+) failed'),
+    'lightlimits': (HUB, ['-porttest-lightlimits'], 60, 240, r'\[PortTest\] lightlimits: (\d+) passed, (\d+) failed'),
+    'lightlimitsoff': (HUB, ['-porttest-lightlimits', '-pc-light-limits'], 60, 240, r'\[PortTest\] lightlimits: (\d+) passed, (\d+) failed'),
     'facility': (HUB, ['-porttest-facility'], 150, 300, r'\[PortTest\] hubmode: (\d+) passed, (\d+) failed'),
     'patrol': (HUB, ['-porttest-facility', '-porttest-facility-mode', 'free', '-porttest-patrol'], 900, 1200,
                r'\[PortTest\] patrol: (\d+) passed, (\d+) failed'),
@@ -149,6 +215,9 @@ PROBES = {   # name: (scene ref or None, extra flags, seconds, timeout, summary 
     'mods': (HUB, [], 180, 360, r'\] mods: (\d+) passed, (\d+) failed'),
     # on request only (--only h3mods): a folder whose Content has compiled Quest mods (recomp/h3mod.py stage)
     'h3mods': (HUB, ['-porttest-h3mods'], 240, 480, r'\[PortTest\] h3mods: (\d+) passed, (\d+) failed'),
+    # on request only, h3modsave first (a folder with the Quest mods staged), then h3modload (the same game without them)
+    'h3modsave': (HUB, ['-porttest-h3modsave'], 240, 480, r'\[PortTest\] h3modsave: (\d+) passed, (\d+) failed'),
+    'h3modload': (HUB, ['-porttest-h3modload'], 300, 600, r'\[PortTest\] h3modload: (\d+) passed, (\d+) failed'),
     'debuglog': (HUB, ['-recomp-debug', '-porttest-debug-stall', '-timestamps', '-log-memory-performance-stats'], 120, 300, r'\[PortTest\] debuglog: (\d+) passed, (\d+) failed'),
     'texquality': (HUB, ['-porttest-texquality', '-porttest-keep-recomp'], 90, 240, r'\[PortTest\] texquality: (\d+) passed, (\d+) failed'),
     # on request only (--only texmem): four starts, see run_texmem_probe
@@ -157,10 +226,16 @@ PROBES = {   # name: (scene ref or None, extra flags, seconds, timeout, summary 
 # a probe's recomp_settings.json, written into its save folder before it starts (the game reads it at boot)
 SEED_SETTINGS = {'texquality': {'version': 1, 'textureQuality': 1}}
 TEXMEM_LEVELS = ('full', 'half', 'quarter', 'eighth')
-ON_REQUEST = {'mods', 'patrol', 'h3mods', 'texmem'}   # never in the default list nor in probes_for(): mods needs files staged for it;
+# two-run probes: the second run's save folder begins as a copy of what the first left in the report (never the first
+# run's own folder), and the first run's output there is cleared before it starts
+SEED_FROM = {'h3modload': os.path.join('h3modsaves', 'userdata')}
+FIRST_OUT = {'h3modsave': 'h3modsaves'}
+ON_REQUEST = {'mods', 'patrol', 'h3mods', 'texmem', 'h3modsave', 'h3modload',
+              'langdanishbefore', 'langdanish', 'langturkish', 'langfrench', 'scopedof', 'scopedofbefore'}   # never in the default list nor in probes_for(): mods needs files staged for it;
                                   # texmem starts the game four times and runs a Facility level each time (about 10 minutes);
                                   # patrol takes 7 minutes and depends on the AI's own timing (run it for releases)
                                   # h3mods needs compiled Quest mods staged in the folder's Content (h3mod.py stage)
+                                  # h3modsave / h3modload: two runs on two folders (with the mods, then without)
 # A run ends as soon as its result is in the log, not when its time is up (--full-time: as before). For a probe with
 # a summary line that is the line; for the two without one it is this line, then a while longer to see it holds.
 DONE = {
@@ -246,7 +321,16 @@ def run_probe(name, exe, content, report, env, full_time=False, own_saves=True, 
         # a save folder of its own (port/REPAIRS.md #550): no probe sees another's saves, so they can run side by side
         mine = os.path.join(report, 'userdata', name)
         shutil.rmtree(mine, ignore_errors=True)
-        if seed and os.path.isdir(os.path.join(seed, 'SaveData')):
+        if name in FIRST_OUT:
+            shutil.rmtree(os.path.join(report, FIRST_OUT[name]), ignore_errors=True)
+        if name in SEED_FROM:
+            # the second run of a two-run probe: a copy of the first run's copy (the probe reports it when there is none)
+            first = os.path.join(report, SEED_FROM[name])
+            if os.path.isdir(first):
+                shutil.copytree(first, mine)
+            else:
+                print(f'[{name}] no {first}: run the first half with the same --report first', flush=True)
+        elif seed and os.path.isdir(os.path.join(seed, 'SaveData')):
             # it starts from the saves the test product has (a played profile: some probes need one), as a copy
             shutil.copytree(os.path.join(seed, 'SaveData'), os.path.join(mine, 'SaveData'))
         cmd += ['-recomp-userdata', mine]
@@ -467,6 +551,8 @@ def main():
                                                     [n for n in PROBES if n not in ON_REQUEST])
     bad = [n for n in names if n not in PROBES]
     if bad: sys.exit(f'unknown probe(s) {bad}; known: {", ".join(PROBES)}')
+    if a.launcher_data and any(n in SEED_FROM or n in FIRST_OUT for n in names):
+        sys.exit('h3modsave and h3modload write saves: they run only with save folders of their own (leave out --launcher-data)')
     if 'mods' in names and not (a.mods and a.mod_plugin and os.path.isfile(a.mod_plugin)):
         sys.exit('the mods probe needs --mods <folder with BepInEx\\core and winhttp.dll> and --mod-plugin <ModTest.dll> '
                  '(build_modtest.py makes it)')

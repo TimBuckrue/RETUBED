@@ -56,6 +56,7 @@ namespace PortTest
             readonly byte[] off = new byte[RecompPsvr2.CommandBytes];
             public readonly int[] triggerCalls = new int[2];
             public readonly int[] againCalls = new int[2];
+            readonly List<string>[] againWhy = { new List<string>(), new List<string>() };   // why each send again was made
             public int rumble = -1, rumbleOn, closed;
 
             public bool Connect(out string note) { note = "stand-in"; return true; }
@@ -87,6 +88,7 @@ namespace PortTest
                 {
                     Array.Copy(command, last[controller], RecompPsvr2.CommandBytes);
                     againCalls[controller]++;
+                    againWhy[controller].Add(RecompPsvr2.SentAgainWhy[controller] ?? "?");
                     Pass(controller, off);
                     Pass(controller, command);
                     log.Add($"{(controller == 0 ? "L" : "R")} again:{command[0]}/{command[8]}/{command[9]}/{command[10]}/{command[11]}");
@@ -98,6 +100,16 @@ namespace PortTest
             public void Drop(int controller) { lock (gate) Array.Clear(applied[controller], 0, RecompPsvr2.CommandBytes); }
 
             public string Applied(int controller) { lock (gate) return $"{applied[controller][0]}/{applied[controller][8]}/{applied[controller][9]}/{applied[controller][10]}/{applied[controller][11]}"; }
+
+            public int AgainCount(int controller) { lock (gate) return againCalls[controller]; }
+
+            /// <summary>Why the send again number <paramref name="index"/> (counted from 0) was made; null: not made yet.</summary>
+            public string AgainWhy(int controller, int index) { lock (gate) return index < againWhy[controller].Count ? againWhy[controller][index] : null; }
+
+            public bool Logged(string entry) { lock (gate) return log.Contains(entry); }
+
+            public int RumbleOn { get { lock (gate) return rumbleOn; } }
+            public int Rumble { get { lock (gate) return rumble; } }
 
             public int SetRumble(byte hz)
             {
@@ -129,6 +141,41 @@ namespace PortTest
         {
             float t0 = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - t0 < seconds) yield return null;
+        }
+
+        /// <summary>Seconds of real time a wanted state may take to arrive on a loaded machine (self-test runs side by side).</summary>
+        const float Limit = 10f;
+
+        // until the condition holds (looked at every frame), at most limit seconds of real time
+        static IEnumerator Until(Func<bool> done, float limit = Limit)
+        {
+            float t0 = Time.realtimeSinceStartup;
+            while (!done() && Time.realtimeSinceStartup - t0 < limit) yield return null;
+        }
+
+        // for a check that something does NOT happen: at least this long and at least this many frames, so the game's
+        // tick has run on the new state however slow the frames are
+        static IEnumerator Quiet(float seconds, int frames)
+        {
+            float t0 = Time.realtimeSinceStartup;
+            for (int i = 0; i < frames || Time.realtimeSinceStartup - t0 < seconds; i++) yield return null;
+        }
+
+        // A game window without focus pauses the game (Pause.OnApplicationFocus(false)), and side by side in a self-test
+        // run the focus goes to another game's window: while paused the trigger effects are off (RecompPsvr2Triggers.Tick)
+        // and the hand does not take hold of anything, so every trigger check read "0/0/0/0/0". The pause is held off
+        // while the probe runs, as RecompProbe and the other probes do.
+        bool holdPause, blockBefore;
+
+        void LateUpdate()
+        {
+            if (!holdPause) return;
+            try
+            {
+                if (Pause.IsPaused) { Pause.BlockPauseUnpause = false; Pause.ForceUnpauseGame(); Log("game was paused - unpaused"); }
+                Pause.BlockPauseUnpause = true;   // the game unblocks 2 s after a load; keep it held
+            }
+            catch (Exception) { }
         }
 
         static Footlong.Content.ItemDef FindItem(string name)
@@ -187,13 +234,21 @@ namespace PortTest
 
         // the right controller on a grab point, then the grip squeezed: the game's own hover and grab (no ForceGrab call
         // from here; ForceGrab from outside threw on the desktop rig)
+        // (hovering at least 90 frames and 1 s before the squeeze; then until the hand holds something, at most 5 s and
+        // 60 frames)
         IEnumerator GrabWithRightHand(InteractionHand right, Footlong.Input input, Transform grip)
         {
             input.rightGrip_raw = 0f;
-            for (int i = 0; i < 150; i++)
+            float t0 = Time.realtimeSinceStartup, squeezedAt = -1f;
+            int squeezedFrame = 0;
+            for (int i = 0; ; i++)
             {
-                if (i == 90) input.rightGrip_raw = 1f;
-                if (i > 90 && right.IsHoldingSomething) break;
+                float t = Time.realtimeSinceStartup - t0;
+                if (squeezedAt < 0f)
+                {
+                    if (i >= 90 && t >= 1f) { input.rightGrip_raw = 1f; squeezedAt = t; squeezedFrame = i; }
+                }
+                else if (right.IsHoldingSomething || (i - squeezedFrame >= 60 && t - squeezedAt >= 5f)) break;
                 PutRightController(grip.position - (right.transform.position - rightCtrl.position), grip.rotation);
                 yield return null;
             }
@@ -300,14 +355,21 @@ namespace PortTest
                 yield return GrabWithRightHand(right, input, gunA.mainGrip.transform);
                 Unhold(kin);
                 yield return Wait(0.4f);
+                yield return Until(() => gunA.mainGrip.MainHoldingHand == right && RecompPsvr2Triggers.LastRight.held && RecompPsvr2Triggers.LastRight.magazine == 1);
                 var before = RecompPsvr2Triggers.LastRight;
                 bool grabbed = gunA.mainGrip.MainHoldingHand == right;
                 Check("compound: a pistol picked up by its main grip, its magazine well empty: the right hand's firearm", grabbed && before.held && before.magazine == 1,
                     $"main grip held by the right hand {grabbed}; the hand holds '{(right.HoldingInteractable != null ? right.HoldingInteractable.name : "nothing")}'; read: held {before.held}, {MagText(before.magazine)}");
                 string why = grabbed ? Insert(gunA, magDef, roundDef, pos, out magGoA) : "not held";
                 yield return Wait(0.5f);
-                string heldA = Held(right, gunA, out bool cA, out bool nA, out bool oA);
-                Effect(rec, out bool eA, out string effA);
+                string heldA = null, effA = null;
+                bool cA = false, nA = false, oA = false, eA = false;
+                yield return Until(() =>
+                {
+                    heldA = Held(right, gunA, out cA, out nA, out oA);
+                    Effect(rec, out eA, out effA);
+                    return why != null || (cA && nA && oA && eA);
+                });
                 compoundA = CompoundObject(right.HoldingInteractable);
                 if (why != null && why.StartsWith("threw")) Log($"compound A: locking the magazine in while held {why}");
                 Check("compound A: magazine locked in while held (TransferHolding): the hand holds the compound, the firearm is found through it, 0.2.10's lookup finds none, its effect is the right trigger's",
@@ -332,8 +394,14 @@ namespace PortTest
                 Unhold(kin);
                 Unhold(kinGun);
                 yield return Wait(0.5f);
-                string heldB = Held(right, gunB, out bool cB, out bool nB, out bool oB);
-                Effect(rec, out bool eB, out string effB);
+                string heldB = null, effB = null;
+                bool cB = false, nB = false, oB = false, eB = false;
+                yield return Until(() =>
+                {
+                    heldB = Held(right, gunB, out cB, out nB, out oB);
+                    Effect(rec, out eB, out effB);
+                    return why != null || (cB && nB && oB && eB);
+                });
                 compoundB = CompoundObject(right.HoldingInteractable) ?? cgo;
                 Check("compound B: magazine locked in, then picked up: the hand holds the compound, the firearm is found through it, 0.2.10's lookup finds none, its effect is the right trigger's",
                     why == null && cB && nB && oB && eB, $"inserted {(why == null ? "yes" : why.Split('\n')[0])}; {heldB}; {effB}");
@@ -401,6 +469,8 @@ namespace PortTest
                 if (rh != null && rh.animator != null && rh.animator.WearingGloves != null) break;
                 yield return null;
             }
+            blockBefore = Pause.BlockPauseUnpause;
+            holdPause = true;
             yield return Wait(4f);
             yield return BringUpMenu();
             Log($"menu: VendOS {(vendOS != null)}, Configure app {(conf != null)}, Recomp pages {RecompPage.Pages.Count}");
@@ -479,7 +549,8 @@ namespace PortTest
             RecompPsvr2Triggers.TestGun = h => h == Footlong.Input.XRHand.Right ? rightGun : new RecompPsvr2Triggers.Gun?(default(RecompPsvr2Triggers.Gun));
             RecompPsvr2Triggers.TestRaw = h => h == Footlong.Input.XRHand.Right ? raw : 0f;
             RecompPsvr2.Restart();
-            yield return Wait(1.5f);
+            // connected, and the tab added to the menu (when there is one)
+            yield return Until(() => RecompPsvr2.Available && (!HasPage(RecompPage.Key) || HasPage(RecompPage.Psvr2Key)), 15f);
             Check("driver: connected", RecompPsvr2.Available, RecompPsvr2.Status);
             bool anyMenu = false, tab = false;
             foreach (var p in RecompPage.Pages) { if (p.Key == RecompPage.Key) anyMenu = true; if (p.Key == RecompPage.Psvr2Key) tab = true; }
@@ -499,76 +570,97 @@ namespace PortTest
                     try { vendOS.NavigateAppState(conf, new ConfiguRApp.SettingsAppState(RecompPage.Psvr2Key)); opened = "opened"; }
                     catch (Exception ex) { opened = "threw " + ex.Message; }
                 }
-                yield return null;
-                yield return null;
                 int shown = 0;
-                if (page != null) foreach (var kv in page.Rows) if (kv.Value != null && kv.Value.gameObject.activeInHierarchy) shown++;
+                yield return Until(() =>
+                {
+                    shown = 0;
+                    if (page != null) foreach (var kv in page.Rows) if (kv.Value != null && kv.Value.gameObject.activeInHierarchy) shown++;
+                    return opened != "opened" || page == null || shown == page.Rows.Count;
+                });
                 Check("driver: the tab opens and shows its rows", opened == "opened" && page != null && shown == page.Rows.Count, $"{opened}; {shown} rows visible");
             }
-            yield return Wait(0.6f);
+            // Each step below waits for the state it checks (at most Limit seconds of real time), not a fixed time.
+            yield return Until(() => rec.Last(1) == "2/4/6/8/0");
             string ready = rec.Last(1), leftReady = rec.Last(0);
             Check("driver: ready firearm in the right hand", ready == "2/4/6/8/0" && leftReady == "0/0/0/0/0", $"right {ready} (weapon 4-6 strength 8), left {leftReady}");
             s.psvr2TriggerStrength = 50f;
             RecompSettings.NotifyChanged(saveNow: false);
-            yield return Wait(0.6f);
+            yield return Until(() => rec.Last(1) == "2/4/6/4/0");
             Check("driver: strength follows the setting", rec.Last(1) == "2/4/6/4/0", $"at 50%: {rec.Last(1)}");
             raw = 0.9f;
-            yield return Wait(0.6f);
+            yield return Until(() => rec.Last(1) == "0/0/0/0/0");
             string broke = rec.Last(1);
             raw = 0f;
-            yield return Wait(0.6f);
+            yield return Until(() => rec.Logged("R:3/0/4/80/0") && rec.Last(1) == "2/4/6/4/0");
             string again = rec.Last(1);
-            bool ticked;
-            lock (rec.gate) ticked = rec.log.Contains("R:3/0/4/80/0");
+            bool ticked = rec.Logged("R:3/0/4/80/0");
             Check("driver: break, reset tick, ready again", broke == "0/0/0/0/0" && ticked && again == "2/4/6/4/0", $"past the break {broke}; tick sent {ticked}; released {again}");
 
             // ---- loading (strength 50%: 4). The pistol as psvr2_log.txt showed the G17: break 0.91 (position 8), reset 0.19
+            // A firearm taken into the hand gets its effect, then the same effect sent again 0.15 s later ("picked up" or
+            // the changes); that send again is waited for before the controller loses the effect, so the one that puts it
+            // back is the loading's own. Which send again put it back is told by its reason: a change of the firearm
+            // ("after: ...") or the safety net every 2 s ("held unchanged ...").
             var pistol = new RecompPsvr2Triggers.Gun { held = true, live = true, breakRaw = 0.91f, resetRaw = 0.19f, magazine = 1 };
+            int sends = rec.AgainCount(1);
             rightGun = pistol;
-            yield return Wait(0.6f);
+            yield return Until(() => rec.Applied(1) == "2/6/8/4/0" && rec.AgainCount(1) > sends);
             string pistolEmpty = rec.Applied(1);
+            int dropAt = rec.AgainCount(1);
             rec.Drop(1);
             var pistolLoaded = pistol; pistolLoaded.magazine = 2; pistolLoaded.loaded = true;   // magazine in, a round chambered
             rightGun = pistolLoaded;
-            yield return Wait(0.6f);
-            Check("loading: pistol, magazine in and a round chambered: the wall is back on the trigger", pistolEmpty == "2/6/8/4/0" && rec.Applied(1) == "2/6/8/4/0",
-                $"without a magazine {pistolEmpty}; lost on the controller while loading, then {rec.Applied(1)} (weapon 6-8 strength 4 wanted); sent again {rec.againCalls[1]} time(s)");
+            yield return Until(() => rec.Applied(1) == "2/6/8/4/0");
+            string by = rec.AgainWhy(1, dropAt);
+            Check("loading: pistol, magazine in and a round chambered: the wall is back on the trigger", pistolEmpty == "2/6/8/4/0" && rec.Applied(1) == "2/6/8/4/0" && by != null && by.Contains("magazine in"),
+                $"without a magazine {pistolEmpty}; lost on the controller while loading, then {rec.Applied(1)} (weapon 6-8 strength 4 wanted); sent again {rec.AgainCount(1)} time(s), put back by '{by ?? "none"}'");
 
             // the derringer as the log showed it: double action, break 0.90, reset 0.10; the breech closed on its cartridges
             var derringer = new RecompPsvr2Triggers.Gun { held = true, live = true, doubleAction = true, breakRaw = 0.9f, resetRaw = 0.1f, actionOpen = true };
+            sends = rec.AgainCount(1);
             rightGun = derringer;
-            yield return Wait(0.6f);
+            yield return Until(() => rec.Applied(1) == "5/1/8/1/4" && rec.AgainCount(1) > sends);
             string derringerOpen = rec.Applied(1);
+            dropAt = rec.AgainCount(1);
             rec.Drop(1);
             var derringerClosed = derringer; derringerClosed.actionOpen = false; derringerClosed.loaded = true;
             rightGun = derringerClosed;
-            yield return Wait(0.6f);
-            Check("loading: derringer, breech closed and loaded: the double-action pull is back on the trigger", derringerOpen == "5/1/8/1/4" && rec.Applied(1) == "5/1/8/1/4",
-                $"breech open {derringerOpen}; lost on the controller while closing it, then {rec.Applied(1)} (slope 1-8 strength 1-4 wanted)");
+            yield return Until(() => rec.Applied(1) == "5/1/8/1/4");
+            by = rec.AgainWhy(1, dropAt);
+            Check("loading: derringer, breech closed and loaded: the double-action pull is back on the trigger", derringerOpen == "5/1/8/1/4" && rec.Applied(1) == "5/1/8/1/4" && by != null && by.Contains("action closed"),
+                $"breech open {derringerOpen}; lost on the controller while closing it, then {rec.Applied(1)} (slope 1-8 strength 1-4 wanted), put back by '{by ?? "none"}'");
 
             // not sent again while the finger is in the wall (sending it again there would reset the wall's break)
             rightGun = pistolLoaded;
             raw = 0.65f;
-            yield return Wait(0.6f);
-            int againBefore = rec.againCalls[1];
+            yield return Until(() => rec.Last(1) == "2/6/8/4/0");
+            yield return Quiet(0.6f, 10);
+            int againBefore = rec.AgainCount(1);
             rec.Drop(1);
             var pistolFired = pistolLoaded; pistolFired.loaded = false;
             rightGun = pistolFired;
-            yield return Wait(0.6f);
+            yield return Quiet(0.6f, 10);   // well past the 0.15 s after the change, with the game's tick run on it
             string inWall = rec.Applied(1);
-            int againInWall = rec.againCalls[1] - againBefore;
+            int againInWall = rec.AgainCount(1) - againBefore;
+            dropAt = rec.AgainCount(1);
             raw = 0f;
-            yield return Wait(0.5f);
-            Check("loading: not sent again inside the wall, sent once the trigger is back", inWall == "0/0/0/0/0" && againInWall == 0 && rec.Applied(1) == "2/6/8/4/0",
-                $"trigger at 0.65 (wall 0.6-0.8): {inWall}, sent again {againInWall} time(s); released: {rec.Applied(1)}");
+            yield return Until(() => rec.Applied(1) == "2/6/8/4/0");
+            by = rec.AgainWhy(1, dropAt);
+            Check("loading: not sent again inside the wall, sent once the trigger is back", inWall == "0/0/0/0/0" && againInWall == 0 && rec.Applied(1) == "2/6/8/4/0" && by != null && by.StartsWith("after:"),
+                $"trigger at 0.65 (wall 0.6-0.8): {inWall}, sent again {againInWall} time(s); released: {rec.Applied(1)}, put back by '{by ?? "none"}'");
 
             // held unchanged: sent again every few seconds
+            sends = rec.AgainCount(1);
             rightGun = pistolLoaded;
-            yield return Wait(0.6f);
+            yield return Until(() => rec.AgainCount(1) > sends);   // the send again after "loaded"
+            dropAt = rec.AgainCount(1);
             rec.Drop(1);
-            yield return Wait(RecompPsvr2Triggers.AgainEvery + 0.7f);
-            Check("loading: an unchanged firearm in the hand gets its effect again within a few seconds", rec.Applied(1) == "2/6/8/4/0",
-                $"lost on the controller with nothing changing in the game, then {rec.Applied(1)} after {RecompPsvr2Triggers.AgainEvery + 0.7f:F1} s");
+            float lostAt = Time.realtimeSinceStartup;
+            yield return Until(() => rec.Applied(1) == "2/6/8/4/0", RecompPsvr2Triggers.AgainEvery + 5f);
+            float backAfter = Time.realtimeSinceStartup - lostAt;
+            by = rec.AgainWhy(1, dropAt);
+            Check("loading: an unchanged firearm in the hand gets its effect again within a few seconds", rec.Applied(1) == "2/6/8/4/0" && by != null && by.StartsWith("held unchanged"),
+                $"lost on the controller with nothing changing in the game, then {rec.Applied(1)} after {backAfter:F1} s, put back by '{by ?? "none"}'");
 
             // ---- compound: the right hand's firearm read from the game (TestGun answers null for it)
             rightGun = null;
@@ -577,28 +669,30 @@ namespace PortTest
             rightGun = semi;
             yield return Wait(0.3f);
 
-            int on0 = rec.rumbleOn;
+            // the pulse is looked for every frame while it lasts (0.12 s for a shot at full strength)
+            int on0 = rec.RumbleOn, during = 0;
             RecompPsvr2Triggers.TestShots++;
-            yield return Wait(0.05f);
-            int during = RecompPsvr2.WantedRumbleHz;
-            yield return Wait(0.8f);
-            Check("driver: a shot pulses the headset motor", during == 20 && rec.rumbleOn == on0 + 1 && rec.rumble == 0, $"wanted {during} Hz during the pulse; motor switched on {rec.rumbleOn - on0} time(s); now {rec.rumble}");
-            on0 = rec.rumbleOn;
+            yield return Until(() => (during = RecompPsvr2.WantedRumbleHz) != 0);
+            yield return Until(() => rec.RumbleOn > on0 && rec.Rumble == 0 && RecompPsvr2.WantedRumbleHz == 0);
+            yield return Quiet(0.3f, 10);
+            Check("driver: a shot pulses the headset motor", during == 20 && rec.RumbleOn == on0 + 1 && rec.Rumble == 0, $"wanted {during} Hz during the pulse; motor switched on {rec.RumbleOn - on0} time(s); now {rec.Rumble}");
+            on0 = rec.RumbleOn;
+            during = 0;
             RecompPsvr2Triggers.TestDamage(10f);
-            yield return Wait(0.05f);
-            during = RecompPsvr2.WantedRumbleHz;
-            yield return Wait(1f);
-            Check("driver: a hit pulses the headset motor", during == 12 && rec.rumbleOn == on0 + 1 && rec.rumble == 0, $"wanted {during} Hz; switched on {rec.rumbleOn - on0} time(s); now {rec.rumble}");
+            yield return Until(() => (during = RecompPsvr2.WantedRumbleHz) != 0);
+            yield return Until(() => rec.RumbleOn > on0 && rec.Rumble == 0 && RecompPsvr2.WantedRumbleHz == 0);
+            yield return Quiet(0.3f, 10);
+            Check("driver: a hit pulses the headset motor", during == 12 && rec.RumbleOn == on0 + 1 && rec.Rumble == 0, $"wanted {during} Hz; switched on {rec.RumbleOn - on0} time(s); now {rec.Rumble}");
 
             s.psvr2Rumble = false;
             RecompSettings.NotifyChanged(saveNow: false);
-            on0 = rec.rumbleOn;
+            on0 = rec.RumbleOn;
             RecompPsvr2Triggers.TestShots++;
-            yield return Wait(0.6f);
-            Check("driver: Headset Vibration off", rec.rumbleOn == on0, $"switched on {rec.rumbleOn - on0} time(s)");
+            yield return Quiet(0.6f, 10);
+            Check("driver: Headset Vibration off", rec.RumbleOn == on0, $"switched on {rec.RumbleOn - on0} time(s)");
             s.psvr2Triggers = false;
             RecompSettings.NotifyChanged(saveNow: false);
-            yield return Wait(0.6f);
+            yield return Until(() => rec.Last(1) == "0/0/0/0/0" && rec.Last(0) == "0/0/0/0/0");
             Check("driver: Adaptive Triggers off", rec.Last(1) == "0/0/0/0/0" && rec.Last(0) == "0/0/0/0/0", $"right {rec.Last(1)}, left {rec.Last(0)}");
 
             // back as found
@@ -606,11 +700,21 @@ namespace PortTest
             RecompPsvr2Triggers.TestRaw = null;
             RecompPsvr2.TestBackend = null;
             RecompPsvr2.Restart();
-            yield return Wait(0.5f);
-            Check("driver: released on closing", rec.closed >= 1, $"closed {rec.closed} time(s)");
+            yield return Until(() => { lock (rec.gate) return rec.closed >= 1; }, 5f);
+            int closed;
+            lock (rec.gate) closed = rec.closed;
+            Check("driver: released on closing", closed >= 1, $"closed {closed} time(s)");
             s.psvr2Triggers = t0On; s.psvr2Rumble = r0On; s.psvr2TriggerStrength = t0Strength; s.psvr2RumbleStrength = r0Strength;
             RecompSettings.NotifyChanged(saveNow: false);
+            holdPause = false;
+            try { Pause.BlockPauseUnpause = blockBefore; } catch (Exception) { }
             Log($"{passed} passed, {failed} failed");
+        }
+
+        static bool HasPage(string key)
+        {
+            foreach (var p in RecompPage.Pages) if (p.Key == key) return true;
+            return false;
         }
     }
 }

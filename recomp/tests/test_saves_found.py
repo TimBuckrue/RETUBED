@@ -81,11 +81,13 @@ TOOL_SLOT_FILES = ('Activities', 'Challenges', 'Cosmetics', 'Economy', 'Experien
                    'PlayStats', 'PlayerHubState', 'ScanData', 'Settings', 'Stores', 'VendOS', 'WorkOrders')
 
 
-def tool_backup(folder, stamp, xp=4321, created=946684800.5, sidecar=True):
+def tool_backup(folder, stamp, xp=4321, created=946684800.5, sidecar=True, package='com.rustltd.h3vr2', mtime=None):
     """One Quest backup tool's backup, entry for entry (made-up contents): <folder>\\<stamp>.tar.gz, a plain ustar
     stream in gzip with the folders first, the app's external and internal data folders at its top (no
     sdcard\\Android\\data prefix, no "./"), owner 0 with no names, its own manifest last; and <stamp>.json beside it
-    naming the game, the backup's time, and the archive. -> (archive, .json or None)"""
+    naming the game (or `package`), the backup's time, and the archive. The entries' time is `mtime`, else the
+    backup's. -> (archive, .json or None)"""
+    mtime = int(created) if mtime is None else mtime
     dirs = (('external', 0o775), ('external/files', 0o775), ('external/files/Logs', 0o770),
             ('external/files/SaveData', 0o770), ('external/files/cloud', 0o775),
             ('external/files/SaveData/Profile0', 0o770), ('external/files/SaveData/Profile0/footlong.base', 0o770),
@@ -103,16 +105,16 @@ def tool_backup(folder, stamp, xp=4321, created=946684800.5, sidecar=True):
     with tarfile.open(archive, 'w:gz', format=tarfile.USTAR_FORMAT) as t:
         for name, mode in dirs:
             ti = tarfile.TarInfo(name)
-            ti.type, ti.mode, ti.mtime, ti.uname, ti.gname = tarfile.DIRTYPE, mode, int(created), '', ''
+            ti.type, ti.mode, ti.mtime, ti.uname, ti.gname = tarfile.DIRTYPE, mode, mtime, '', ''
             t.addfile(ti)
         for name, body, mode in regular:
             ti = tarfile.TarInfo(name)
-            ti.size, ti.mode, ti.mtime, ti.uname, ti.gname = len(body), mode, int(created), '', ''
+            ti.size, ti.mode, ti.mtime, ti.uname, ti.gname = len(body), mode, mtime, '', ''
             t.addfile(ti, io.BytesIO(body))
     if not sidecar:
         return archive, None
     side = os.path.join(folder, stamp + '.json')
-    put(side, json.dumps({'package': 'com.rustltd.h3vr2', 'created': created, 'version': '1A',
+    put(side, json.dumps({'package': package, 'created': created, 'version': '1A',
                           'title': 'Made-up title', 'files': len(regular) - 1, 'bytes': 1, 'skipped': [],
                           'archive': stamp + '.tar.gz', 'agent': 1, 'automatic': False}).encode())
     return archive, side
@@ -194,18 +196,25 @@ class SearchTests(FoundBase):
     def test_a_quest_backup_tool_archive_and_the_json_beside_it(self):
         folder = os.path.join(self.tmp, 'save-backups', 'com.rustltd.h3vr2')
         archive, side = tool_backup(folder, '20000101-000000')
+        os.utime(archive, (1_000_000_000, 1_000_000_000))
         for pick in (archive, side):
             doc = self.found(pick)
-            self.assertEqual((doc['found'], doc['kind'], doc['name'], doc['vault_files'], doc['more'], doc['damaged']),
-                             (True, 'file', '20000101-000000.tar.gz', 0, 0, 0), pick)
+            self.assertEqual((doc['found'], doc['kind'], doc['name'], doc['vault_files'], doc['more'], doc['damaged'],
+                              doc['backups'], doc['passed'], doc['made'], doc['made_time']),
+                             (True, 'file', '20000101-000000.tar.gz', 0, 0, 0, 0, 0, H.when(946684800.5), 946684800),
+                             pick)
             (card,) = [c for c in doc['cards'] if not c['empty']]
             self.assertEqual((card['slot'], card['files'], card['stats']['xp'], card['stats']['playtime']),
                              (1, len(TOOL_SLOT_FILES), 4321, '21:40'), pick)
-        # a .json that is not such a file, or names nothing usable beside it, is no backup
-        for body in ({'package': 'other.game', 'archive': '20000101-000000.tar.gz'},
-                     {'package': 'com.rustltd.h3vr2', 'archive': '../save-backups/com.rustltd.h3vr2/x.tar.gz'},
+        # a .json that is not such a file, or names nothing usable beside it, is no backup; one of another game says so
+        self.assertEqual(self.found(tool_backup(os.path.join(self.tmp, 'other'), 'x', package='other.game')[1])['why'],
+                         'other_game')
+        self.assertEqual(self.found(tool_backup(os.path.join(self.tmp, 'other2'), 'x', package='other.game',
+                                                xp=0)[0])['found'], True, 'its archive picked itself is opened')
+        for body in ({'package': 'com.rustltd.h3vr2', 'archive': '../save-backups/com.rustltd.h3vr2/x.tar.gz'},
                      {'package': 'com.rustltd.h3vr2', 'archive': 'gone.tar.gz'},
-                     {'package': 'com.rustltd.h3vr2', 'archive': 'odd.json'}, ['not', 'an', 'object']):
+                     {'package': 'com.rustltd.h3vr2', 'archive': 'odd.json'}, ['not', 'an', 'object'],
+                     {'package': ['other.game'], 'archive': '20000101-000000.tar.gz'}):
             odd = os.path.join(folder, 'odd.json')
             put(odd, json.dumps(body).encode())
             self.assertEqual(self.found(odd)['why'], 'unreadable', body)
@@ -222,8 +231,9 @@ class SearchTests(FoundBase):
         put(os.path.join(parent, 'readme.txt'), b'made-up')
         for pick in (folder, parent):
             doc = self.found(pick)
-            self.assertEqual((doc['found'], doc['kind'], doc['name'], doc['more'], doc['damaged'], self.shown(doc)),
-                             (True, 'file', '20000102-000000.tar.gz', 1, 0, {1: 2222}), pick)
+            self.assertEqual((doc['found'], doc['kind'], doc['name'], doc['more'], doc['damaged'], self.shown(doc),
+                              doc['backups'], doc['passed'], doc['made']),
+                             (True, 'file', '20000102-000000.tar.gz', 0, 0, {1: 2222}, 2, 0, H.when(946771200.5)), pick)
         self.assertEqual(self.run_tool('place-found', '--path', parent, '--to', 'pc', '--from-slot', '1', '--to-slot',
                                        '2', '--dest', self.dest, '--yes', '--work-dir', self.work, adb=False), H.EXIT_OK)
         self.assertEqual(xp_of(self.dest, 2), 2222)
@@ -234,15 +244,16 @@ class SearchTests(FoundBase):
         z = zip_of(tree, os.path.join(self.src, 'my old phone.zip'))
         put(os.path.join(self.src, 'notes.txt'), b'made-up')
         doc = self.found(self.src)
-        self.assertEqual((doc['name'], doc['kind'], doc['more'], self.shown(doc), doc['vault_files']),
-                         ('my old phone.zip', 'file', 0, {2: 2200}, 2))
+        self.assertEqual((doc['name'], doc['kind'], doc['more'], self.shown(doc), doc['vault_files'], doc['backups']),
+                         ('my old phone.zip', 'file', 0, {2: 2200}, 2, 1))
         older = os.path.join(tree, 'older')
         make_data(os.path.join(older, 'files'), {1: 100}, vault=False)
         os.makedirs(os.path.join(self.src, 'sub'))
         t = tar_of(older, os.path.join(self.src, 'sub', 'older.tar'))
         os.utime(t, (os.path.getmtime(z) - 3600,) * 2)
         doc = self.found(self.src)
-        self.assertEqual((doc['name'], doc['more'], self.shown(doc)), ('my old phone.zip', 1, {2: 2200}), 'by file time')
+        self.assertEqual((doc['name'], doc['more'], doc['backups'], doc['passed'], self.shown(doc)),
+                         ('my old phone.zip', 0, 2, 0, {2: 2200}), 'by file time')
         os.utime(t, (os.path.getmtime(z) + 3600,) * 2)
         self.assertEqual(self.shown(self.found(self.src)), {1: 100}, 'the newer one now')
 
@@ -253,10 +264,105 @@ class SearchTests(FoundBase):
         put(broken, b'\x1f\x8b broken')
         put(os.path.join(folder, 'empty.zip'), zipfile_bytes({'readme.txt': b'no saves'}))    # newest of all
         doc = self.found(folder)
-        self.assertEqual((doc['name'], doc['more'], doc['damaged'], self.shown(doc)),
-                         ('20000101-000000.tar.gz', 0, 2, {1: 1111}))
+        self.assertEqual((doc['name'], doc['more'], doc['damaged'], doc['backups'], doc['passed'], self.shown(doc)),
+                         ('20000101-000000.tar.gz', 0, 0, 3, 2, {1: 1111}))
         os.remove(os.path.join(folder, '20000101-000000.tar.gz'))
-        self.assertEqual(self.found(folder), {'found': False, 'why': 'none', 'name': 'com.rustltd.h3vr2'})
+        self.assertEqual(self.found(folder), {'found': False, 'why': 'backups_none', 'name': 'com.rustltd.h3vr2'},
+                         'one could not be read, one holds no saves')
+
+    def test_what_a_folder_of_unusable_backups_says(self):
+        """each way a picked folder of backup files gives no save has its own reason"""
+        def why(folder):
+            return self.found(os.path.join(self.tmp, folder))['why']
+
+        # only another game's backups (more of them than are tried): their archives are not opened
+        for i in range(H.FOUND_BACKUP_TRIES + 2):
+            tool_backup(os.path.join(self.tmp, 'other'), f'2000010{i}-000000', created=946684800.5 + 86400 * i,
+                        package='com.example.other')
+        with mock.patch.object(H, 'take_file', wraps=H.take_file) as opened:
+            self.assertEqual(why('other'), 'other_game')
+            self.assertEqual(opened.call_count, 0)
+        # and ours among them, older than all of theirs: theirs do not use up the tries
+        tool_backup(os.path.join(self.tmp, 'other'), '19991231-000000', xp=99, created=946598400.5)
+        with mock.patch.object(H, 'take_file', wraps=H.take_file) as opened:
+            doc = self.found(os.path.join(self.tmp, 'other'))
+            self.assertEqual((doc['name'], doc['backups'], doc['passed'], self.shown(doc), opened.call_count),
+                             ('19991231-000000.tar.gz', 1, 0, {1: 99}, 1))
+        # another game's backups and an archive that holds none of ours
+        put(os.path.join(self.tmp, 'mixed', 'photos.zip'), zipfile_bytes({'a.jpg': b'made-up'}))
+        tool_backup(os.path.join(self.tmp, 'mixed'), '20000101-000000', package='com.example.other')
+        self.assertEqual(why('mixed'), 'backups_none')
+        # backup files that cannot be read, of any kind
+        for name, body in (('a.tar.gz', b'\x1f\x8b\x08\x00 cut short'), ('b.zip', b'PK\x03\x04 not really'),
+                           ('c.tar', b'not a tar')):
+            put(os.path.join(self.tmp, 'broken', name), body)
+        self.assertEqual(why('broken'), 'backups_unreadable')
+        # readable backup files with no save of the game
+        put(os.path.join(self.tmp, 'empty', 'one.zip'), zipfile_bytes({'readme.txt': b'made-up'}))
+        put(os.path.join(self.tmp, 'empty', 'sub', 'two.zip'), zipfile_bytes({'x/footlong.base/n.txt': b'made-up'}))
+        self.assertEqual(why('empty'), 'backups_none')
+        # more failing backups than are tried: older ones were never opened
+        for i in range(H.FOUND_BACKUP_TRIES + 1):
+            put(os.path.join(self.tmp, 'many', f'{i}.zip'), zipfile_bytes({'readme.txt': b'made-up'}))
+        self.assertEqual(why('many'), 'backups_untried')
+        # a folder whose own slot is damaged, and a file that holds only a damaged slot
+        put(os.path.join(self.tmp, 'hurt', 'Profile0', 'footlong.base', 'PlayStats.json.gz'), b'\x1f\x8b broken')
+        self.assertEqual(why('hurt'), 'damaged')
+        self.assertEqual(self.found(zip_of(os.path.join(self.tmp, 'hurt'), os.path.join(self.tmp, 'hurt.zip')))['why'],
+                         'damaged')
+        # nothing at all
+        os.makedirs(os.path.join(self.tmp, 'bare'))
+        self.assertEqual(why('bare'), 'none')
+        # the command line says the same
+        self.assertEqual(self.run_tool('place-found', '--path', os.path.join(self.tmp, 'broken'), '--to', 'pc',
+                                       '--from-slot', '1', '--dest', self.dest, '--yes', '--work-dir', self.work,
+                                       adb=False), H.EXIT_NOTHING)
+        self.assertIn(H.FOUND_WHY['backups_unreadable'], self.text)
+
+    def test_when_a_backup_was_made(self):
+        """its .json's time, else the newest save in it, else the file's own time; a time that cannot be right is
+        passed over, and with none left nothing is shown"""
+        def made(folder):
+            doc = self.found(folder)
+            return doc['made'], doc['made_time']
+
+        # several backups: the newest is shown, with its .json's time (not its file's)
+        several = os.path.join(self.tmp, 'several')
+        for i, created in enumerate((946684800.5, 978307200.0, 1009843200.0)):
+            a, _ = tool_backup(several, f'b{i}', xp=100 + i, created=created)
+            os.utime(a, (TH.T0 - i, TH.T0 - i))
+        doc = self.found(several)
+        self.assertEqual((doc['name'], doc['backups'], doc['passed'], self.shown(doc), doc['made']),
+                         ('b2.tar.gz', 3, 0, {1: 102}, H.when(1009843200.0)))
+        # no .json: the newest save in it
+        nojson = os.path.join(self.tmp, 'nojson')
+        a, _ = tool_backup(nojson, 'b', created=1100000000.0, mtime=1050000000, sidecar=False)
+        os.utime(a, (TH.T0, TH.T0))
+        self.assertEqual(made(nojson), (H.when(1050000000), 1050000000))
+        # a .json whose time cannot be right (unreadable, from the future, before 2000, not a number): the next one
+        for i, created in enumerate((float('nan'), float('inf'), 4102444799, 1e300, 10 ** 40, 12, -5, True, '2001-01-01',
+                                     [1], {'t': 1})):
+            folder = os.path.join(self.tmp, f'odd{i}')
+            a, side = tool_backup(folder, 'b', mtime=1060000000, created=1)
+            with open(side, encoding='utf-8') as f:
+                body = json.load(f)
+            body['created'] = created
+            put(side, json.dumps(body).encode())
+            os.utime(a, (TH.T0, TH.T0))
+            self.assertEqual(made(folder), (H.when(1060000000), 1060000000), created)
+        # saves with no believable time inside (before 1970, or later than tomorrow): the file's own time
+        for i, mtime in enumerate((0, 4000000000)):
+            folder = os.path.join(self.tmp, f'late{i}')
+            a, _ = tool_backup(folder, 'b', created=1, mtime=mtime, sidecar=False)
+            os.utime(a, (1070000000, 1070000000))
+            self.assertEqual(made(folder), (H.when(1070000000), 1070000000), mtime)
+            self.assertEqual(made(a), (H.when(1070000000), 1070000000), 'the same when the file itself is picked')
+        # and that one cannot be right either: nothing
+        os.utime(a, (12, 12))
+        self.assertEqual(made(a), ('', 0))
+        # a folder's own slots are no backup file: no time
+        make_data(os.path.join(self.src, 'files'), {1: 5})
+        self.assertEqual(made(self.src), ('', 0))
 
     def test_a_damaged_slot_is_left_out_and_the_newest_place_is_shown(self):
         old, new = os.path.join(self.src, 'old', 'files'), os.path.join(self.src, 'new', 'files')
@@ -493,6 +599,18 @@ static class HoldTest
     }
 }
 '''
+
+
+class WhyWordsTests(unittest.TestCase):
+    def test_the_saves_page_has_the_tools_words_for_every_reason(self):
+        """each Refused reason of headset.py is a case of SavesView.cs's WhyText, with the same line in SavesText"""
+        with open(os.path.join(ROOT, 'recomp', 'release', 'launcher', 'SavesView.cs'), encoding='utf-8') as f:
+            cs = f.read()
+        for why, text in H.FOUND_WHY.items():
+            self.assertIn('"' + text + '"', cs, why)
+            if why != 'none':                                         # WhyText's default
+                self.assertIn('case "' + why + '":', cs, why)
+            self.assertNotIn(';', text, 'no semicolons in the words: ' + why)
 
 
 class HoldTimingTests(unittest.TestCase):

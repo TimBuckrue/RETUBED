@@ -2,19 +2,19 @@
 # Each entry was reviewed. A sha256 pins the exact audited content: any change to the file is scanned again.
 # Never add an exception for game code or game data that the patch audit (recomp/audit) has not cleared, and never for
 # a secret other than a hash pin. The FMOD key variable rule cannot be excepted.
-port/patches/135_sirenix_bodies.v200596.cs.txt	recovered-source	d9afbf5ed308755d9f28d795d016f408ec10c01b44ec7665f544002c6e76c0c1	Odin Serializer rev ba19025 method bodies (Apache-2.0, LICENSES/OdinSerializer-Apache-2.0.txt); the game ships this open-source code, so it equals the recovered text (audit #135, class e)
-port/patches/137_sirenix_hand_bodies.v200596.cs.txt	recovered-source	18109a56addf91f1b030b9685dcf9768088b4dc161bc590a84bd9168ad18e3dc	Odin Serializer rev ba19025 types (Apache-2.0); audit #137, class e
-port/patches/138_sirenix_utilities_bodies.v200596.cs.txt	recovered-source	d78cf2efab08a32053188c50fc86d2abf06d80c67517b4769c6860095d1abcb6	Sirenix.Utilities bodies whose every non-trivial line is Odin Serializer rev ba19025 Utilities source (Apache-2.0); audit #138, class e
-port/patches/180_loopscrollrect_source.v200596.cs.txt	recovered-source	dcd462109e82a121cb256cd5b750aaa26181aac8104c9e1a1cb453d3895f35d0	LoopScrollRect source at cb18906 (MIT, LICENSES/LoopScrollRect-MIT.txt); audit #180, class e
-port/patches/181_markdig_source.v200596.cs.txt	recovered-source	29bdc48fcc53201a14a4a9abcdcc1c12d636d1ae382a15cd31d597d12a7ac057	Markdig source at 8e22754 down-leveled to C# 9 (BSD-2-Clause, LICENSES/Markdig-BSD-2-Clause.txt); audit #181, class e
-port/patches/181_markdig_source.v200596.cs.txt	oversized	29bdc48fcc53201a14a4a9abcdcc1c12d636d1ae382a15cd31d597d12a7ac057	the whole Markdig assembly in one table (1.2 MB of BSD-2-Clause source)
-port/patches/181_markdig_source.v200596.cs.txt	secret	29bdc48fcc53201a14a4a9abcdcc1c12d636d1ae382a15cd31d597d12a7ac057	a Markdig git commit id inside Markdig's own source (BSD-2-Clause), not a key
+port/patches/135_sirenix_bodies.v200599.cs.txt	recovered-source	d9afbf5ed308755d9f28d795d016f408ec10c01b44ec7665f544002c6e76c0c1	Odin Serializer rev ba19025 method bodies (Apache-2.0, LICENSES/OdinSerializer-Apache-2.0.txt); the game ships this open-source code, so it equals the recovered text (audit #135, class e)
+port/patches/137_sirenix_hand_bodies.v200599.cs.txt	recovered-source	18109a56addf91f1b030b9685dcf9768088b4dc161bc590a84bd9168ad18e3dc	Odin Serializer rev ba19025 types (Apache-2.0); audit #137, class e
+port/patches/138_sirenix_utilities_bodies.v200599.cs.txt	recovered-source	d78cf2efab08a32053188c50fc86d2abf06d80c67517b4769c6860095d1abcb6	Sirenix.Utilities bodies whose every non-trivial line is Odin Serializer rev ba19025 Utilities source (Apache-2.0); audit #138, class e
+port/patches/180_loopscrollrect_source.v200599.cs.txt	recovered-source	dcd462109e82a121cb256cd5b750aaa26181aac8104c9e1a1cb453d3895f35d0	LoopScrollRect source at cb18906 (MIT, LICENSES/LoopScrollRect-MIT.txt); audit #180, class e
+port/patches/181_markdig_source.v200599.cs.txt	recovered-source	29bdc48fcc53201a14a4a9abcdcc1c12d636d1ae382a15cd31d597d12a7ac057	Markdig source at 8e22754 down-leveled to C# 9 (BSD-2-Clause, LICENSES/Markdig-BSD-2-Clause.txt); audit #181, class e
+port/patches/181_markdig_source.v200599.cs.txt	oversized	29bdc48fcc53201a14a4a9abcdcc1c12d636d1ae382a15cd31d597d12a7ac057	the whole Markdig assembly in one table (1.2 MB of BSD-2-Clause source)
+port/patches/181_markdig_source.v200599.cs.txt	secret	29bdc48fcc53201a14a4a9abcdcc1c12d636d1ae382a15cd31d597d12a7ac057	a Markdig git commit id inside Markdig's own source (BSD-2-Clause), not a key
 port/patches/181_Markdig_reference_source.py	secret	d151a86223e47473cf0355cf3798069db4c7c3c36d50dc8d081bc9abc3005420	the Markdig commit id the reference source is pinned to (provenance), not a key
 recomp/SPIKES.md	secret	28a7f3de532b7b6a294a9059596c853ee28211bf870b949311e8c9d2b49d26e1	the Rewind release's git commit id in its version string (provenance), not a key
 recomp/pins.json	secret	1d17fad22d708ef8cd54ffc3cc1b2bb0d20dc5c7368f5f1cb0a720fc1e52df2e	sha256 pins of the tools the bootstrap downloads (integrity checks), not keys
-recomp/supported.json	secret	4e5f2f10622795c35b9e5772ce058539221ad5346321fbc34c1fd7c9741c1bd0	sha256 of the supported APK / container and of the pinned Rewind release, one git commit id: integrity pins, not keys
+recomp/supported.json	secret	e1210993403cc6777f9408610441ddbc2374e2b8f1f7c32a8f9b364e559b0452	sha256 of the supported APK / container and of the pinned Rewind release, one git commit id: integrity pins, not keys
 recomp/player/build_vendor.py	secret	79c15f4eb4f1af26683406602d73aa676ad668b0e2c79f6ad55fc5c7cfc6cbbd	sha256 pins of the vendor downloads the player supplies (FMOD, atmoky, haptics), not keys
-recomp/player/convert_content.py	secret	f52a1d4a5c832bdafdd63ec68ac341a0d908c371af15ab289a97b2a5c441368f	sha256 of the supported APK, data.unity3d, content container and pre-order pack (the version check), not keys
+recomp/player/convert_content.py	secret	3fda8565227aabfc2bfbe102108d7cb1e01b0867b166cc6bae2bb65026fc5dc9	sha256 of the supported APK, data.unity3d, content container and pre-order pack (the version check), not keys
 recomp/tests/test_recomp.py	secret	ff6d11f1a312dff0a7cb3b76eb565a12ef7a09d4ca56c08c43959bbfbebf21bb	sha256("abc"), the public FIPS 180-2 test vector of a unit test (pinned to the file after fixes/recomp__tests__test_recomp.py.diff)
 port/patches/016_Audio_fmod_callbacks.py	vendor-file	1f31043a304db1a50bda900398ea00c6c50272c7a58cad1368402f3d8ace513f	our repair script, named after the FMOD calls it fixes: source text, not a vendor file
 port/patches/066_global_fmod_try_get_event_description.py	vendor-file	02eb190a5d162e3aab39ac1fe68e93f4f92accbdb2a28e1d91d7d177de081728	our repair script named after an FMOD call: source text, not a vendor file
@@ -30,35 +30,39 @@ port/unity_test_kit/tools/fmod_key.py	vendor-file	735f882da47a1b5beb23d689a9f9b2
 port/vendor_patches/patch_fmod_for_unity.py	vendor-file	4f7b1e301e11f1b2a8d24034e9fe7b1545d9a53e336e1bdb7a5ff4bf125b070c	our patch script for the FMOD for Unity package the player downloads: source text, not a vendor file
 MANIFEST.tsv	secret	*	the export manifest: sha256 of every exported file, written by export_public.py
 recomp/export/scan_exceptions.tsv	secret	*	this file: sha256 pins of the audited payloads above
-recomp/release/recomplauncher.json	secret	d7d5a2610e41700f2ae2a9795a255370e69e1aa0797f2d842bd1eaca59d170a0	RecompLauncher manifest: sha256 of the supported APK and content file (checked when the player picks them), not keys
+recomp/release/recomplauncher.json	secret	a8ff5abd7ea8f11443e71e6a4c8c49d7697766d7fc7a942107e8a9608a9aa522	RecompLauncher manifest: sha256 of the supported APK and content file (checked when the player picks them), not keys
 recomplauncher.json	secret	47839bc5685f3658dc3f44a51eeb40fdc333a5133e7e958269b846bf38918a25	the root copy of recomp/release/recomplauncher.json: the same two sha256 pins, not keys
 recomp/release/mods.py	secret	f9f0276038c8713c4c09511c3b04cd6f7bcdda939ee7f98348f4b3cf1ce1c7b6	sha256 pins of the BepInEx release zip and its winhttp.dll (integrity checks of the optional mods download), not keys
-recomp/release/release_pins.json	secret	850b0aa871743aeca2bed675bcdc506e4699d5472a57d0553f6ffc75f0534762	sha256 pins of the packages the release zip carries (integrity checks), not keys
+recomp/release/release_pins.json	secret	1652d749a761284f9b8bb1fd354596e1a2ec62c7888b6f1810915d913dfd543f	sha256 pins of the packages the release zip carries (integrity checks), not keys
 port/unity_test_kit/tools/perf_sampler.py	abs-path	5d48bb59285ff621ab11103cb1ec32ca0b482c08646906483fb61e10b84a4b94	generic tool locations only (the adb install folder and Virtual Desktop's shared log); no user path
-README.md	secret	d38464cbc2fc2285e473373da2c7e91791468cfadf84e0fcd528e8c835464f16	the BitTorrent info-hash of the release zip in its magnet link: public by design
-torrents/RETUBED-v0.2.14-Windows-x64.zip.torrent	binary	b2230ee76a72bea5cbc3c50751bfb558ca85798a417008f4c065a424fc864dfa	the .torrent of the published v0.2.8
+README.md	secret	9ba48b89e072c8ddcbb8fc9c3c095ddafab657894252dec0614d2d36d6cc15e8	the BitTorrent info-hash of the release zip in its magnet link: public by design
+torrents/RETUBED-v0.2.15-Windows-x64.zip.torrent	binary	9d6da1e71004f0f87b252420c90a498b2fdd9b8e09d92e5202f2a81b8b28bf36	the .torrent of the published release zip (BitTorrent metadata, binary by design)
 docs/media/retubed-facility.webp	oversized	561713153acb2e5d999ed55d4ec8e392d09a234621cffcfc082abae78a2a14ad	a short gameplay clip for the front page (a Facility run), recorded by the project owner
 docs/media/retubed-dynamic.webp	oversized	016e3e371cadefa196441de73571fc6685c66bde298169f5887e40567f526595	a short gameplay clip for the front page (a shooting course with paper targets), recorded by the project owner
 docs/media/retubed-targets.webp	oversized	9035c447070d52772accd6a280978d030a93f9d7e32547beb2ced11583a40928	a short gameplay clip for the front page (paper targets at the indoor range), recorded by the project owner
 docs/media/retubed-more.webp	oversized	242bcb89d883af22cd015b29deaf84bd4e1655a32434cf6a361b3e9aadc09c0a	a short gameplay clip for the front page (a shotgun covered in laser sights), recorded by the project owner
 docs/media/retubed-range.webp	oversized	075f84f7f692ffea9ca94725e523201d0c43692bfeabe5ccfb57d111cea5b045	a short gameplay clip for the front page (firing at the sandbox range), recorded by the project owner
-recomp/headset.py	secret	5aa85f86b3d176052dbfbe54eebf98af9b2b263a210c58924ee13539861289b3	sha256 of the pre-order pack file of the supported build (an integrity pin, as in convert_content.py), not a key
-recomp/tests/test_gui.py	abs-path	b931d82a6567cda10f7a2555d94b3b2bbca9a0c2101ba9bc2944fefb81d38587	the documentation's example unpack folder, used as a test value; no real local path
-README.md	abs-path	d38464cbc2fc2285e473373da2c7e91791468cfadf84e0fcd528e8c835464f16	the documentation's example unpack folder that the page tells players to unpack into; no real local path
-docs/TROUBLESHOOTING.md	abs-path	aa61d05a841bc889760f2f01a90aa954d703ab03d426f4dba8fad9fe114680dd	the documentation's example unpack folder; no real local path
-recomp/release/launcher/Retubed.cs	abs-path	b02addaf5ebd066fa9fba4e09a52b76de4122aa13adce2b48c5a67846185bc56	the documentation's example unpack folder in a message to the player; no real local path
-recomp/release/rl_build.py	abs-path	a92a09a848698da34dd09768ec58fd5005df8b189158444b1ee0c657770a1ca5	the documentation's example unpack folder in a message to the player; no real local path
+recomp/headset.py	secret	88b27985a6280e2c8b0c6db9a058d4ae74d3f332d517840f898eece46e3bcb8e	sha256 of the pre-order pack file of the supported build (an integrity pin, as in convert_content.py), not a key
+recomp/tests/test_gui.py	abs-path	4e3153bc9b39f52818fdff6ebf711344c5c2ff0f18d416b99ccad6f5e0c91b33	the documentation's example unpack folder used as a test value, and a regular expression for a date and time; no real local path
+README.md	abs-path	9ba48b89e072c8ddcbb8fc9c3c095ddafab657894252dec0614d2d36d6cc15e8	the documentation's example unpack folder that the page tells players to unpack into; no real local path
+docs/TROUBLESHOOTING.md	abs-path	57d182f13e8d79ba1f9ba0bce6bb739bde65408fd83e7aaf53eb121df348075a	the documentation's example unpack folder; no real local path
+recomp/release/launcher/Retubed.cs	abs-path	c222caf4b9afedd2078e0cb6b76ef7ddaa94be302a0260ce06cbd280807b7170	the documentation's example unpack folder in a message to the player; no real local path
+recomp/release/rl_build.py	abs-path	861450622683ced3a7e82163b9a91c911d4b3e93c7a3c7d067ac5a9a17d8032d	the documentation's example unpack folder in a message to the player; no real local path
 recomp/release/rl_debug.py	abs-path	ccedb5f5a2e9b465f49ea6f6c4170d4863f95055cf262aa02bf8e4b5c94cb27c	the Windows folder's usual place as the fallback when SystemRoot is not set; a system path, no personal path
 recomp/tests/test_debug.py	abs-path	89d3c56ec6c9830825c62a15dce650f372dc001801e1fda5f378ca20a9089ccc	a made-up OpenXR runtime path used as a test value; no real local path
-port/unity_test_kit/Assets/PortTest/Game/RecompDebugLog.cs	abs-path	964249b5e5da7f0d1f24348a41645150f07397adff850fc2cf7d1d3a3a55dda0	a regular expression for a time stamp (digits and colons), not a path
+port/unity_test_kit/Assets/PortTest/Game/RecompDebugLog.cs	abs-path	92a0e8d252b937977f6f16c81724ace77e852c67a57d830ace214c70fced1006	a regular expression for a time stamp (digits and colons), not a path
 port/unity_test_kit/tools/summarize_player_log.py	abs-path	134225f5d3fb1892acea52d7a9d16ee10184f65839134c6ac7e2b5a990379adb	a regular expression for a time stamp (digits and colons), not a path
-recomp/release/gui.py	abs-path	61c77e29637750b4d13dea2cfc8ea4acdaddcf3e319cb688b2d20c9a85779869	a regular expression for a time stamp (digits and colons), not a path
+recomp/release/gui.py	abs-path	9562e7a765cc608d7e831d25a7d366a550c0a04cbf25446b04c224159bb9fd0a	a regular expression for a time stamp (digits and colons), not a path
 recomp/tests/test_vr_lost.py	abs-path	09ea8c4fce438a3f92aa7a7d12327272a0d366b62f2253fa6715c63e6774a3b9	a made-up OpenXR runtime path used as a test value; no real local path
-recomp/tests/test_driver_errors.py	abs-path	e2f7e0462420fad94e9d4d548ed435f0b3a7993097f210a16dfd8a997926f36e	Windows' own system folders in a made-up crash report used as a test value; no personal path
-recomp/tests/test_saves_found_hostile.py	abs-path	d512c692509e8562c339f45db880589555a005c794186214beb683cfd1bb00c4	a drive-letter path built as a hostile archive entry name for a refusal test; no real local path
-docs/INSTALL.md	abs-path	30ae996e37d6040216e99dbd7dc44ea6ee77a5f6ec551048dca02d0e4edb02e9	the documentation's example unpack folder that the page tells players to unpack into; no real local path
-recomp/release/rl_play.py	abs-path	df657cfebbfe9f89877e4e059dc278bad3dd8ef8ad1fc60328a433d0fad909ed	the Windows folder's usual place as the fallback when SystemRoot is not set; a system path, no personal path
+recomp/tests/test_xr_layer_wiring.py	abs-path	58001b1dd76677f856316aab12cfbb4af5c27a9ef271b6d8cf48fdbc04c96a5c	made-up OpenXR runtime manifest paths and layer folders used as test values; no real local path
+recomp/tests/test_driver_errors.py	abs-path	d9f2af2bf4a623bf1b55c307aef9790fa89354c25a26758d53ef4aa6cd545fd6	Windows' own system folders in a made-up crash report used as a test value; no personal path
+recomp/tests/test_saves_found_hostile.py	abs-path	309248a9600349f4d49d626036e655fc4e56a45bef050fcdc450f19d92505f58	a drive-letter path built as a hostile archive entry name for a refusal test; no real local path
+docs/INSTALL.md	abs-path	a636d77514889aa178d58e3eb880a20c2c4e6663390cbbc98b4311b59c1cffaf	the documentation's example unpack folder that the page tells players to unpack into; no real local path
+recomp/release/rl_play.py	abs-path	d2109068a061aa10795e0a048639b239512ab2ace84604c40350629f3c39f253	the Windows folder's usual place as the fallback when SystemRoot is not set; a system path, no personal path
 recomp/release/bepcfg.py	abs-path	638ab45981c8561d00c48056793a195b77de1d38d4a534f7b039e52f2cb00403	a made-up game folder as the example of how a setting's backslashes are written; no real local path
 recomp/tests/test_bepcfg.py	abs-path	e9a98a037197759f7751885200d84a0190c2c52049e20b882bf881a3d02a13dd	made-up game folders used as test values for a plugin's path setting; no real local path
-recomp/tests/test_modman_hostile.py	abs-path	df47b331abf999e1be646f610251ae13ea1ffb35af560993a90272fdf77067bf	Windows' own folder as a hostile plugin id in a refusal test; no personal path
+recomp/tests/test_modman_hostile.py	abs-path	b085b71261dc1204b58a126ec649f122c2299345d3576b141a2fd02a7d97731f	Windows' own folder as a hostile plugin id in a refusal test; no personal path
 recomp/tests/test_mipgroups.py	secret	d034ad1c858afadba380a318ba0e5195463993b754cfa5d38eb887d8eac0fbbe	a made-up SHA-256 standing for an older tool's hash in a test; not a key
+docs/MODDING.md	abs-path	ba6f6c2533960bff4dc7ed3e118260fa180c8f676e7c0145496b81358ecde8f9	the guide's example folders (the RETUBED folder, a mod's Unity project, Unity's default install folder, a temporary output folder); no real local path
+recomp/tests/test_no_muzzle_flash.py	abs-path	87f820910870e3b452499dce2148a1e4fb25f987b07ad5bd27a1ca9e7b77beda	a made-up OpenXR runtime path and a made-up BepInEx preloader path used as test values; no real local path
+recomp/tests/test_vr_refused_retry.py	abs-path	0c51887e2df763c327e573e460f01ae9c829de81de00331d9a32ba4931b63070	a made-up OpenXR runtime path used as a test value; no real local path

@@ -276,8 +276,37 @@ class HostileTest(unittest.TestCase):
         for i in range(H.FOUND_BACKUP_TRIES):
             put(os.path.join(picked, f'bad{i}.tar.gz'), b'\x1f\x8b\x08\x00' + os.urandom(500))
         with mock.patch.object(H, 'take_file', wraps=H.take_file) as opened:
-            self.assertEqual(self.find(picked)[0], 'none')
+            self.assertEqual(self.find(picked)[0], 'backups_untried')
             self.assertEqual(opened.call_count, H.FOUND_BACKUP_TRIES)
+
+    def test_backup_times_and_their_json_files_cannot_break_the_search(self):
+        """a .json beside a backup is read within FOUND_MAX_SIDECAR whatever it claims; any time it gives that cannot be
+        right shows nothing; two .json files that disagree about the game: ours counts"""
+        picked = os.path.join(self.tmp, 'picked')
+        os.makedirs(picked)
+        tar_with(os.path.join(picked, 'a.tar'), [({'name': GOOD, 'mtime': 0}, SAVE)])
+        os.utime(os.path.join(picked, 'a.tar'), (5, 5))                   # 1970: not believed either
+        bodies = {'x.json': {'package': H.PACKAGE, 'archive': 'a.tar', 'created': 1e308 * 10},
+                  'y.json': {'package': 'com.example.other', 'archive': 'a.tar', 'created': 1060000000},
+                  'z.json': '[' * 20_000 + ']' * 20_000,                  # nests past what json reads
+                  'w.json': {'package': H.PACKAGE, 'archive': 'a.tar', 'created': 'x' * (H.FOUND_MAX_SIDECAR + 10)}}
+        for name, body in bodies.items():
+            put(os.path.join(picked, name), (body if isinstance(body, str) else json.dumps(body)).encode())
+        got, made = self.find(picked)
+        self.assertEqual((got['name'], got['backups'], got['made']), ('a.tar', 1, None), 'ours wins; no believable time')
+        self.assert_contained(made)
+        # a zip whose saves are dated past 2099 (zip times reach 2107): their time is not believed
+        zi = zipfile.ZipInfo(GOOD, date_time=(2107, 12, 31, 23, 59, 58))
+        z = zip_with(os.path.join(self.tmp, 'late.zip'), [(zi, SAVE)])
+        os.utime(z, (1080000000, 1080000000))
+        got, made = self.find(z)
+        self.assertEqual(got['made'], 1080000000.0)
+        # the .json beside a picked archive is read only if it names that archive
+        tar_with(os.path.join(self.tmp, 'b.tar'), [({'name': GOOD, 'mtime': 0}, SAVE)])
+        os.utime(os.path.join(self.tmp, 'b.tar'), (1090000000, 1090000000))
+        put(os.path.join(self.tmp, 'b.json'), json.dumps({'package': H.PACKAGE, 'archive': 'late.zip',
+                                                          'created': 1000000000}).encode())
+        self.assertEqual(self.find(os.path.join(self.tmp, 'b.tar'))[0]['made'], 1090000000.0)
 
     # ---- not an archive at all, a damaged one, nothing run, the working folder removed
     def test_garbage_and_damage(self):

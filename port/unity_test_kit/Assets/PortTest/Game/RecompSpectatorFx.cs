@@ -52,6 +52,12 @@ namespace PortTest
     //                       whose post-processing uses depth; motion blur proved it works); the pipeline asset and the
     //                       Head camera are not changed. Cost when on: a depth copy/prepass and the Bokeh passes at half
     //                       resolution.
+    //                       Scope view (0.2.15): a magnified scope's lens shows its picture on an opaque surface a few
+    //                       cm from the eye, so the depth texture puts that picture at the lens and the blur smeared it
+    //                       like the scope body. While a scope renders its picture (the game's Scope.IsRendering, any
+    //                       scope in Scope.scopes) the effect is faded out over ~0.15 s (focal length 28 -> 1 mm: the
+    //                       circle of confusion goes with its square) and then switched off; back the same way 0.25 s after
+    //                       no scope renders. Test switch -porttest-no-scope-dof-off (the before run).
     // The profile comes from Resources/RecompSpectatorEffects (made in the editor by PortTest.Editor.RecompEffectsProfile:
     // a VolumeProfile under Assets is what keeps URP from stripping the _BLOOM_LQ / _CHROMATIC_ABERRATION / _FILM_GRAIN
     // UberPost variants and the motion blur pass, "Strip Unused Post Processing Variants" being on); without it the same
@@ -133,6 +139,7 @@ namespace PortTest
             PortGameEvents.Shot += OnShot;
             PortGameEvents.Explosion -= OnExplosion;
             PortGameEvents.Explosion += OnExplosion;
+            ProbeNoScopeDofOff = Array.IndexOf(Environment.GetCommandLineArgs(), "-porttest-no-scope-dof-off") >= 0;
         }
 
         // the effect values, in one place (the editor's profile asset is made with the same numbers)
@@ -245,7 +252,13 @@ namespace PortTest
                 MotionBlurModeNow = $"{(blur.active ? blur.mode.value.ToString() : "off")} q {blur.quality.value} i {blur.intensity.value:0.##} c {blur.clamp.value:0.##}" +
                     (ObjectMotionActive ? (ObjectWorldMovers ? " + attached + world movers" : " + player-attached only") : "");
             }
-            if (dof != null) dof.active = s.depthOfField;
+            UpdateScopeView(s.depthOfField);
+            if (dof != null)
+            {
+                dof.active = s.depthOfField && !(ScopeView && ScopeBlend >= 1f);
+                float focal = Mathf.Lerp(DofFocalLength, ScopeFocalMin, ScopeBlend);
+                if (dof.focalLength.value != focal) dof.focalLength.value = focal;
+            }
             bool any = s.bloom || s.chromaticAberration || s.filmGrain || s.motionBlurMode != 0 || s.depthOfField;
             if (EffectsVolume.enabled != any) EffectsVolume.enabled = any;
             if (s.depthOfField) UpdateFocus();
@@ -553,6 +566,55 @@ namespace PortTest
 
         static readonly IComparer<RaycastHit> HitDistance = Comparer<RaycastHit>.Create((a, b) => a.distance.CompareTo(b.distance));
 
+        // ---------------------------------------------------------------- scope view (see the header)
+        public const float ScopeOffHold = 0.25f, ScopeBlendTime = 0.15f, ScopeFocalMin = 1f;
+        public static bool ProbeNoScopeDofOff;                       // -porttest-no-scope-dof-off: the before run
+        public bool ScopeView { get; private set; }                  // a scope renders its picture (with the hold)
+        public float ScopeBlend { get; private set; }                // 0 = depth of field as set, 1 = off
+        public string ScopeViewName { get; private set; } = "";
+        float scopeSeenAt = -10f, scopeBlendVel;
+
+        // the game's own list of enabled scopes (Scope.OnEnable / OnDisable) and its rendering flag (set each LateUpdate
+        // by Scope_ScopeCamera for the one scope the head looks through): no search, no allocation
+        static Scope RenderingScope()
+        {
+            var list = Scope.scopes;
+            if (list == null) return null;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var sc = list[i];
+                if (sc != null && sc.IsRendering) return sc;
+            }
+            return null;
+        }
+
+        void UpdateScopeView(bool dofOn)
+        {
+            float now = Time.realtimeSinceStartup;
+            bool watch = dofOn && !ProbeNoScopeDofOff;
+            Scope sc = null;
+            try { if (watch) sc = RenderingScope(); } catch (Exception) { }
+            bool was = ScopeView;
+            if (sc != null)
+            {
+                scopeSeenAt = now;
+                if (!was) ScopeViewName = sc.name;
+                ScopeView = true;
+            }
+            else if (ScopeView && (!watch || now - scopeSeenAt >= ScopeOffHold)) ScopeView = false;
+            if (!dofOn) { ScopeBlend = 0f; scopeBlendVel = 0f; }
+            else
+            {
+                float dt = Mathf.Max(1e-4f, Time.unscaledDeltaTime);
+                float b = Mathf.SmoothDamp(ScopeBlend, ScopeView ? 1f : 0f, ref scopeBlendVel, ScopeBlendTime * 0.3f, Mathf.Infinity, dt);
+                if (ScopeView && b > 0.99f) { b = 1f; scopeBlendVel = 0f; }
+                else if (!ScopeView && b < 0.01f) { b = 0f; scopeBlendVel = 0f; }
+                ScopeBlend = b;
+            }
+            if (ScopeView != was && dofOn)
+                LogFocus(ScopeView ? $"scope view: depth of field off while '{ScopeViewName}' shows its picture" : $"scope view ends: depth of field back ('{ScopeViewName}')");
+        }
+
         // the Bokeh CoC (normalized, URP) and its radius in pixels for a source of the given height
         public float CocAt(float depth, out float aperture)
         {
@@ -632,6 +694,8 @@ namespace PortTest
             {
                 ObjectPassRenderersAvg = objFrames > 0 ? objSum / objFrames : 0f;
                 ObjectPassRenderersMax = objMax;
+                // once a second: only in Play (Debug), where it goes to the debug log (it filled the mods console otherwise)
+                if (RecompDebugLog.Active)
                 Debug.Log($"[Recomp] object motion blur ({(worldMovers ? "Camera + Objects" : "Camera")}): {ObjectPassRenderersAvg:0.0} draws/frame (max {objMax}); now {ObjectPassAttached} player-attached " +
                           $"({ObjectPassAttachedSkinned} skinned, {ObjectPassAttachedCanvas} UI) of {objectCounter.AttachedCount} under {objectCounter.AttachedRoots} roots, {ObjectPassWorldMovers} world movers of {objectCounter.Candidates} candidates " +
                           $"({objectCounter.Skinned} unattached skinned, not drawn); trails: {ObjectPassSweepCopies} copies now, last frame {RecompObjectMotionPass.LastSweepDraws} sweep draws" +

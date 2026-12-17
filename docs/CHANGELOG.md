@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.15, 2026-12-17
+
+For game build v200599 ("Update 2 - Patch 3").
+
+- Works with the game's Update 2 - Patch 3 (build v200599).
+- The Mods page now shows what a mod needs, and how many mods use a library.
+- RETUBED now asks before you turn off or uninstall a library that other mods need.
+- New **Keep settings** checkbox when uninstalling a mod.
+- RETUBED now starts the game again by itself when the PC VR app refuses it at start.
+- The game now uses the same light limits as on Quest.
+- Fixed an error when a gun is destroyed before its muzzle effects finish loading.
+- Fixed raw text keys in the Vendo when Windows is set to a language the game has no texts for.
+- Temporary fix: Depth of Field now turns off while you look through a scope.
+- The Saves page now shows when a backup was made, and uses the newest working backup in a folder.
+- Clearer messages on the Saves page when a backup cannot be imported.
+- Clearer message when the PC VR app refuses the game at start.
+- Setup now finishes on PCs with less than 16 GB of memory.
+- RETUBED now warns you when setup is already running in another window.
+- Zip my logs now includes your VR app's logs and the logs of every start attempt.
+- Debug mode now records enemy shots and VR errors.
+- The modding guide now covers .csproj builds, plugin settings, shaders, and checking Quest mods from the command line.
+
 ## 0.2.14, 2026-12-15
 
 For game build v200596 ("Update 2 - Patch 2").

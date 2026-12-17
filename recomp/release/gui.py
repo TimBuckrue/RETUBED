@@ -14,7 +14,8 @@ Python, hidden, one command per run, and reads what it prints: every line on std
                           over as well (headset.py import-saves: every slot into the same slot, the Vault merged; saves
                           on this PC are backed up first and newer ones are never replaced)
   logs --out ZIP          the logs of the last 5 play sessions and the newest setup as one zip under 20 MB, to send
-                          (a Play (Debug) session's files too; a debug log too large is shortened, see trim_debug_log)
+                          (a Play (Debug) session's files too; a debug log too large is shortened, see trim_debug_log),
+                          and the PC VR apps' own recent logs, scrubbed (vr_logs.py; left out first when too large)
   addons                  look in Venture and on the connected Quest for the pre-order pack the game here was set up
                           without, and put it beside the game files (a build then adds it)
   venture-look            what Venture has of the game on this PC (installed, game, build, saves): reads only
@@ -38,7 +39,8 @@ With --saves, quest, venture and pick also bring over the saves the Venture emul
   mods list               every mod, BepInEx plugins and Quest mods (modman.py): "items", one per mod
   mods install PATH [...] install mod files (.dll, .zip, .h3mod, .hdog); an installed mod of the same id is replaced
   mods uninstall|enable|disable ID
-                          one mod, by its id from the list ("bepinex:<guid>", "quest:<id>")
+                          one mod, by its id from the list ("bepinex:<guid>", "quest:<id>"). uninstall
+                          --drop-settings: the plugins' own settings files go too ("Keep settings" unticked)
   mods move ID up|down    a Quest mod one place up or down in the load order (lower in the list wins when two
                           Quest mods change the same thing)
   mods option ID OPTION on|off
@@ -61,6 +63,9 @@ What is printed (ASCII JSON, one object per line):
 It never waits for an answer and never prints or writes the FMOD bank key (it never reads it). The window stops a
 command by ending this process and everything it started; a build then continues where it stopped the next time.
 Exit code: 0 when ok, 30 update staged, else the step's own code.
+One at a time per data folder: while another RETUBED builds or updates there (a command line, the console setup,
+RecompLauncher; it holds rl_build.py's <data>\\setup.lock), build, update and addons change nothing and end at once
+with code 18 and "busy": true, and status says "busy": true.
 """
 import argparse
 import json
@@ -82,6 +87,7 @@ import modman as MM  # noqa: E402
 import rl_build as RB  # noqa: E402
 import rl_play as RP  # noqa: E402
 import update as U  # noqa: E402
+import vr_logs as VL  # noqa: E402
 
 OUT = None      # tests: a list that collects the objects instead of stdout
 
@@ -122,6 +128,8 @@ TEXT = {
     'dlc_quest_unconnected': ('the same, when headset.py gives no reason', 'Your Quest is not connected.'),
     'dlc_quest_not_copied': ('the same', 'Could not copy it from your Quest.'),
     'build_no_files': ('"There is a problem with your game files" message', 'The game files to build from are missing.'),
+    'busy': ('"Setup in progress" message: build, update, or pre-order DLC while another RETUBED holds this data folder '
+             '(rl_build.BUSY_LINE says the same)', 'RETUBED is already setting up the game in another window.'),
     'build_code': ('"The build stopped" message, when the build said nothing; {code}: its exit code', 'The build stopped with code {code}.'),
     'newest': ('"No newer version" message; {version}: this one', 'Version {version} is the newest.'),
     'stopped': ('a message after Stop', 'Stopped.'),
@@ -166,6 +174,19 @@ def result(ok, code=None, **kw):
     code = (0 if ok else 1) if code is None else code
     emit('result', ok=bool(ok), code=code, **kw)
     return code
+
+
+# build, update and addons change this data folder (or the app folder): one at a time per data folder. update and
+# addons hold rl_build.py's <data>\setup.lock themselves while they run; build only looks, because the build step it
+# starts (rl_build.py) takes the lock itself, and says so (exit code 18) if another one got there first.
+LOCKED = ('build', 'update', 'addons')
+
+
+def busy_result():
+    """another RETUBED holds this data folder (a build from a command line or the console setup, RecompLauncher, an
+    update): nothing was changed. busy: the window says so and offers Try again"""
+    line(T('busy'))
+    return result(False, RB.EXIT['busy'], busy=True, lines=[T('busy')])
 
 
 def hook_headset():
@@ -256,6 +277,10 @@ def status(data, start=False):
         'addons_found': [H.ADDONS[n]['label'] for n in H.addons_beside(files[1] if files else None, addons_dir(data), found=True)],
         'addons_on': not H.addons_off(),
         'build_minutes': FR.BUILD_MINUTES,
+        # less than 16 GB of memory: the build page says so in red (LauncherText.LowMemory, rl_build.LOW_MEMORY_LINE)
+        'low_memory': RB.low_memory(),
+        # another RETUBED is building or updating in this data folder: the window says so instead of its pages
+        'busy': RB.setup_busy(data, wait=1.0),
         'logs': os.path.join(data, 'logs'),
         'mods': MM.view(data),
     }
@@ -557,10 +582,16 @@ def log_sessions(data, game_logs=None, crashes=None):
         files = [(os.path.join(logs, n), 'launcher/' + n)]
         engine = m.group(1) if m.group(1) in engines else late_engine_log(logs, n, when, starts, plays, engines) or m.group(1)
         # .vrlost.txt: the game ended itself because the VR session was lost (RecompXrLossGuard; rl_play.VR_LOST_SUFFIX)
-        for extra in (f'player_{engine}.log', f'player_{engine}.log.summary.txt', f'player_{engine}.log.vrlost.txt'):
+        # xr_layer_<stamp>.txt: the log of RETUBED's OpenXR layer for the Vulkan start (launch.py xr_layer_env)
+        for extra in (f'player_{engine}.log', f'player_{engine}.log.summary.txt', f'player_{engine}.log.vrlost.txt',
+                      f'xr_layer_{engine}.txt'):
             p = os.path.join(logs, 'game', extra)
             if os.path.isfile(p):
                 files.append((p, 'engine/' + extra))
+        # .try<n>.txt: the engine log of a start the PC VR app refused, started again by itself (rl_play.keep_try_log)
+        for extra in sorted(x for x in listdir(os.path.join(logs, 'game'))
+                            if re.match(r'^player_' + re.escape(engine) + r'\.log\.try\d+\.txt$', x)):
+            files.append((os.path.join(logs, 'game', extra), 'engine/' + extra))
         files += debug_files(logs, m.group(1))
         try:
             files += crash_files(when, os.path.getmtime(os.path.join(logs, n)), crashes)
@@ -694,8 +725,12 @@ def cmd_logs(a):
     limit = a.max_bytes or LOGS_MAX_BYTES
     gpu_mem = {id(s): graphics_memory_about(s['files']) for s in sessions}     # read once, not per zip attempt
     drv_err = {id(s): driver_errors_about(s['files']) for s in sessions}
+    try:                                       # the PC VR apps' own recent logs, scrubbed (vr_logs.py)
+        vr_files, vr_list = VL.collect(a.data)
+    except Exception as e:                     # never a reason not to zip the game's own logs
+        vr_files, vr_list = [], f'The PC VR apps\' logs were not collected: {e.__class__.__name__}\n'
 
-    def build(keep, tail=None):
+    def build(keep, tail=None, vr=True):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             about = [f'RETUBED {rel.get("version", "?")} for game build {H.SUPPORTED.get("build") or "?"} '
@@ -704,6 +739,7 @@ def cmd_logs(a):
                      f'Play sessions in this zip: {len(keep)} (the last {LOGS_SESSIONS} are taken; '
                      f'{len(sessions) - len(keep)} left out to stay under {limit // 1000000} MB)', '']
             about += MM.about_lines(a.data) + ['']
+            about += [VL.about_line(vr_files) if vr else 'VR app logs: left out to stay under the size limit', '']
             for i, s in enumerate(keep, 1):
                 about.append(f'session {i}: started {time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(s["when"]))}')
                 if gpu_mem.get(id(s)):
@@ -718,6 +754,10 @@ def cmd_logs(a):
                     z.write(p, name)
                 except OSError:
                     pass
+            if vr:
+                z.writestr(VL.ZIP_DIR + 'list.txt', vr_list)
+                for name, blob in vr_files:
+                    z.writestr(name, blob)
             for i, s in enumerate(keep, 1):
                 folder = f'session {i} ({time.strftime("%Y-%m-%d %H.%M", time.localtime(s["when"]))})/'
                 for p, name in s['files']:
@@ -737,6 +777,10 @@ def cmd_logs(a):
         blob = build(keep, tail)                     # the newest session's debug log, shortened: never dropped whole
         if len(blob) < limit:
             break
+    vr = True
+    if len(blob) >= limit and vr_files:
+        vr = False                                   # the game's own logs come first
+        blob = build(keep, tail, vr=False)
     if len(blob) >= limit:
         return result(False, lines=[T('logs_too_large', mb=limit // 1000000)])
     try:
@@ -748,12 +792,13 @@ def cmd_logs(a):
     line(f'logs: {len(keep)} of {len(sessions)} sessions, {len(blob)} bytes -> {a.out}')
     return result(True, path=os.path.abspath(a.out), size=len(blob), sessions=len(keep), found=len(sessions),
                   dropped=len(sessions) - len(keep), wanted=LOGS_SESSIONS, limit_mb=limit // 1000000,
+                  vr_logs=len(vr_files) if vr else 0,
                   trimmed=any(trimmed(p, n, tail) for s in keep for p, n in s['files']))
 
 
 # Play (Debug) sessions (rl_debug.py): <data>\logs\debug\debug_<stamp>.log (the game's), _system.txt and _gpu.csv
 DEBUG_TAILS = (8 << 20, 4 << 20, 2 << 20, 1 << 20, 256 << 10)     # how much of a debug log's end is kept, tried in turn
-DEBUG_KEEP = re.compile(rb'^\d\d:\d\d:\d\d\.\d{3} f-?\d+ (STALL|EV|SLOW|SHOT|ESHOT|HIT|DMG|DIE|WRN|ERR|EXC|AST|CAP) ')
+DEBUG_KEEP = re.compile(rb'^\d\d:\d\d:\d\d\.\d{3} f-?\d+ (STALL|EV|SLOW|SHOT|ESHOT|HIT|DMG|DIE|XR|WRN|ERR|EXC|AST|CAP) ')
 DEBUG_HEADER_END = b'=== end of header ==='
 
 
@@ -976,6 +1021,8 @@ def cmd_build(a):
         p.stdout.close()
     if rc == RB.EXIT['ok']:
         return result(True)
+    if rc == RB.EXIT['busy']:           # another build took the lock between the look in main and this one's start
+        return busy_result()
     if rc == RB.EXIT['wrong_input'] and wrong:
         setup.save_state(files=None)
         # apk / content: the files that were refused, for the window's bypass (build --any-build --apk --content)
@@ -1086,7 +1133,7 @@ def cmd_mods(a):
         if len(args) != 1:
             return result(False, lines=[f'mods {a.state} takes one mod id.'])
         try:
-            got = MM.uninstall(data, args[0]) if a.state == 'uninstall' else \
+            got = MM.uninstall(data, args[0], a.drop_settings) if a.state == 'uninstall' else \
                 MM.set_enabled(data, args[0], a.state == 'enable')
         except MM.Refuse as e:
             line(str(e))
@@ -1190,6 +1237,7 @@ def parser():
     p.add_argument('args', nargs='*', help='install, kind: files; uninstall, enable, disable: a mod id; move: ID up|down; '
                                            'option: ID OPTION on|off; console: on|off; settings: ID [CHANGES]')
     p.add_argument('--source', help='tests: another address or a local file for the BepInEx zip')
+    p.add_argument('--drop-settings', action='store_true', help="uninstall: the plugin's settings file goes too")
     return ap
 
 
@@ -1201,7 +1249,13 @@ def main(argv=None):
             pass
     a = parser().parse_args(sys.argv[1:] if argv is None else argv)
     a.data = os.path.abspath(a.data or H.data_dir() or os.path.join(FR.TOP, 'recompdata'))
+    lock = RB.SetupLock(a.data)
     try:
+        # before anything is written (the --addons and --updates choices included): refused at once when busy
+        if a.cmd == 'build' and RB.setup_busy(a.data):
+            return busy_result()
+        if a.cmd in LOCKED and a.cmd != 'build' and not lock.acquire():
+            return busy_result()
         addons_choice(a.data, getattr(a, 'addons', None))
         if a.cmd not in ('status', 'set'):
             apply_setting(a)
@@ -1221,6 +1275,8 @@ def main(argv=None):
             pass
         line(*lines)
         return result(False, 1, lines=lines)
+    finally:
+        lock.release()
 
 
 if __name__ == '__main__':

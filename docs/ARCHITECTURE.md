@@ -8,7 +8,7 @@ editor runs on the player's machine.
 ```
  player's headset                               player's PC
  ----------------                               ------------------------------------------------------------------
- com.rustltd.h3vr2.apk  ---+--> verify (SHA-256 of the one supported build, v200596)
+ com.rustltd.h3vr2.apk  ---+--> verify (SHA-256 of the one supported build, v200599)
                            |
                            |  CODE HALF  (recomp/convert.py; each stage hash-checked, resumable, skipped when done)
                            +--> unpack      libil2cpp.so, global-metadata.dat out of the APK
@@ -34,7 +34,8 @@ editor runs on the player's machine.
                            |
  empty player (download) --+--> assemble    recomp/player/assemble.py: copy the empty player, add the rebuilt
                                             assemblies (ScriptingAssemblies.json, RuntimeInitializeOnLoads.json
-                                            written from their metadata), link the content, write the launcher
+                                            written from their metadata), link the content, write the launcher, add
+                                            the OpenXR layer (built when a C compiler is found, see BUILDING.md)
                                             -> playable folder, started with RETUBED.cmd
 ```
 
@@ -89,6 +90,7 @@ recovered source, so every repair's anchors have to be re-checked and the build-
 | `recomp/convert.py`, `recomp/recomplib/`, `recomp/tools/` | the code half |
 | `recomp/derive/` | the derive stage: game datthe repairs need, from the player's own APK |
 | `recomp/player/` | content conversion, assembly, launcher, the empty-player build scripts |
+| `recomp/player/xr_layer/` | RETUBED's OpenXR layer for the start on Quest Link / Air Link (C), its build script, and its checks |
 | `port/patches/`, `port/REPAIRS.md` | the repairs and their table |
 | `port/unity_test_kit/` | the kit (C#, Editor scripts, content tools) |
 | `_analysis/compile_gate/` | `sanitize.py` and the compile gate |

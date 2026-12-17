@@ -2361,7 +2361,10 @@ def cmd_restore(a, side='pc'):
 # .tar / .tar.gz / .zip of any of these (a Quest backup with the data folder at any depth) all work. A small .json
 # that a backup tool writes beside its archive, naming the game and that archive, stands for the archive. A picked
 # folder with no slot of its own stands for the newest backup file in it or up to two folders down (its .json's time,
-# else the file's), so a backup tool's folder of dated backups works; the others count as "more saves inside".
+# else the file's), so a backup tool's folder of dated backups works; found-json says how many backups there are and
+# how many newer ones were passed over. A .json of the same kind that names another game takes its archive out of
+# the search. A backup file's own time on the page ("made"): its .json's time, else the newest save in it, else the
+# file's time, each only when it is a believable time (from 2000 to a day ahead of this PC's clock); else none.
 # SaveData\Global and Profile3 and above are left out: the game does not read them.
 # Every save file is checked (gzip that unpacks to a JSON object); a slot with a damaged file is not offered.
 FOUND_MAX_ENTRIES = 100_000      # entries of an archive, or files and folders of a picked folder, looked at
@@ -2377,6 +2380,7 @@ FOUND_BACKUP_DEPTH = 2           # folders below a picked folder with no slot of
 FOUND_MAX_BACKUP_SEEN = 5_000    # files and folders looked at in that search
 FOUND_MAX_SIDECARS = 500         # .json files read in that search
 FOUND_BACKUP_TRIES = 4           # backups opened in turn, newest first, until one holds a slot
+MADE_EARLIEST = 946684800        # 2000-01-01: a backup's time before this is not believed (nor one a day ahead of now)
 BACKUP_ENDS = ('.tar', '.tar.gz', '.tgz', '.zip')
 VAULT_KINDS = ('Objects', 'Loadouts', 'Scenes')
 RESERVED_NAMES = {'CON', 'PRN', 'AUX', 'NUL', 'CONIN$', 'CONOUT$'} | {f'{p}{i}' for p in ('COM', 'LPT') for i in range(10)}
@@ -2386,6 +2390,11 @@ FOUND_WHY = {    # Refused.why -> what the tool says (the Saves page has its own
     'unreadable': 'That file could not be read. Pick a folder, a .zip file, or a .tar file.',
     'too_many': 'That holds too many files to search. Pick the backup itself or a folder closer to the saves.',
     'too_big': 'That holds files far larger than any save. Nothing was taken from it.',
+    'damaged': 'The saves there are damaged and cannot be used. Pick another backup.',
+    'other_game': 'The backups there are of another game. Pick a backup of this game.',
+    'backups_none': 'The backup files there hold no saves of the game. Pick another folder or backup.',
+    'backups_unreadable': 'The backup files there could not be read. Make a new backup, or pick another one.',
+    'backups_untried': 'The newest backups there could not be used. To use an older one, pick its file.',
 }
 
 
@@ -2560,14 +2569,15 @@ def zip_entries(f):
         try:
             mtime = time.mktime(zi.date_time + (0, 0, -1))
         except (OverflowError, ValueError):
-            mtime = time.time()
+            mtime = 0                                                # no time: take_saves gives it one
         yield parts, zi.file_size, mtime, (lambda zi=zi: zf.open(zi))
 
 
 def take_saves(entries, stage):
     """Copy the save files among `entries` into stage, by place: <stage>\\d<i>\\SaveData\\Profile<N>\\..., ...\\Vault\\...
     for a data folder, <stage>\\l<i>\\<scope>\\<name> for a loose slot. Sizes are counted as the bytes arrive (a size an
-    archive states is not trusted). -> {place: {'dir', 'areas': {area: set of inner}, 'bad': set of areas}}"""
+    archive states is not trusted). A file with no believable time gets the present one, and its area is noted in
+    'guessed'. -> {place: {'dir', 'areas': {area: set of inner}, 'bad': set of areas, 'guessed': set of areas}}"""
     places, total = {}, 0
     for parts, size, mtime, opener in entries:
         where = save_place(parts)
@@ -2579,13 +2589,14 @@ def take_saves(entries, stage):
         rec = places.get(place)
         if rec is None:
             rec = places[place] = {'dir': ('d' if place[0] == 'data' else 'l') + str(len(places)), 'areas': {},
-                                   'bad': set()}
+                                   'bad': set(), 'guessed': set()}
         base = os.path.join(stage, rec['dir'])
         target = os.path.join(base, *([] if area == 'slot' else area.split('/')), *inner.split('/'))
         if os.path.commonpath([os.path.abspath(target), os.path.abspath(stage)]) != os.path.abspath(stage):
             continue                                                 # cannot happen with safe parts; never written
-        if not (0 < mtime < 4102444800):                             # before 1970 or after 2099: not a save's time
+        if not (isinstance(mtime, (int, float)) and 0 < mtime < 4102444800):   # before 1970 or after 2099: not a save's time
             mtime = time.time()
+            rec['guessed'].add(area)
         try:
             os.makedirs(os.path.dirname(target), exist_ok=True)
             got = 0
@@ -2623,7 +2634,9 @@ def newest(folder):
 
 def arrange_found(stage, places, use):
     """Check what take_saves took and lay out the newest set of slots as a game data folder in `use`
-    (SaveData\\Profile0..2, Vault). -> {'more': slots found that are not shown, 'damaged': slots not offered}"""
+    (SaveData\\Profile0..2, Vault). -> {'more': slots found that are not shown, 'damaged': slots not offered, 'saved':
+    when the newest shown slot was saved, or None when a file of the shown slots had no believable time};
+    Refused('damaged') when every slot found is damaged, Refused('none') when there is none"""
     groups, loose, damaged = [], [], 0
     for place, rec in sorted(places.items(), key=lambda kv: kv[1]['dir']):
         base = os.path.join(stage, rec['dir'])
@@ -2637,21 +2650,23 @@ def arrange_found(stage, places, use):
                 damaged += 1
                 continue
             good.append((area, folder, newest(folder)))
+        sure = not (rec['guessed'] & {area for area, _, _ in good})
         if place[0] == 'loose':
-            loose += [(place[1], folder, mt) for _, folder, mt in good]
+            loose += [(place[1], folder, mt, sure) for _, folder, mt in good]
         elif good:
             groups.append({'slots': [(slot_of(area), folder) for area, folder, _ in good], 'mtime': max(g[2] for g in good),
-                           'vault': (os.path.join(base, 'Vault'), rec['areas'].get('Vault', set()))})
+                           'vault': (os.path.join(base, 'Vault'), rec['areas'].get('Vault', set())), 'sure': sure})
     if loose:
-        nums = [int(m.group(1)) + 1 if m else None for m in (re.match(r'Profile(\d)$', key[-1]) for key, _, _ in loose)]
+        nums = [int(m.group(1)) + 1 if m else None for m in (re.match(r'Profile(\d)$', x[0][-1]) for x in loose)]
         if None not in nums and len(set(nums)) == len(nums) and all(1 <= n <= SLOTS for n in nums):
-            slots = sorted(zip(nums, (f for _, f, _ in loose)))
+            slots = sorted(zip(nums, (x[1] for x in loose)))
         else:
             ordered = sorted(loose, key=lambda x: (-x[2], x[0]))
-            slots = [(i + 1, f) for i, (_, f, _) in enumerate(ordered)]
-        groups.append({'slots': slots, 'mtime': max(x[2] for x in loose), 'vault': None})
+            slots = [(i + 1, x[1]) for i, x in enumerate(ordered)]
+        groups.append({'slots': slots, 'mtime': max(x[2] for x in loose), 'vault': None,
+                       'sure': all(x[3] for x in loose)})
     if not groups:
-        raise Refused('none')
+        raise Refused('damaged' if damaged else 'none')
     groups.sort(key=lambda g: -g['mtime'])
     shown = groups[0]
     more = sum(len(g['slots']) for g in groups[1:]) + sum(1 for n, _ in shown['slots'] if n > SLOTS)
@@ -2667,14 +2682,14 @@ def arrange_found(stage, places, use):
                 t = os.path.join(use, 'Vault', *i.split('/'))
                 os.makedirs(os.path.dirname(t), exist_ok=True)
                 os.replace(p, t)
-    return {'more': more, 'damaged': damaged}
+    return {'more': more, 'damaged': damaged, 'saved': shown['mtime'] if shown['sure'] else None}
 
 
 def backup_sidecar(p):
-    """(the archive that a backup tool's small .json beside it names, the backup's time from the .json or None), or
-    None. One Quest backup tool keeps each backup as <date>-<time>.tar.gz with <date>-<time>.json beside it:
-    {"package": the game, "created": a Unix time, "archive": "<that file's name>", ...}. Only a file in the same
-    folder is followed, and not a link."""
+    """(the archive that a backup tool's small .json beside it names, the backup's time from the .json or None,
+    whether it is a backup of this game), or None. One Quest backup tool keeps each backup as <date>-<time>.tar.gz
+    with <date>-<time>.json beside it: {"package": the game, "created": a Unix time, "archive": "<that file's name>",
+    ...}. Only a file in the same folder is followed, and not a link."""
     try:
         if not p.lower().endswith('.json') or os.path.getsize(p) > FOUND_MAX_SIDECAR:
             return None
@@ -2682,7 +2697,8 @@ def backup_sidecar(p):
             doc = json.loads(f.read(FOUND_MAX_SIDECAR + 1).decode('utf-8-sig'))
     except (OSError, ValueError, RecursionError):
         return None
-    name = doc.get('archive') if isinstance(doc, dict) and doc.get('package') == PACKAGE else None
+    package = doc.get('package') if isinstance(doc, dict) else None
+    name = doc.get('archive') if isinstance(package, str) and package else None
     if not isinstance(name, str) or not safe_name(name):
         return None
     t = os.path.join(os.path.dirname(p), name)
@@ -2690,22 +2706,39 @@ def backup_sidecar(p):
         return None
     created = doc.get('created')
     ok = isinstance(created, (int, float)) and not isinstance(created, bool) and 0 < created < 4102444800
-    return t, (float(created) if ok else None)
+    return t, (float(created) if ok else None), package == PACKAGE
 
 
 def sidecar_archive(p):
-    """the archive a backup tool's .json names (backup_sidecar), or None: a player who picks the .json means it"""
+    """the archive a backup tool's .json of this game names (backup_sidecar), or None: a player who picks the .json
+    means it. A .json of another game's backup is Refused('other_game')."""
     s = backup_sidecar(p)
+    if s and not s[2]:
+        raise Refused('other_game')
     return s[0] if s else None
 
 
+def archive_sidecar(p):
+    """backup_sidecar of the .json beside a backup file that names it (<name>.json for <name>.tar.gz), or None"""
+    low = p.lower()
+    for end in sorted(BACKUP_ENDS, key=len, reverse=True):
+        if low.endswith(end):
+            s = backup_sidecar(p[:-len(end)] + '.json')
+            if s and os.path.normcase(os.path.abspath(s[0])) == os.path.normcase(os.path.abspath(p)):
+                return s
+            return None
+    return None
+
+
 def folder_backups(root):
-    """The backups in a picked folder and up to FOUND_BACKUP_DEPTH folders below it, newest first: [(time, path)].
-    A backup tool's .json stands for the archive it names, at the time it gives (else the archive's file time); any
-    other .tar, .tar.gz, .tgz, or .zip is a backup by itself, at its file time. Links and junctions are not followed;
-    more than FOUND_MAX_BACKUP_SEEN files and folders, or FOUND_MAX_SIDECARS .json files, is Refused('too_many')."""
+    """The backups of the game in a picked folder and up to FOUND_BACKUP_DEPTH folders below it, newest first:
+    ([(time, path, the .json's time or None)], how many backups of another game were left out). A backup tool's .json
+    stands for the archive it names, at the time it gives (else the archive's file time); a .json of another game
+    takes its archive out. Any other .tar, .tar.gz, .tgz, or .zip is a backup by itself, at its file time. Links and
+    junctions are not followed; more than FOUND_MAX_BACKUP_SEEN files and folders, or FOUND_MAX_SIDECARS .json files,
+    is Refused('too_many')."""
     seen = reads = 0
-    found, named = {}, set()          # normcased path -> (time, path); archives a .json stands for
+    ours, bare, others = {}, {}, set()   # normcased path -> (time, path, .json's time); archives of another game
     stack = [(root, 0)]
     while stack:
         d, depth = stack.pop()
@@ -2719,7 +2752,7 @@ def folder_backups(root):
                     entries.append(e)
         except OSError:
             continue
-        for e in entries:
+        for e in sorted(entries, key=lambda x: x.name):
             try:
                 if e.is_symlink() or (hasattr(e, 'is_junction') and e.is_junction()):
                     continue
@@ -2737,15 +2770,34 @@ def folder_backups(root):
                     s = backup_sidecar(e.path)
                     if s:
                         key = os.path.normcase(os.path.abspath(s[0]))
-                        named.add(key)
-                        found[key] = (s[1] if s[1] is not None else os.path.getmtime(s[0]), s[0])
+                        if s[2]:
+                            ours[key] = (s[1] if s[1] is not None else os.path.getmtime(s[0]), s[0], s[1])
+                        else:
+                            others.add(key)
                 elif low.endswith(BACKUP_ENDS):
-                    key = os.path.normcase(os.path.abspath(e.path))
-                    if key not in named:
-                        found[key] = (e.stat(follow_symlinks=False).st_mtime, e.path)
+                    bare[os.path.normcase(os.path.abspath(e.path))] = (e.stat(follow_symlinks=False).st_mtime, e.path, None)
             except OSError:
                 continue
-    return sorted(found.values(), key=lambda x: (-x[0], x[1]))
+    found = dict(ours)
+    for key, b in bare.items():
+        if key not in ours and key not in others:
+            found[key] = b
+    return sorted(found.values(), key=lambda x: (-x[0], x[1])), len(others - set(ours))
+
+
+def made_time(*times):
+    """the first believable time among these (from MADE_EARLIEST to a day ahead of this PC's clock), or None"""
+    for t in times:
+        if isinstance(t, (int, float)) and not isinstance(t, bool) and MADE_EARLIEST <= t <= time.time() + 86400:
+            return float(t)
+    return None
+
+
+def file_time(p):
+    try:
+        return os.path.getmtime(p)
+    except (OSError, OverflowError, ValueError):
+        return None
 
 
 UNREADABLE = (OSError, EOFError, zlib.error, tarfile.TarError, zipfile.BadZipFile, NotImplementedError, RuntimeError,
@@ -2768,37 +2820,53 @@ def take_file(p, stage):
 def backup_in_folder(root, stage, use):
     """The newest backup in a picked folder (folder_backups) that holds a slot, laid out in `use`, trying at most
     FOUND_BACKUP_TRIES of them; one that cannot be read or holds no slot is passed over. -> (its path, arrange_found's
-    result with the older backups added to 'more' and the newer ones passed over to 'damaged'); Refused('none')"""
-    backups = folder_backups(root)
-    for i, (_, b) in enumerate(backups[:FOUND_BACKUP_TRIES]):
+    result for it with 'backups': how many backups of the game are there, 'passed': how many newer ones were passed
+    over, 'made': when it was made (its .json's time, else its newest save's, else the file's) or None).
+    Refused: 'none' (no backup file there), 'other_game' (only another game's), 'backups_untried' (the newest
+    FOUND_BACKUP_TRIES were passed over, older ones were not opened), 'backups_unreadable' (none could be read),
+    'backups_none' (the rest)"""
+    backups, others = folder_backups(root)
+    if not backups:
+        raise Refused('other_game' if others else 'none')
+    unreadable = 0
+    for i, (_, b, created) in enumerate(backups[:FOUND_BACKUP_TRIES]):
         s = os.path.join(stage, f'b{i}')
         shutil.rmtree(use, ignore_errors=True)
         try:
             os.makedirs(s)
             got = arrange_found(s, take_file(b, s), use)
-        except (Refused,) + UNREADABLE:
+        except Refused as r:
+            unreadable += r.why != 'none'
             continue
-        got['more'] += len(backups) - i - 1
-        got['damaged'] += i
+        except UNREADABLE:
+            unreadable += 1
+            continue
+        got.update(backups=len(backups), passed=i, made=made_time(created, got['saved'], file_time(b)))
         return b, got
-    raise Refused('none')
+    if len(backups) > FOUND_BACKUP_TRIES:
+        raise Refused('backups_untried')
+    raise Refused('backups_unreadable' if unreadable == len(backups) else 'backups_none')
 
 
 def find_saves(path, work):
     """The saves in a picked folder or file, laid out in <work>\\use as a game data folder. A folder with no slot of
     its own stands for the newest backup file in it that holds one (backup_in_folder).
-    -> {'folder', 'name', 'kind' ('folder' or 'file'), 'more', 'damaged'}; raises Refused"""
+    -> {'folder', 'name', 'kind' ('folder' or 'file'), 'more', 'damaged', 'backups', 'passed', 'made'}: 'backups'
+    and 'passed' as backup_in_folder gives them (0 for a picked file or a folder's own slots), 'made' for a backup
+    file (its .json's time, else its newest save's, else the file's) or None; raises Refused"""
     p = os.path.abspath(path)
     stage = os.path.join(work, 'found')
     use = os.path.join(work, 'use')
     os.makedirs(stage)
+    side = None
     try:
         if os.path.isdir(p):
             kind = 'folder'
             places = take_saves(folder_entries(p), stage)
         elif os.path.isfile(p):
             kind = 'file'
-            p = sidecar_archive(p) or p
+            picked, p = p, sidecar_archive(p) or p
+            side = backup_sidecar(picked) if p != picked else archive_sidecar(p)
             places = take_file(p, stage)
         else:
             raise Refused('missing')
@@ -2806,12 +2874,21 @@ def find_saves(path, work):
         raise Refused('unreadable')
     try:
         got = arrange_found(stage, places, use)
-    except Refused:
+        got.update(backups=0, passed=0, made=None)
+        if kind == 'file':
+            got['made'] = made_time(side[1] if side and side[2] else None, got['saved'], file_time(p))
+    except Refused as own:
         if kind != 'folder':
+            if own.why == 'none' and side and not side[2]:
+                raise Refused('other_game')
             raise
-        p, got = backup_in_folder(p, stage, use)
+        try:
+            p, got = backup_in_folder(p, stage, use)
+        except Refused as r:
+            raise own if r.why == 'none' else r      # no backup file there: what the folder's own search found
         kind = 'file'
     shutil.rmtree(stage, ignore_errors=True)
+    del got['saved']
     return dict(got, folder=use, kind=kind, name=os.path.basename(p.rstrip('\\/')) or p)
 
 
@@ -2843,7 +2920,8 @@ def found_work(a):
 
 def cmd_found_json(a):
     """The saves in a picked folder or file as slot cards, for the Saves page: {'found': True, 'name', 'kind',
-    'cards', 'vault_files', 'more', 'damaged'} or {'found': False, 'why', 'name'}. Reads only."""
+    'cards', 'vault_files', 'more', 'damaged', 'backups', 'passed', 'made', 'made_time'} or {'found': False, 'why',
+    'name'}. 'made' is when the backup file was made, as a card's "saved" ('' when unknown). Reads only."""
     with found_work(a) as work:
         try:
             got = find_saves(a.path, work)
@@ -2852,8 +2930,15 @@ def cmd_found_json(a):
         else:
             src = got['folder']
             saves = pc_saves(src)
+            made = got['made']
+            try:
+                made_text = when(made) if made else ''
+            except (OSError, OverflowError, ValueError):
+                made, made_text = None, ''
             doc = {'found': True, 'name': got['name'], 'kind': got['kind'], 'more': got['more'],
-                   'damaged': got['damaged'], 'vault_files': len(saves.get('Vault', {}).get('files', [])),
+                   'damaged': got['damaged'], 'backups': got['backups'], 'passed': got['passed'],
+                   'made': made_text, 'made_time': int(made) if made else 0,
+                   'vault_files': len(saves.get('Vault', {}).get('files', [])),
                    'cards': describe_slots(saves, lambda n: slot_stats(os.path.join(src, *area_of_slot(n).split('/'))))}
     print(json.dumps(doc), flush=True)
     return EXIT_OK

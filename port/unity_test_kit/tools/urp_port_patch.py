@@ -35,9 +35,14 @@ import os, sys, glob, json, shutil
 MARK = 'PORT (render'
 
 
+def _same(t):
+    return t.replace('colour', 'color').replace('Colour', 'Color')
+
+
 def edit(path, old, new, count=1):
     s = open(path, encoding='utf-8', newline='').read()
-    if new in s:
+    # already in, also when a project was patched by an earlier wording of this text
+    if new in s or _same(new) in _same(s):
         return False
     n = s.count(old)
     if n != count:

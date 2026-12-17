@@ -22,7 +22,8 @@ can be derived; and writes a stamp. A second run with the same files, options an
 
 RecompLauncher protocol (its docs/DEVELOPERS.md, "prepare"): progress lines `progress <0..1> <text>` (UTF-8), at least
 one every HEARTBEAT seconds; `wrong-input <id> <reason>` before a non-zero exit when a picked file is wrong; exit 0 when
-the game is built. Writes only under --install and --datadir (temp: the launcher's TEMP, else <datadir>\\cache\\tmp).
+the game is built. Writes only under --install and --datadir (temp: the launcher's TEMP, else <datadir>\\cache\\tmp),
+and only while it holds <datadir>\\setup.lock (one build at a time per data folder: SetupLock).
 Never asks anything, never updates itself. Log: <datadir>\\logs\\build_<time>.log.
 
 Exit codes (also in recomplauncher.json exit_codes):
@@ -31,6 +32,7 @@ Exit codes (also in recomplauncher.json exit_codes):
   13 the release folder is incomplete    14 the conversion failed (reason and log printed)
   15 stopped (Ctrl-C); run it again to continue where it stopped
   16 not enough free memory               17 an optional download failed (Meta haptics)
+  18 another build (or an update) is running in this --datadir: nothing was touched, not even a log (see SetupLock)
   2  wrong command line
 Standard library only.
 """
@@ -57,7 +59,7 @@ BYPASS = 'unsupported_build.json'   # <datadir>: the files the player chose to b
 # the input ids of recomplauncher.json (wrong-input <id> reopens that row of Easy Setup)
 INPUT_APK, INPUT_DATA = 'game', 'content'
 EXIT = {'ok': 0, 'args': 2, 'wrong_input': 10, 'disk': 11, 'path': 12, 'release': 13, 'convert': 14, 'stopped': 15,
-        'memory': 16, 'download': 17}
+        'memory': 16, 'download': 17, 'busy': 18}
 
 # convert.py's stages and their measured wall time on the development PC (16 processors, 96 GB; 2026-12-10, from
 # scratch). Only the proportions matter. With 24 GB of memory or more the content conversion runs beside the code
@@ -70,6 +72,21 @@ STAGE_SECONDS_SERIAL = [('verify', 0.2), ('unpack', 1.1), ('recover', 79.0), ('s
                         ('patch', 209.0), ('compile', 14.1), ('ilpp', 10.8), ('stubs', 2.6), ('content', 253.2),
                         ('textures', 76.2), ('assemble', 19.9)]
 BESIDE_GB = 24            # convert.py CONTENT_BESIDE_GB
+# A PC with less than 16 GB (recomplib/procmon.py low_memory): convert.py lets Windows use the page file there, so the
+# build gets through but takes longer. Said once before the build (check_memory); the window shows the same sentence in
+# red on its build page (launcher/Retubed.cs LauncherText.LowMemory, from gui.py status "low_memory").
+LOW_MEMORY_LINE = 'Warning: system memory is less than 16 GB. Build times may be extended.'
+
+
+def low_memory():
+    """this PC has less than 16 GB of memory (procmon.low_memory); False where that cannot be found out"""
+    try:
+        if RECOMP not in sys.path:
+            sys.path.insert(0, RECOMP)
+        from recomplib import procmon
+        return procmon.low_memory()
+    except Exception:  # noqa: BLE001
+        return False
 # rl_build's own work around convert.py (hashing the inputs, the vendor folder, the APK copy and the key check)
 PRE_SECONDS, POST_SECONDS = 12.0, 15.0
 STAGE_TEXT = {
@@ -400,6 +417,102 @@ def write_json(path, obj):
     os.replace(tmp, path)
 
 
+# ------------------------------------------------------------------------------------------------- one at a time
+# One build at a time per data folder. Two builds in one folder clear each other's work files (cache\work\recover\runs:
+# "Rewind wrote no source for Assembly-CSharp"), so a build, an update being staged or put in place, and the pre-order
+# DLC being taken in all hold <datadir>\setup.lock: the file open, its first byte locked (LockFile on Windows, the same
+# lock RETUBED.exe takes with FileStream.Lock; flock elsewhere). Windows lets go of the lock when the process ends,
+# however it ends (a crash, Stop, Task Manager), so no lock outlives its owner and there is nothing stale to clean up.
+# The file itself stays, empty. Whoever finds it locked changes nothing and says BUSY_LINE.
+LOCK = 'setup.lock'
+LOCK_WAIT = 3.0           # seconds a lock is waited for: Windows lets go of an ended process's lock a moment after it ends
+BUSY_LINE = 'RETUBED is already setting up the game in another window.'
+
+
+def _lock_fd(fd):
+    """lock the first byte of an open file without waiting -> True, or False when another process holds it"""
+    try:
+        if sys.platform == 'win32':
+            import msvcrt
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)      # a byte past the end of an empty file can be locked
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def _unlock_fd(fd):
+    try:
+        if sys.platform == 'win32':
+            import msvcrt
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    except OSError:
+        pass
+
+
+class SetupLock:
+    """<datadir>\\setup.lock, held from acquire() to release() (or the end of the process).
+    acquire() -> False when another process holds it; then nothing was created or changed. A lock file that cannot be
+    opened at all (a read-only folder) does not stop the work: held is False and the work goes on unlocked, as before."""
+
+    def __init__(self, data):
+        self.data = os.path.abspath(data)
+        self.path = os.path.join(self.data, LOCK)
+        self.fd = None
+        self.held = False
+
+    def acquire(self, wait=None, create=True):
+        wait = LOCK_WAIT if wait is None else wait
+        end = time.time() + wait
+        flags = os.O_RDWR | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOINHERIT', 0)
+        while True:
+            try:
+                fd = os.open(self.path, flags)                 # the file is there: opening it changes nothing
+            except FileNotFoundError:
+                if not create:
+                    return True
+                try:
+                    os.makedirs(self.data, exist_ok=True)
+                    fd = os.open(self.path, flags | os.O_CREAT)
+                except OSError:
+                    return True
+            except OSError:
+                return True
+            if _lock_fd(fd):
+                self.fd, self.held = fd, True
+                return True
+            os.close(fd)
+            if time.time() >= end:
+                return False
+            time.sleep(0.1)
+
+    def release(self):
+        if self.fd is not None:
+            _unlock_fd(self.fd)
+            try:
+                os.close(self.fd)
+            except OSError:
+                pass
+        self.fd, self.held = None, False
+
+
+def setup_busy(data, wait=None):
+    """another process holds <data>\\setup.lock (a build, an update, the pre-order DLC). Looks only: never creates the
+    file or the folder."""
+    lock = SetupLock(data)
+    if lock.acquire(wait, create=False):
+        lock.release()
+        return False
+    return True
+
+
 # ------------------------------------------------------------------------------------------------- the step
 class Stop(Exception):
     def __init__(self, code, lines=()):
@@ -596,10 +709,11 @@ class Build:
             total, free = procmon.machine_memory()
         except Exception:  # noqa: BLE001
             return
-        self.p.note(f'memory: {total / 2**30:.1f} GB, {free / 2**30:.1f} GB free')
-        if total and total < 11 * 2**30:
-            self.p.say(f'Note: this PC has {total / 2**30:.0f} GB of memory; the build needs about 6 GB free at its '
-                       'busiest. Close other programs if it stops.')
+        low = low_memory()
+        self.p.note(f'memory: {total / 2**30:.1f} GB, {free / 2**30:.1f} GB free'
+                    + ('; under 16 GB fitted: the page file carries the build' if low else ''))
+        if low:
+            self.p.say(LOW_MEMORY_LINE)
         elif free and free < 6 * 2**30:
             self.p.say(f'Note: only {free / 2**30:.1f} GB of memory is free right now, so the build goes slower. '
                        'Closing other programs (browsers, games) speeds it up.')
@@ -737,14 +851,15 @@ class Build:
     def convert(self, tools, vendor):
         cmd = self.convert_program + [os.path.abspath(self.a.apk),
                '--data', os.path.abspath(self.a.data), '--work', self.work, '--out', self.game, '--tools', tools,
-               '--empty-player', self.rel('player'), '--vendor', vendor]
+               '--empty-player', self.rel('player'), '--vendor', vendor,
+               '--no-xr-layer']    # the OpenXR layer comes from the release (place_xr_layer), never built here
         if self.a.jobs:
             cmd += ['--content-jobs', str(self.a.jobs)]
         if self.a.rebuild:
             cmd += ['--force', 'verify']
         try:
             from recomplib import procmon
-            beside = procmon.machine_memory()[0] >= BESIDE_GB * 2**30
+            beside = procmon.machine_memory()[0] >= BESIDE_GB * 2**30 and not procmon.low_memory()
         except Exception:  # noqa: BLE001
             beside = True
         sm = StageMap(stage_seconds=STAGE_SECONDS if beside else STAGE_SECONDS_SERIAL, groups=self.rewind_groups(),
@@ -794,7 +909,7 @@ class Build:
             return EXIT['memory'], ['The build ran out of memory: close other programs (browsers, games) and press '
                                     'Set Up again. It continues where it stopped.', last]
         if 'is not the supported build' in text:
-            return EXIT['wrong_input'], [(INPUT_APK, 'This APK is not build v200596 (20261210B), the one this release '
+            return EXIT['wrong_input'], [(INPUT_APK, 'This APK is not build v200599 (20261215C), the one this release '
                                                  'converts.')]
         if 'filename or extension is too long' in text.lower() or 'PathTooLongException' in text:
             return EXIT['path'], ['The filename or extension is too long. Use a library folder with a shorter path, '
@@ -825,6 +940,7 @@ class Build:
                 os.link(self.a.apk, dst)
             except OSError:
                 shutil.copy2(self.a.apk, dst)
+        self.place_xr_layer()
         sys.path.insert(0, HERE)
         import rl_play
         rl_play.fix_player_json(self.game, CONVERTER)
@@ -835,6 +951,21 @@ class Build:
         if r.returncode:
             raise Stop(EXIT['convert'], ['The game was built, but the FMOD sound key cannot be read from your files '
                                          '(the game would be silent). Pick your APK and content file again.'])
+
+    def place_xr_layer(self):
+        """RETUBED's OpenXR layer for the Vulkan start, from the release (release.json layout "xr_layer", built by
+        build_release.py) into <game>\\xr_layer (assemble.place_xr_layer). A release without it, or a failure here,
+        leaves the game without it: it then starts as before."""
+        rel = (self.release.get('layout') or {}).get('xr_layer')
+        src = os.path.join(self.install, *rel.split('/')) if rel else None
+        try:
+            sys.path.insert(0, os.path.join(RECOMP, 'player'))
+            import assemble
+            placed = assemble.place_xr_layer(src, self.game)
+            self.p.note('OpenXR layer: ' + (f'{", ".join(placed)} in {assemble.XR_LAYER_DIR}' if placed
+                                            else 'not in this release, the game starts without it'))
+        except Exception as e:  # noqa: BLE001  (never the reason the build fails)
+            self.p.note(f'OpenXR layer: not placed ({e.__class__.__name__}: {e}), the game starts without it')
 
     # -- the stamp: what was built, from what
     def stamp_record(self, inputs):
@@ -871,7 +1002,9 @@ class Build:
 
     def cleanup_leftovers(self):
         """RecompLauncher ends a canceled step's whole process tree, so no `finally` of ours runs then: tidy up what
-        such a run leaves (convert.py's own manifest makes every stage resumable; only our scratch needs removing)"""
+        such a run leaves (convert.py's own manifest makes every stage resumable; only our scratch needs removing).
+        build\\rl_build.lock only says whether the last run finished (a note in the log); the lock that keeps a second
+        build out is <datadir>\\setup.lock (SetupLock, taken in main)."""
         lock = os.path.join(self.build, 'rl_build.lock')
         if os.path.exists(lock):
             self.p.note('an earlier run did not finish (lock left behind): continuing where it stopped')
@@ -950,6 +1083,23 @@ def main(argv=None, out=None):
     except SystemExit as e:
         return EXIT['args'] if e.code else 0
     data = os.path.abspath(a.datadir)
+    # before anything is written here, a log included: another build (or an update) in this data folder means no
+    lock = SetupLock(data)
+    if not lock.acquire():
+        try:
+            stream = out or sys.stdout
+            stream.write(BUSY_LINE + '\n')
+            stream.flush()
+        except (OSError, ValueError, AttributeError):
+            pass
+        return EXIT['busy']
+    try:
+        return run_locked(a, data, out, lock.held)
+    finally:
+        lock.release()
+
+
+def run_locked(a, data, out, held=True):
     logs = os.path.join(data, 'logs')
     os.makedirs(logs, exist_ok=True)
     log_path = os.path.join(logs, 'build_' + time.strftime('%Y%m%d_%H%M%S') + '.log')
@@ -957,7 +1107,8 @@ def main(argv=None, out=None):
     b = Build(a, p)
     b.log_path = log_path
     p.note(f'RETUBED setup step; RECOMPLAUNCHER={os.environ.get("RECOMPLAUNCHER", "")} '
-           f'version={os.environ.get("RECOMPLAUNCHER_VERSION", "")}; python {sys.version.split()[0]}')
+           f'version={os.environ.get("RECOMPLAUNCHER_VERSION", "")}; python {sys.version.split()[0]}; '
+           + (f'holding {os.path.join(data, LOCK)}' if held else f'{LOCK} could not be opened: going on without it'))
     p.start()
 
     def on_break(signum, frame):  # noqa: ARG001

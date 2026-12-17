@@ -14,11 +14,13 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', 'release')))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..')))
 os.environ.setdefault('RETUBED_CRASHES', os.path.join(HERE, 'no_crash_reports_in_tests'))   # never this PC's own
+os.environ.setdefault('RETUBED_VR_LOGS', os.path.join(HERE, 'no_vr_app_logs_in_tests'))    # nor its VR apps' logs
 import gui as G  # noqa: E402
 import headset as H  # noqa: E402
 import rl_build as RB  # noqa: E402
 import test_first_run as TF  # noqa: E402  (its fixture: a headset, a build step)
 import test_headset as TH  # noqa: E402
+import test_rl_release as TR  # noqa: E402  (HeldLock: another RETUBED holding the data folder, snapshot)
 import test_update_delta as TD  # noqa: E402  (make_release, zip_tree)
 
 FR, U = G.FR, G.U
@@ -64,6 +66,20 @@ class GuiTest(TF.FirstRunTest):
         self.assertEqual(r['updates'], {'asked': False, 'on': False, 'last_check': 0.0, 'offer': None})
         self.assertEqual(r['release']['game_build'], 'v200584')
         self.assertIn('need_gb', r['space'])
+
+    def test_status_says_when_this_pc_has_less_than_16_gb(self):
+        for low in (True, False):
+            with mock.patch.object(RB, 'low_memory', lambda: low):
+                self.assertIs(self.run_cmd('status')['low_memory'], low)
+
+    def test_the_low_memory_warning_is_the_same_in_the_window(self):
+        line = 'Warning: system memory is less than 16 GB. Build times may be extended.'
+        self.assertEqual(RB.LOW_MEMORY_LINE, line)
+        with open(os.path.join(HERE, '..', 'release', 'launcher', 'Retubed.cs'), encoding='utf-8') as f:
+            cs = f.read()
+        self.assertIn(f'public const string LowMemory = "{line}";', cs)
+        # on the build page, under its text, when status says so (the first build and a build after an update)
+        self.assertIn('Get(st, "low_memory", false) ? LauncherText.LowMemory : null', cs)
 
     def built_by(self, release_id):
         game = os.path.join(self.data, 'game')
@@ -438,10 +454,24 @@ class GuiTest(TF.FirstRunTest):
         self.assertIn('xrGetVulkanGraphicsDevice2KHR: XR_ERROR_RUNTIME_FAILURE', line)
         for advice in ('try', 'turn off', 'Steam', 'please', 'should'):
             self.assertNotIn(advice, line)                           # what happened only
+        self.assertIn('the PC VR app answered the game with an error', line)
+        self.assertNotIn('graphics card', line)                      # read as a graphics card fault by players
         self.assertIsNone(RP.start_failure(data, began, 0))                     # a normal end: nothing to say
         self.assertIsNone(RP.start_failure(data, began + 3600, 1))              # no engine log of this start
         TH.put(log, b'all fine until it was not\nCrash!!!\n')
         self.assertIsNone(RP.start_failure(data, began, 1))                     # another failure: no guess
+        # the mods hint does not follow the runtime's refusal: no plugin had run yet, and it pointed players at their mods
+        import mods as MO
+        said = []
+        with mock.patch.object(MO, 'is_on', lambda d: True), \
+                mock.patch.object(RP, 'log', lambda msg, also_stderr=True: said.append(msg)):
+            RP.mods_hint(data, 3765269347, explained=True)
+            self.assertEqual(said, [])
+            RP.mods_hint(data, 1)                                    # any other failed end: the hint as before
+            self.assertEqual(len(said), 1)
+            self.assertIn('Mods are on', said[0])
+            RP.mods_hint(data, 0)                                    # a normal end: nothing
+            self.assertEqual(len(said), 1)
         lines = RP.start_record({'SteamAppId': '0', 'ENABLE_VK_LAYER_VALVE_steam_overlay_1': '1', 'PATH': 'x', 'USERNAME': 'me'})
         self.assertIn('SteamAppId=0', lines[0])
         self.assertIn('ENABLE_VK_LAYER_VALVE_steam_overlay_1=1', lines[0])
@@ -602,6 +632,54 @@ class GuiTest(TF.FirstRunTest):
         self.assertEqual(r['lines'], ['The conversion stopped: something broke'])
         self.assertIn(os.path.join(self.data, 'logs'), r['log'])
         self.assertNotIn('need_files', r)
+
+    # ---- one at a time per data folder
+    def test_build_update_and_the_dlc_are_refused_while_another_retubed_sets_up(self):
+        mine = os.path.join(self.tmp, 'mine')
+        apk, hdog = self.own_files(mine)
+        self.run_cmd('pick', '--path', mine)
+        TH.put(os.path.join(self.data, 'update', U.ACCEPTED), b'{"build_id": "x"}')
+        z = os.path.join(self.tmp, 'RETUBED-v0.3.0-Windows-x64.zip')
+        TD.zip_tree(os.path.join(self.tmp, 'mine'), z)
+        with TR.HeldLock(self.data) as first, mock.patch.object(RB, 'LOCK_WAIT', 0.2):
+            self.assertEqual(first.said, 'held')
+            before = TR.snapshot(self.data)
+            self.assertTrue(self.run_cmd('status')['busy'])
+            for argv in (('build',), ('build', '--updates', 'off', '--addons', 'off'), ('build', '--apk', apk, '--content', hdog),
+                         ('update', '--zip', z), ('addons',), ('addons', '--file', hdog)):
+                r = self.run_cmd(*argv)
+                self.assertEqual((r['ok'], r['code'], r['busy'], r['lines']), (False, 18, True, [G.T('busy')]), argv)
+                self.assertEqual(TR.snapshot(self.data), before, argv)
+            self.assertEqual(self.build_calls(), [], 'the build step was not started')
+        self.assertFalse(self.run_cmd('status')['busy'])
+        r = self.run_cmd('build')
+        self.assertTrue(r['ok'], self.events)
+        self.assertFalse(os.path.exists(os.path.join(self.data, 'update', U.ACCEPTED)))
+        self.assertEqual(G.T('busy'), RB.BUSY_LINE, 'the window and the build step say the same')
+        with open(os.path.join(HERE, '..', 'release', 'launcher', 'Retubed.cs'), encoding='utf-8') as f:
+            self.assertIn(f'public const string Busy = "{RB.BUSY_LINE}";', f.read())
+
+    def test_a_build_step_that_finds_the_folder_taken_says_busy(self):
+        # another build took the lock between gui.py's look and the build step's own start: rl_build.py exit code 18
+        mine = os.path.join(self.tmp, 'mine')
+        apk, hdog = self.own_files(mine)
+        fake = os.path.join(self.tmp, 'busy_rl_build.py')
+        TH.put(fake, ('print(%r, flush=True)\nraise SystemExit(18)\n' % RB.BUSY_LINE).encode())
+        with mock.patch.object(FR, 'RL_BUILD', fake):
+            r = self.run_cmd('build', '--apk', apk, '--content', hdog)
+        self.assertEqual((r['ok'], r['code'], r['busy'], r['lines']), (False, 18, True, [G.T('busy')]))
+        self.assertNotIn('log', r)
+
+    def test_logs_zip_while_a_build_holds_the_folder(self):
+        import zipfile
+        TH.put(os.path.join(self.data, 'logs', 'build_20261203_090000.log'), b'the setup now running')
+        out = os.path.join(self.tmp, 'sent', 'logs.zip')
+        with TR.HeldLock(self.data), mock.patch.object(H, 'locallow_dir', lambda: os.path.join(self.tmp, 'LocalLow')):
+            r = self.run_cmd('logs', '--out', out)
+        self.assertTrue(r['ok'], self.events)
+        names = zipfile.ZipFile(out).namelist()
+        self.assertIn('setup/build_20261203_090000.log', names)
+        self.assertFalse([n for n in names if RB.LOCK in n])
 
     # ---- a newer RETUBED
     def test_set_and_check(self):
