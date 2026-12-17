@@ -1,11 +1,13 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.XR;
 
 namespace PortTest
@@ -116,11 +118,16 @@ namespace PortTest
             public static readonly Type UiModule = T("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
             public static readonly Type XrUiModule = T("UnityEngine.XR.Interaction.Toolkit.UI.XRUIInputModule, Unity.XR.Interaction.Toolkit");
             public static readonly PropertyInfo Devices = InputSystem?.GetProperty("devices", BindingFlags.Public | BindingFlags.Static);
+            public static readonly PropertyInfo DeviceId = InputDevice?.GetProperty("deviceId", BindingFlags.Public | BindingFlags.Instance);
+            public static readonly PropertyInfo DeviceEnabled = InputDevice?.GetProperty("enabled", BindingFlags.Public | BindingFlags.Instance);
             public static readonly PropertyInfo AssetDevices = ActionAsset?.GetProperty("devices");
             public static readonly PropertyInfo RefAction = ActionReference?.GetProperty("action");
             public static readonly PropertyInfo ActionMapOf = InputAction?.GetProperty("actionMap");
             public static readonly PropertyInfo MapAsset = ActionMap?.GetProperty("asset");
             public static readonly PropertyInfo ActionControls = InputAction?.GetProperty("controls");
+            public static readonly PropertyInfo[] XrSwitchProps = MakeXrSwitchProps();
+            static readonly Dictionary<(Type, string), PropertyInfo> propCache = new Dictionary<(Type, string), PropertyInfo>();
+            static readonly Dictionary<Type, PropertyInfo[]> actionRefProps = new Dictionary<Type, PropertyInfo[]>();
             static readonly ConstructorInfo arrayCtor = MakeArrayCtor();
 
             public static bool Ready => InputSystem != null && InputDevice != null && TrackedDevice != null && ActionAsset != null
@@ -159,10 +166,68 @@ namespace PortTest
                 if (Devices.GetValue(null) is IEnumerable e) foreach (var d in e) if (d != null) into.Add(d);
             }
 
+            static PropertyInfo[] MakeXrSwitchProps()
+            {
+                if (XrUiModule == null) return new PropertyInfo[0];
+                var props = new PropertyInfo[XrModuleSwitches.Length];
+                for (int i = 0; i < XrModuleSwitches.Length; i++)
+                    props[i] = XrUiModule.GetProperty(XrModuleSwitches[i], BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                return props;
+            }
+
+            public static bool HookDeviceChange(Action onChange, out Delegate handler)
+            {
+                handler = null;
+                try
+                {
+                    var ev = InputSystem?.GetEvent("onDeviceChange", BindingFlags.Public | BindingFlags.Static);
+                    if (ev == null || ev.EventHandlerType == null) return false;
+                    var invoke = ev.EventHandlerType.GetMethod("Invoke");
+                    if (invoke == null) return false;
+                    var ps = invoke.GetParameters();
+                    var pExps = new ParameterExpression[ps.Length];
+                    for (int i = 0; i < ps.Length; i++) pExps[i] = Expression.Parameter(ps[i].ParameterType, "p" + i);
+                    Expression body = Expression.Call(onChange.Target != null ? Expression.Constant(onChange.Target) : null, onChange.Method);
+                    handler = Expression.Lambda(ev.EventHandlerType, body, pExps).Compile();
+                    ev.AddEventHandler(null, handler);
+                    return true;
+                }
+                catch (Exception) { handler = null; return false; }
+            }
+
+            public static void UnhookDeviceChange(Delegate handler)
+            {
+                if (handler == null) return;
+                try { InputSystem?.GetEvent("onDeviceChange", BindingFlags.Public | BindingFlags.Static)?.RemoveEventHandler(null, handler); }
+                catch (Exception) { }
+            }
+
+            public static PropertyInfo[] ActionRefProperties(Type t)
+            {
+                if (actionRefProps.TryGetValue(t, out var cached)) return cached;
+                if (ActionReference == null) { actionRefProps[t] = new PropertyInfo[0]; return actionRefProps[t]; }
+                var found = new List<PropertyInfo>();
+                foreach (var p in t.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                    if (ActionReference.IsAssignableFrom(p.PropertyType) && p.GetIndexParameters().Length == 0)
+                        found.Add(p);
+                cached = found.ToArray();
+                actionRefProps[t] = cached;
+                return cached;
+            }
+
             public static object Get(object o, string name)
             {
                 if (o == null) return null;
-                try { return o.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(o); }
+                try
+                {
+                    var key = (o.GetType(), name);
+                    if (!propCache.TryGetValue(key, out var pi))
+                    {
+                        pi = key.Item1.GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                        propCache[key] = pi;
+                    }
+                    return pi?.GetValue(o);
+                }
                 catch (Exception) { return null; }
             }
 
@@ -242,56 +307,112 @@ namespace PortTest
         static readonly List<object> xr = new List<object>();
         static readonly List<UnityEngine.Object> assets = new List<UnityEngine.Object>();
         static readonly List<BaseInputModule> modules = new List<BaseInputModule>();
+        static readonly StringBuilder idsSb = new StringBuilder(64);
+        static readonly StringBuilder allIdsSb = new StringBuilder(128);
+        static readonly StringBuilder describeSb = new StringBuilder(256);
+        static readonly List<string> turnedOnScratch = new List<string>(4);
         static readonly string[] XrModuleSwitches = { "enableMouseInput", "enableTouchInput", "enableGamepadInput", "enableJoystickInput" };
-        float nextPoll;
+        bool devicesDirty = true, modulesDirty = true, deviceHooked, lastWant, lastWantInit;
+        EventSystem lastEventSystem;
+        string cachedXrIds = "";
+        Delegate deviceChangeHandler;
+        float fallbackPollAt;
         GameObject loggedSelection;
         BaseInputModule loggedModule;
         string loggedAll;
 
+        void OnEnable()
+        {
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            deviceHooked = R.HookDeviceChange(OnDevicesChanged, out deviceChangeHandler);
+            devicesDirty = true;
+            modulesDirty = true;
+        }
+
+        void OnDisable()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            if (deviceHooked) { R.UnhookDeviceChange(deviceChangeHandler); deviceChangeHandler = null; deviceHooked = false; }
+        }
+
+        void OnSceneLoaded(Scene s, LoadSceneMode m) => modulesDirty = true;
+
+        void OnDevicesChanged() => devicesDirty = true;
+
+        static bool HasDestroyedModule()
+        {
+            for (int i = 0; i < modules.Count; i++)
+                if (modules[i] == null) return true;
+            return false;
+        }
+
         void Update()
         {
             if (RecompDebugLog.Active) WatchSelection();
-            if (Time.unscaledTime < nextPoll) return;
-            nextPoll = Time.unscaledTime + PollSeconds;
-            Poll();
+            bool want = TestOverride ?? (Enabled && HeadsetInUse);
+            var curEs = EventSystem.current;
+            if (!modulesDirty && modules.Count > 0 && HasDestroyedModule()) modulesDirty = true;
+            bool fallbackDue = !deviceHooked && Time.unscaledTime >= fallbackPollAt;
+            if (!devicesDirty && !modulesDirty && lastWantInit && want == lastWant && curEs == lastEventSystem && !fallbackDue) return;
+            Poll(want, curEs);
         }
 
         /// <summary>Apply now (probe: no waiting for the next poll).</summary>
         public static void PollNow()
         {
-            if (instance != null) instance.Poll();
+            if (instance == null) return;
+            instance.devicesDirty = true;
+            instance.modulesDirty = true;
+            instance.Poll(TestOverride ?? (Enabled && HeadsetInUse), EventSystem.current);
         }
 
-        void Poll()
+        void Poll(bool want, EventSystem curEs)
         {
-            bool want = TestOverride ?? (Enabled && HeadsetInUse);
             try
             {
-                R.AllDevices(devices);
-                xr.Clear();
-                var ids = new StringBuilder();
-                var allIds = new StringBuilder();
-                foreach (var d in devices)
+                bool refreshDevices = devicesDirty || !lastWantInit || !deviceHooked;
+                bool refreshModules = modulesDirty || !lastWantInit || curEs != lastEventSystem || modules.Count == 0;
+                if (refreshDevices)
                 {
-                    allIds.Append(R.Get(d, "deviceId")).Append(R.Get(d, "enabled") is bool en && en ? "+" : "-").Append(',');
-                    if (!IsXr(d)) continue;
-                    xr.Add(d);
-                    ids.Append(R.Get(d, "deviceId")).Append(',');
-                }
-                string xrIds = ids.ToString();
-                if (allIds.ToString() != loggedAll)
-                {
-                    loggedAll = allIds.ToString();
-                    var sb = new StringBuilder();
-                    foreach (var d in devices) sb.Append(sb.Length > 0 ? ", " : "").Append(Describe(d)).Append(IsXr(d) ? " XR" : "");
-                    DeviceList = sb.ToString();
-                    Debug.Log($"[Recomp] ui input: {devices.Count} input devices: {DeviceList}");
+                    R.AllDevices(devices);
+                    xr.Clear();
+                    idsSb.Clear();
+                    allIdsSb.Clear();
+                    foreach (var d in devices)
+                    {
+                        object did = R.DeviceId != null ? R.DeviceId.GetValue(d) : R.Get(d, "deviceId");
+                        object den = R.DeviceEnabled != null ? R.DeviceEnabled.GetValue(d) : R.Get(d, "enabled");
+                        allIdsSb.Append(did).Append(den is bool en && en ? "+" : "-").Append(',');
+                        if (!IsXr(d)) continue;
+                        xr.Add(d);
+                        idsSb.Append(did).Append(',');
+                    }
+                    cachedXrIds = idsSb.ToString();
+                    string allStr = allIdsSb.ToString();
+                    if (allStr != loggedAll)
+                    {
+                        loggedAll = allStr;
+                        describeSb.Clear();
+                        foreach (var d in devices)
+                        {
+                            if (describeSb.Length > 0) describeSb.Append(", ");
+                            describeSb.Append(Describe(d)).Append(IsXr(d) ? " XR" : "");
+                        }
+                        DeviceList = describeSb.ToString();
+                        Debug.Log($"[Recomp] ui input: {devices.Count} input devices: {DeviceList}");
+                    }
+                    devicesDirty = false;
                 }
 
-                CollectModules();
-                assets.Clear();
-                foreach (var m in modules) AssetsOf(m, assets);
+                if (refreshModules)
+                {
+                    CollectModules();
+                    assets.Clear();
+                    foreach (var m in modules) AssetsOf(m, assets);
+                    modulesDirty = false;
+                }
 
+                string xrIds = cachedXrIds;
                 foreach (var a in assets)
                 {
                     int key = a.GetInstanceID();
@@ -316,6 +437,10 @@ namespace PortTest
                 foreach (var m in modules)
                     if (R.XrUiModule != null && R.XrUiModule.IsInstanceOfType(m)) { SetXrModuleInputs(m, want); xrModules++; }
                 Limited = want && (assets.Count > 0 || xrModules > 0);
+                lastWant = want;
+                lastWantInit = true;
+                lastEventSystem = curEs;
+                fallbackPollAt = Time.unscaledTime + 5f;
             }
             catch (Exception ex)
             {
@@ -366,9 +491,8 @@ namespace PortTest
             if (!ui && !xrUi) return;
             if (ui) Add(R.Get(m, "actionsAsset") as UnityEngine.Object);
             if (R.ActionReference == null) return;
-            foreach (var p in m.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            foreach (var p in R.ActionRefProperties(m.GetType()))
             {
-                if (!R.ActionReference.IsAssignableFrom(p.PropertyType) || p.GetIndexParameters().Length != 0) continue;
                 object r;
                 try { r = p.GetValue(m); } catch (Exception) { continue; }
                 Add(R.AssetOfReference(r));
@@ -384,29 +508,41 @@ namespace PortTest
         {
             int key = m.GetInstanceID();
             var type = m.GetType();
+            var props = R.XrSwitchProps;
             if (limit)
             {
                 bool first = !xrModuleInputs.TryGetValue(key, out var was);
                 if (first)
                 {
                     was = new bool[XrModuleSwitches.Length];
-                    for (int i = 0; i < was.Length; i++) was[i] = R.Get(m, XrModuleSwitches[i]) is bool b && b;
+                    for (int i = 0; i < was.Length; i++)
+                    {
+                        var pi = i < props.Length && props[i] != null && props[i].DeclaringType.IsInstanceOfType(m) ? props[i] : type.GetProperty(XrModuleSwitches[i]);
+                        was[i] = pi?.GetValue(m) is bool b && b;
+                    }
                     xrModuleInputs[key] = was;
                 }
-                var on = new List<string>();
-                foreach (var s in XrModuleSwitches)
-                    if (R.Get(m, s) is bool b && b) { on.Add(s); type.GetProperty(s)?.SetValue(m, false); }
-                if (first || on.Count > 0)
+                turnedOnScratch.Clear();
+                for (int i = 0; i < XrModuleSwitches.Length; i++)
+                {
+                    var pi = i < props.Length && props[i] != null && props[i].DeclaringType.IsInstanceOfType(m) ? props[i] : type.GetProperty(XrModuleSwitches[i]);
+                    if (pi != null && pi.GetValue(m) is bool b && b) { turnedOnScratch.Add(XrModuleSwitches[i]); pi.SetValue(m, false); }
+                }
+                if (first || turnedOnScratch.Count > 0)
                 {
                     ReleaseXrModuleState(m);
                     Debug.Log(first
                         ? $"[Recomp] ui input: {type.Name} on '{m.name}': mouse, touch, gamepad, and joystick input off (were {string.Join("/", was)}; XR input {R.Get(m, "enableXRInput")})"
-                        : $"[Recomp] ui input: {type.Name} on '{m.name}': {string.Join(", ", on)} had been turned on again; off again");
+                        : $"[Recomp] ui input: {type.Name} on '{m.name}': {string.Join(", ", turnedOnScratch)} had been turned on again; off again");
                 }
             }
             else if (xrModuleInputs.TryGetValue(key, out var was))
             {
-                for (int i = 0; i < was.Length; i++) type.GetProperty(XrModuleSwitches[i])?.SetValue(m, was[i]);
+                for (int i = 0; i < was.Length; i++)
+                {
+                    var pi = i < props.Length && props[i] != null && props[i].DeclaringType.IsInstanceOfType(m) ? props[i] : type.GetProperty(XrModuleSwitches[i]);
+                    pi?.SetValue(m, was[i]);
+                }
                 xrModuleInputs.Remove(key);
                 Debug.Log($"[Recomp] ui input: {type.Name} on '{m.name}': its own input settings back");
             }

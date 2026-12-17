@@ -37,9 +37,12 @@ namespace PortTest
         public static int Hides { get; private set; }
         public static int Shows { get; private set; }
 
+        const float PollInterval = 0.1f;
+
         static bool started;
         static MouseSample last;
         static float lastActivity;
+        static float nextPoll;
 
         /// <summary>-pcvr-cursor-hide off (case-insensitive) turns it off; anything else or nothing: on.</summary>
         public static bool ParseSwitch(string[] args)
@@ -62,8 +65,17 @@ namespace PortTest
         public static void Tick()
         {
             if (!Enabled) return;
-            var m = Read();
             float now = Time.realtimeSinceStartup;
+            if (TestSource == null)
+            {
+                if (now < nextPoll)
+                {
+                    if (Hidden && Cursor.visible) Cursor.visible = false;
+                    return;
+                }
+                nextPoll = now + PollInterval;
+            }
+            var m = Read();
             if (!started)
             {
                 started = true;
@@ -105,6 +117,7 @@ namespace PortTest
             if (Hidden) Show();
             Enabled = enabled;
             started = false;
+            nextPoll = 0f;
         }
 
         static MouseSample Read()

@@ -74,7 +74,10 @@ namespace PortTest
         static string testSystem;
         static bool testing;
         static ulong lastInstance;
+        static bool lastXrActive;
         static float nextPoll;
+        static bool xrReflectDone;
+        static FieldInfo liveField, instanceField;
 
         // ------------------------------------------------------------------ the switch and the system
 
@@ -131,11 +134,28 @@ namespace PortTest
             if (SwitchMode != Mode.Auto) Debug.Log($"[Recomp] sense thumb: {Switch} {SwitchMode.ToString().ToLowerInvariant()}");
         }
 
+        void OnEnable() => RecompPsvr2.AvailabilityChanged += OnPsvr2AvailabilityChanged;
+
+        void OnDisable() => RecompPsvr2.AvailabilityChanged -= OnPsvr2AvailabilityChanged;
+
+        void OnPsvr2AvailabilityChanged()
+        {
+            if (testing) return;
+            if (!SenseSystem && SwitchMode == Mode.Auto && ToolkitConnected())
+            {
+                Decide();
+                if (Active) Debug.Log("[Recomp] sense thumb: PSVR2 toolkit connected -> PlayStation VR2 Sense controllers: a hand seen as the Touch profile rests its thumb on a face button, not on the stick, as on Quest");
+            }
+        }
+
         void Update()
         {
+            if (testing) return;
+            bool xrActive = XRSettings.isDeviceActive;
+            if (lastInstance != 0 && xrActive == lastXrActive) return;
             if (Time.realtimeSinceStartup < nextPoll) return;
             nextPoll = Time.realtimeSinceStartup + PollSeconds;
-            if (testing) return;
+            lastXrActive = xrActive;
             ulong inst = XrInstance();
             if (inst != lastInstance)
             {
@@ -347,9 +367,16 @@ namespace PortTest
         {
             try
             {
-                var t = Type.GetType("PortTest.OpenXR.PortHandTracking, PortTest.OpenXR");
-                object live = t?.GetField("live", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null);
-                object v = live == null ? null : FindField(live.GetType(), "instance", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(live);
+                if (!xrReflectDone)
+                {
+                    xrReflectDone = true;
+                    var t = Type.GetType("PortTest.OpenXR.PortHandTracking, PortTest.OpenXR");
+                    liveField = t?.GetField("live", BindingFlags.Static | BindingFlags.NonPublic);
+                }
+                object live = liveField?.GetValue(null);
+                if (live == null) return 0UL;
+                if (instanceField == null) instanceField = FindField(live.GetType(), "instance", BindingFlags.Instance | BindingFlags.NonPublic);
+                object v = instanceField?.GetValue(live);
                 return v is ulong u ? u : 0UL;
             }
             catch (Exception)

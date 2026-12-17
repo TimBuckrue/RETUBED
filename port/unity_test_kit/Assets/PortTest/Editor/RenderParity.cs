@@ -128,7 +128,11 @@ namespace PortTest.Editor
             }
             if (!TextureMipmapLimitGroups.HasGroup(textureGroup)) { Debug.LogError($"[PortTest] render parity: group {textureGroup} could not be created"); problems++; }
 
-            // quality: the Quest's single level "Mobile" into every level the Standalone build can pick
+            // quality: the Quest's single level "Mobile" into every level the Standalone build can pick,
+            // then widen the async texture/mesh upload ring buffer for PC PC/Vulkan asset sizes.
+            bool keepQuestUpload = Environment.GetEnvironmentVariable("RECOMP_QUEST_UPLOAD_BUFFER") == "1";
+            int uploadMb = int.TryParse(Environment.GetEnvironmentVariable("RECOMP_ASYNC_UPLOAD_MB"), out int umb) && umb > 0 ? umb : 64;
+            int uploadMs = int.TryParse(Environment.GetEnvironmentVariable("RECOMP_ASYNC_UPLOAD_MS"), out int ums) && ums > 0 ? ums : 4;
             var qs = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0]);
             var levels = qs.FindProperty("m_QualitySettings");
             for (int li = 0; li < levels.arraySize; li++)
@@ -144,6 +148,15 @@ namespace PortTest.Editor
                     var p = level.FindPropertyRelative(e.name);
                     if (p == null) { Debug.LogWarning($"[PortTest] render parity: quality field {e.name} not found"); continue; }
                     Assign(p, e);
+                }
+                if (!keepQuestUpload)
+                {
+                    var pBuf = level.FindPropertyRelative("asyncUploadBufferSize");
+                    if (pBuf != null) pBuf.intValue = uploadMb;
+                    var pSlice = level.FindPropertyRelative("asyncUploadTimeSlice");
+                    if (pSlice != null) pSlice.intValue = uploadMs;
+                    var pPersist = level.FindPropertyRelative("asyncUploadPersistentBuffer");
+                    if (pPersist != null) pPersist.boolValue = true;
                 }
             }
             qs.ApplyModifiedPropertiesWithoutUndo();

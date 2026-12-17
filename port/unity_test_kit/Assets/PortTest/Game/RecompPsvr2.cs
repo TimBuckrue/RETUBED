@@ -130,12 +130,11 @@ namespace PortTest
         static volatile bool connected;
         static volatile string workerStatus = "starting";
         static string lastNote;
-        static string loggedSettings;
+        static bool haveLoggedSettings, loggedTriggers, loggedRumble;
+        static float loggedTriggerStrength, loggedRumbleStrength;
         static bool testWanted;
         static float devicesLoggedAt = -1f;
         static System.Collections.IEnumerator testRun;
-
-        static string SettingsText(RecompSettings st) => $"{st.psvr2Triggers}/{st.psvr2TriggerStrength}/{st.psvr2Rumble}/{st.psvr2RumbleStrength}";
         // wanted (main thread writes, worker reads under the lock)
         static Effect wantLeft, wantRight;
         static byte wantRumble;
@@ -177,7 +176,11 @@ namespace PortTest
                 RecompPsvr2Log.Begin();
                 var st = RecompSettings.Current;
                 RecompPsvr2Log.Line($"settings: adaptive triggers {(st.psvr2Triggers ? "on" : "off")} strength {st.psvr2TriggerStrength}%, headset vibration {(st.psvr2Rumble ? "on" : "off")} strength {st.psvr2RumbleStrength}%");
-                loggedSettings = SettingsText(st);
+                haveLoggedSettings = true;
+                loggedTriggers = st.psvr2Triggers;
+                loggedTriggerStrength = st.psvr2TriggerStrength;
+                loggedRumble = st.psvr2Rumble;
+                loggedRumbleStrength = st.psvr2RumbleStrength;
                 testWanted = Array.IndexOf(Environment.GetCommandLineArgs(), "-pcvr-psvr2-test") >= 0;
                 devicesLoggedAt = -1f;
             }
@@ -203,7 +206,9 @@ namespace PortTest
             bool dirtyAll = false;
             int failures = 0;
             DateTime nextTry = DateTime.MinValue;
+            int retrySec = 5;
             var b = backend;
+            bool isTest = TestBackend != null;
             while (!stop)
             {
                 if (!connected)
@@ -225,6 +230,19 @@ namespace PortTest
                             connected = true;
                             dirtyAll = true;
                             failures = 0;
+                            retrySec = 5;
+                        }
+                        else if (!isTest)
+                        {
+                            string sysName = RecompSenseThumb.SystemName;
+                            if (sysName != null && !RecompSenseThumb.IsSenseSystemName(sysName))
+                            {
+                                // Confirmed non-PSVR2 headset: stop polling Steam libraries/registry forever.
+                                while (!stop) wake.WaitOne(1000);
+                                break;
+                            }
+                            nextTry = DateTime.UtcNow.AddSeconds(retrySec);
+                            retrySec = retrySec < 30 ? retrySec * 2 : 60;
                         }
                         else nextTry = DateTime.UtcNow.AddSeconds(5);
                     }
@@ -349,11 +367,15 @@ namespace PortTest
                     devicesLoggedAt = Time.realtimeSinceStartup;
                     RecompPsvr2Log.Line("XR after start-up: " + RecompPsvr2Log.XrSummary());
                 }
-                string st2 = SettingsText(RecompSettings.Current);
-                if (st2 != loggedSettings)
+                var c = RecompSettings.Current;
+                if (!haveLoggedSettings || c.psvr2Triggers != loggedTriggers || c.psvr2TriggerStrength != loggedTriggerStrength
+                    || c.psvr2Rumble != loggedRumble || c.psvr2RumbleStrength != loggedRumbleStrength)
                 {
-                    loggedSettings = st2;
-                    var c = RecompSettings.Current;
+                    haveLoggedSettings = true;
+                    loggedTriggers = c.psvr2Triggers;
+                    loggedTriggerStrength = c.psvr2TriggerStrength;
+                    loggedRumble = c.psvr2Rumble;
+                    loggedRumbleStrength = c.psvr2RumbleStrength;
                     RecompPsvr2Log.Line($"settings changed: adaptive triggers {(c.psvr2Triggers ? "on" : "off")} strength {c.psvr2TriggerStrength}%, headset vibration {(c.psvr2Rumble ? "on" : "off")} strength {c.psvr2RumbleStrength}%");
                 }
             }
@@ -453,6 +475,7 @@ namespace PortTest
             TriggerFn trigger;
             RumbleFn rumble;
             bool inited;
+            bool searchLogged;
 
             T Fn<T>(string name) where T : Delegate
             {
@@ -465,7 +488,8 @@ namespace PortTest
             {
                 if (module == IntPtr.Zero)
                 {
-                    libraryPath = Find(out string looked);
+                    libraryPath = Find(out string looked, !searchLogged);
+                    searchLogged = true;
                     if (libraryPath == null) { note = "PSVR2 Toolkit not found (" + looked + ")"; return false; }
                     try
                     {
@@ -543,14 +567,14 @@ namespace PortTest
             }
 
             // where the toolkit's library is: the path file the toolkit's own loader reads, then the Steam libraries
-            static string Find(out string looked)
+            static string Find(out string looked, bool logDetails)
             {
                 var tried = new List<string>();
                 try
                 {
                     string pathFile = Path.Combine(Path.GetTempPath(), "psvr2tk_capi_path.txt");
                     tried.Add(pathFile);
-                    RecompPsvr2Log.Line("looking for the path file the toolkit writes: " + pathFile + (File.Exists(pathFile) ? " (there)" : " (not there)"));
+                    if (logDetails) RecompPsvr2Log.Line("looking for the path file the toolkit writes: " + pathFile + (File.Exists(pathFile) ? " (there)" : " (not there)"));
                     if (File.Exists(pathFile))
                     {
                         string p = File.ReadAllText(pathFile).Trim().Trim('"');
@@ -582,7 +606,7 @@ namespace PortTest
                     {
                         string p = Path.Combine(Path.Combine(root.Replace('/', '\\'), relative), Library);
                         tried.Add(p);
-                        RecompPsvr2Log.Line("looking in a Steam library: " + p + (File.Exists(p) ? " (there)" : " (not there)"));
+                        if (logDetails) RecompPsvr2Log.Line("looking in a Steam library: " + p + (File.Exists(p) ? " (there)" : " (not there)"));
                         if (File.Exists(p)) { looked = p; return p; }
                     }
                     catch (Exception) { }

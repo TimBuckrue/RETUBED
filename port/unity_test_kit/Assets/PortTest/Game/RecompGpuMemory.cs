@@ -68,6 +68,9 @@ namespace PortTest
         static IntPtr adapter;
         static QueryVideoMemoryInfoFn query;
         static float nextPoll;
+        static readonly object dxgiGate = new object();
+        static int pollInFlight;
+        static volatile string pendingFullLog;
 
         [StructLayout(LayoutKind.Sequential)]
         struct VideoMemoryInfo { public ulong Budget, CurrentUsage, AvailableForReservation, CurrentReservation; }
@@ -171,8 +174,13 @@ namespace PortTest
             if (adapter == IntPtr.Zero || disabled || query == null) return s;
             try
             {
-                if (query(adapter, 0, LocalGroup, out var local) < 0) { Disable("QueryVideoMemoryInfo failed"); return s; }
-                query(adapter, 0, NonLocalGroup, out var shared);
+                VideoMemoryInfo local, shared;
+                lock (dxgiGate)
+                {
+                    if (adapter == IntPtr.Zero || disabled || query == null) return s;
+                    if (query(adapter, 0, LocalGroup, out local) < 0) { Disable("QueryVideoMemoryInfo failed"); return s; }
+                    query(adapter, 0, NonLocalGroup, out shared);
+                }
                 s.Valid = true;
                 s.Budget = local.Budget;
                 s.Used = local.CurrentUsage;
@@ -193,6 +201,17 @@ namespace PortTest
             if (System.Threading.Interlocked.CompareExchange(ref fullClaimed, 1, 0) != 0) return;   // once per session
             FullLine = FullText(MB(s.Used), MB(s.Budget), CardMB);
             Debug.LogWarning(FullLine);
+        }
+
+        static void CheckAsync(Sample s)
+        {
+            if (fullClaimed != 0 || !s.Valid || s.Budget == 0) return;
+            double limit = TestFullFraction >= 0 ? TestFullFraction : FullFraction;
+            if (s.Used < s.Budget * limit) return;
+            if (System.Threading.Interlocked.CompareExchange(ref fullClaimed, 1, 0) != 0) return;
+            string line = FullText(MB(s.Used), MB(s.Budget), CardMB);
+            FullLine = line;
+            pendingFullLog = line;
         }
 
         public const string StartPrefix = "[Recomp] Graphics memory: ";
@@ -252,12 +271,26 @@ namespace PortTest
         // line after a change when it is due
         public static void Tick()
         {
+            string logNow = System.Threading.Interlocked.Exchange(ref pendingFullLog, null);
+            if (logNow != null) Debug.LogWarning(logNow);
             if (disabled || adapter == IntPtr.Zero) return;
             float now = Time.realtimeSinceStartup;
             if (afterAt >= 0f && now >= afterAt) WriteAfter();
             if (FullLineWritten || now < nextPoll) return;
             nextPoll = now + NormalPollSeconds;
-            Check(Read());
+            if (TestFullFraction >= 0)
+            {
+                Check(Read());
+                return;
+            }
+            if (System.Threading.Interlocked.CompareExchange(ref pollInFlight, 1, 0) == 0)
+            {
+                System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try { CheckAsync(Read()); }
+                    finally { System.Threading.Interlocked.Exchange(ref pollInFlight, 0); }
+                });
+            }
         }
 
         // the debug heartbeat's part (once a second)

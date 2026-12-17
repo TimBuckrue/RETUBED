@@ -117,6 +117,11 @@ namespace PortTest
         FilmGrain grain;
         MotionBlur blur;
         DepthOfField dof;
+        bool hasBlurLabel;
+        bool prevBlurActive, prevObjActive, prevWorldMovers;
+        MotionBlurMode prevBlurMode;
+        MotionBlurQuality prevBlurQuality;
+        float prevBlurIntensity, prevBlurClamp;
 
         // depth of field state (probe)
         public float FocusDistance { get; private set; } = DofFarFocus;
@@ -242,8 +247,21 @@ namespace PortTest
                 // ghost copies (a full-screen pass at the spectator's size; Camera keeps Low, its look unchanged)
                 var quality = mb == (int)RecompSettings.MotionBlurMode.CameraAndObjects ? ObjectBlurQuality : MotionBlurQuality.Low;
                 if (blur.quality.value != quality) blur.quality.value = quality;
-                MotionBlurModeNow = $"{(blur.active ? blur.mode.value.ToString() : "off")} q {blur.quality.value} i {blur.intensity.value:0.##} c {blur.clamp.value:0.##}" +
-                    (ObjectMotionActive ? (ObjectWorldMovers ? " + attached + world movers" : " + player-attached only") : "");
+                if (!hasBlurLabel || prevBlurActive != blur.active || prevBlurMode != blur.mode.value || prevBlurQuality != blur.quality.value
+                    || !Mathf.Approximately(prevBlurIntensity, blur.intensity.value) || !Mathf.Approximately(prevBlurClamp, blur.clamp.value)
+                    || prevObjActive != ObjectMotionActive || prevWorldMovers != ObjectWorldMovers)
+                {
+                    hasBlurLabel = true;
+                    prevBlurActive = blur.active;
+                    prevBlurMode = blur.mode.value;
+                    prevBlurQuality = blur.quality.value;
+                    prevBlurIntensity = blur.intensity.value;
+                    prevBlurClamp = blur.clamp.value;
+                    prevObjActive = ObjectMotionActive;
+                    prevWorldMovers = ObjectWorldMovers;
+                    MotionBlurModeNow = $"{(prevBlurActive ? prevBlurMode.ToString() : "off")} q {prevBlurQuality} i {prevBlurIntensity:0.##} c {prevBlurClamp:0.##}" +
+                        (prevObjActive ? (prevWorldMovers ? " + attached + world movers" : " + player-attached only") : "");
+                }
             }
             if (dof != null) dof.active = s.depthOfField;
             bool any = s.bloom || s.chromaticAberration || s.filmGrain || s.motionBlurMode != 0 || s.depthOfField;

@@ -116,9 +116,41 @@ s = replace_method(s, _re.escape(_resolve(s, _anchor('A1:1753:1:2:120:0e656a9a2d
 			}}
 		}}
 ''')  # anchor: 1 line(s) of PROcclusionWorld.cs, CullJob.Traverse
-s = replace_method(s, _re.escape(_resolve(s, _anchor('A1:586:1:2:80:2e6d8ca2bd8facc3:2e6d8ca2bd8facc3f1c28cbe:c7795804ce0124592094545d'))), f'''		public static void Cull(PROcclusionCamera occlusionCamera, Camera camera)
+s = replace_method(s, _re.escape(_resolve(s, _anchor('A1:586:1:2:80:2e6d8ca2bd8facc3:2e6d8ca2bd8facc3f1c28cbe:c7795804ce0124592094545d'))), f'''		private static NativeArray<bool> _scratchMoved;
+		private static NativeArray<ulong> _scratchOccludeeWords;
+		private static NativeArray<ulong> _scratchVisibleRoomWords;
+		private static NativeArray<bool> _scratchVisible;
+		private static NativeArray<bool> _scratchSuperOccluded;
+		private static NativeReference<int> _scratchCameraRoom;
+		private static Transform[] _scratchTransforms;
+		private static bool _scratchHooked;
+		private static int _scratchLastFrame = -1;
+		private static int _scratchLastCount = -1;
+		private static int _scratchLastRoomWords = -1;
+
+		private static void EnsureScratchArray<T>(ref NativeArray<T> arr, int needed) where T : struct
 		{{
-			{TAG}: re-lifted from the machine code (0x4FEBB38)
+			int cap = needed > 0 ? needed : 1;
+			if (arr.IsCreated && arr.Length >= cap) return;
+			if (arr.IsCreated) arr.Dispose();
+			arr = new NativeArray<T>(cap, Allocator.Persistent);
+		}}
+
+		private static void DisposeScratch()
+		{{
+			if (_scratchMoved.IsCreated) _scratchMoved.Dispose();
+			if (_scratchOccludeeWords.IsCreated) _scratchOccludeeWords.Dispose();
+			if (_scratchVisibleRoomWords.IsCreated) _scratchVisibleRoomWords.Dispose();
+			if (_scratchVisible.IsCreated) _scratchVisible.Dispose();
+			if (_scratchSuperOccluded.IsCreated) _scratchSuperOccluded.Dispose();
+			if (_scratchCameraRoom.IsCreated) _scratchCameraRoom.Dispose();
+			_scratchTransforms = null;
+			_scratchLastFrame = -1;
+		}}
+
+		public static void Cull(PROcclusionCamera occlusionCamera, Camera camera)
+		{{
+			{TAG}: re-lifted from the machine code (0x4FEBB38) + persistent scratch & per-frame deduplication
 			if (PROcclusionRoom.rooms.Count == 0)
 			{{
 				return;
@@ -134,53 +166,74 @@ s = replace_method(s, _re.escape(_resolve(s, _anchor('A1:586:1:2:80:2e6d8ca2bd8f
 					PROcclusionPortal.OnPortalsChanged = (Action)Delegate.Combine(PROcclusionPortal.OnPortalsChanged, new Action(OnGraphChanged));
 					Application.quitting += Dispose;
 				}}
-				UpdateGraphInputs();
-				using (_dynamicMarker.Auto())
+				if (!_scratchHooked)
 				{{
-					if (dynamics.version != PROccludable.allVersion)
-					{{
-						dynamics.version = PROccludable.allVersion;
-						dynamics.occludables.Clear();
-						dynamics.positions.Clear();
-						foreach (PROccludable occludable in PROccludable.All)
-						{{
-							if (occludable.dynamic)
-							{{
-								dynamics.occludables.Add(occludable);
-								float3 lastPos = occludable.lastPos;
-								dynamics.positions.Add(in lastPos);
-							}}
-						}}
-						dynamics.transforms.SetTransforms(dynamics.occludables.ConvertAll((PROccludable o) => o.transform).ToArray());
-					}}
-					NativeArray<bool> moved = new NativeArray<bool>(dynamics.occludables.Count, Allocator.TempJob);
-					try
-					{{
-						DynamicMovedJob movedJob = default;
-						movedJob.lastPositions = dynamics.positions.AsArray();
-						movedJob.moved = moved;
-						movedJob.RunReadOnly(dynamics.transforms);
-						for (int i = 0; i < dynamics.occludables.Count; i++)
-						{{
-							if (moved[i])
-							{{
-								dynamics.occludables[i].lastPos = dynamics.positions[i];
-								dynamics.occludables[i].CalculateInRooms();
-							}}
-						}}
-					}}
-					finally
-					{{
-						moved.Dispose();
-					}}
+					_scratchHooked = true;
+					Application.quitting += DisposeScratch;
 				}}
 				List<PROccludable> all = PROccludable.All;
 				List<PROccludableReflectionProbe> probes = PROccludableReflectionProbe.occludables;
-				int count = probes.Count + all.Count;
-				NativeArray<ulong> occludeeWords = new NativeArray<ulong>(graph.roomWords * count, Allocator.TempJob);
-				try
+				bool dynamicsChanged = dynamics.version != PROccludable.allVersion;
+				bool firstPassThisFrame = Time.frameCount != _scratchLastFrame || dynamicsChanged || graphDirty;
+				if (firstPassThisFrame)
 				{{
-					int roomWords = graph.roomWords;
+					UpdateGraphInputs();
+					using (_dynamicMarker.Auto())
+					{{
+						if (dynamicsChanged)
+						{{
+							dynamics.version = PROccludable.allVersion;
+							dynamics.occludables.Clear();
+							dynamics.positions.Clear();
+							foreach (PROccludable occludable in all)
+							{{
+								if (occludable.dynamic)
+								{{
+									dynamics.occludables.Add(occludable);
+									float3 lastPos = occludable.lastPos;
+									dynamics.positions.Add(in lastPos);
+								}}
+							}}
+							int dc = dynamics.occludables.Count;
+							if (_scratchTransforms == null || _scratchTransforms.Length != dc)
+							{{
+								_scratchTransforms = new Transform[dc];
+							}}
+							for (int i = 0; i < dc; i++)
+							{{
+								_scratchTransforms[i] = dynamics.occludables[i].transform;
+							}}
+							dynamics.transforms.SetTransforms(_scratchTransforms);
+						}}
+						int dynCount = dynamics.occludables.Count;
+						if (dynCount > 0)
+						{{
+							EnsureScratchArray(ref _scratchMoved, dynCount);
+							NativeArray<bool> moved = _scratchMoved.GetSubArray(0, dynCount);
+							for (int i = 0; i < dynCount; i++) moved[i] = false;
+							DynamicMovedJob movedJob = default;
+							movedJob.lastPositions = dynamics.positions.AsArray();
+							movedJob.moved = moved;
+							movedJob.RunReadOnly(dynamics.transforms);
+							for (int i = 0; i < dynCount; i++)
+							{{
+								if (moved[i])
+								{{
+									dynamics.occludables[i].lastPos = dynamics.positions[i];
+									dynamics.occludables[i].CalculateInRooms();
+								}}
+							}}
+						}}
+					}}
+				}}
+				int count = probes.Count + all.Count;
+				int roomWords = graph.roomWords;
+				int occludeeLen = roomWords * count;
+				if (firstPassThisFrame || count != _scratchLastCount || roomWords != _scratchLastRoomWords)
+				{{
+					EnsureScratchArray(ref _scratchOccludeeWords, occludeeLen);
+					NativeArray<ulong> occludeeInit = _scratchOccludeeWords.GetSubArray(0, occludeeLen);
+					for (int i = 0; i < occludeeLen; i++) occludeeInit[i] = 0UL;
 					for (int i = 0; i < count; i++)
 					{{
 						List<PROcclusionRoom> inRooms = (i < all.Count) ? all[i].inRooms : probes[i - all.Count].inRooms;
@@ -194,7 +247,7 @@ s = replace_method(s, _re.escape(_resolve(s, _anchor('A1:586:1:2:80:2e6d8ca2bd8f
 							if ((object)room != null && room.index >= 0)
 							{{
 								int word = i * roomWords + (int)((uint)room.index >> 6);
-								occludeeWords[word] = occludeeWords[word] | (1UL << room.index);
+								occludeeInit[word] = occludeeInit[word] | (1UL << room.index);
 							}}
 						}}
 					}}
@@ -204,75 +257,52 @@ s = replace_method(s, _re.escape(_resolve(s, _anchor('A1:586:1:2:80:2e6d8ca2bd8f
 						portal.closed = portalRefs[p] != null && portalRefs[p].closed;
 						graph.portals[p] = portal;
 					}}
-					NativeArray<ulong> visibleRoomWords = new NativeArray<ulong>(graph.roomWords, Allocator.TempJob);
-					try
-					{{
-						NativeArray<bool> visible = new NativeArray<bool>(count, Allocator.TempJob);
-						try
-						{{
-							NativeArray<bool> superOccluded = new NativeArray<bool>(count, Allocator.TempJob);
-							try
-							{{
-								NativeReference<int> cameraRoom = new NativeReference<int>(Allocator.TempJob);
-								try
-								{{
-									int visibleWords = graph.roomWords;
-									View view = new View(new PROcclusion.View(camera));
-									int prevRoom = occlusionCamera.currentRoom ? occlusionCamera.currentRoom.index : -1;
-									CullJob cullJob = default;
-									cullJob.graph = graph;
-									cullJob.view = view;
-									cullJob.prevRoom = prevRoom;
-									cullJob.cameraRoom = cameraRoom;
-									cullJob.occludeeRooms.words = occludeeWords;
-									cullJob.occludeeRooms.roomWords = roomWords;
-									cullJob.visible = visible;
-									cullJob.superOccluded = superOccluded;
-									cullJob.visibleRooms = new Bitset(visibleRoomWords, 0, visibleWords);
-									cullJob.Run();
-									occlusionCamera.currentRoom = (cameraRoom.Value >= 0) ? roomRefs[cameraRoom.Value] : null;
-									if (cameraRoom.Value >= 0)
-									{{
-										for (int r = 0; r < roomRefs.Count; r++)
-										{{
-											if (roomRefs[r] != null)
-											{{
-												roomRefs[r].visible = ((visibleRoomWords[(int)((uint)r >> 6)] >> r) & 1UL) != 0;
-											}}
-										}}
-										for (int i = 0; i < all.Count; i++)
-										{{
-											all[i].CullRenderers(visible[i], superOccluded[i]);
-										}}
-										for (int i = 0; i < probes.Count; i++)
-										{{
-											probes[i].Cull(visible[i + all.Count]);
-										}}
-									}}
-								}}
-								finally
-								{{
-									cameraRoom.Dispose();
-								}}
-							}}
-							finally
-							{{
-								superOccluded.Dispose();
-							}}
-						}}
-						finally
-						{{
-							visible.Dispose();
-						}}
-					}}
-					finally
-					{{
-						visibleRoomWords.Dispose();
-					}}
+					_scratchLastFrame = Time.frameCount;
+					_scratchLastCount = count;
+					_scratchLastRoomWords = roomWords;
 				}}
-				finally
+				NativeArray<ulong> occludeeWords = _scratchOccludeeWords.GetSubArray(0, occludeeLen);
+				EnsureScratchArray(ref _scratchVisibleRoomWords, roomWords);
+				EnsureScratchArray(ref _scratchVisible, count);
+				EnsureScratchArray(ref _scratchSuperOccluded, count);
+				if (!_scratchCameraRoom.IsCreated) _scratchCameraRoom = new NativeReference<int>(Allocator.Persistent);
+				NativeArray<ulong> visibleRoomWords = _scratchVisibleRoomWords.GetSubArray(0, roomWords);
+				NativeArray<bool> visible = _scratchVisible.GetSubArray(0, count);
+				NativeArray<bool> superOccluded = _scratchSuperOccluded.GetSubArray(0, count);
+				for (int i = 0; i < roomWords; i++) visibleRoomWords[i] = 0UL;
+				for (int i = 0; i < count; i++) {{ visible[i] = false; superOccluded[i] = false; }}
+				_scratchCameraRoom.Value = -1;
+				View view = new View(new PROcclusion.View(camera));
+				int prevRoom = occlusionCamera.currentRoom ? occlusionCamera.currentRoom.index : -1;
+				CullJob cullJob = default;
+				cullJob.graph = graph;
+				cullJob.view = view;
+				cullJob.prevRoom = prevRoom;
+				cullJob.cameraRoom = _scratchCameraRoom;
+				cullJob.occludeeRooms.words = occludeeWords;
+				cullJob.occludeeRooms.roomWords = roomWords;
+				cullJob.visible = visible;
+				cullJob.superOccluded = superOccluded;
+				cullJob.visibleRooms = new Bitset(visibleRoomWords, 0, roomWords);
+				cullJob.Run();
+				occlusionCamera.currentRoom = (_scratchCameraRoom.Value >= 0) ? roomRefs[_scratchCameraRoom.Value] : null;
+				if (_scratchCameraRoom.Value >= 0)
 				{{
-					occludeeWords.Dispose();
+					for (int r = 0; r < roomRefs.Count; r++)
+					{{
+						if (roomRefs[r] != null)
+						{{
+							roomRefs[r].visible = ((visibleRoomWords[(int)((uint)r >> 6)] >> r) & 1UL) != 0;
+						}}
+					}}
+					for (int i = 0; i < all.Count; i++)
+					{{
+						all[i].CullRenderers(visible[i], superOccluded[i]);
+					}}
+					for (int i = 0; i < probes.Count; i++)
+					{{
+						probes[i].Cull(visible[i + all.Count]);
+					}}
 				}}
 			}}
 		}}

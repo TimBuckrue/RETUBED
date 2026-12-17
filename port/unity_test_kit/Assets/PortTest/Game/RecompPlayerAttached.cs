@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Footlong;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace PortTest
 {
@@ -18,6 +19,11 @@ namespace PortTest
     {
         static WristMenuManager[] wristMenus = new WristMenuManager[0];
         static float wristAt = -10f;
+
+        static RecompPlayerAttached()
+        {
+            SceneManager.sceneLoaded += (_, __) => wristAt = -10f;
+        }
 
         static bool IsItemPart(Transform t) =>
             t.GetComponent<Interactable>() != null || t.GetComponent<CompoundRigidbody>() != null || t.GetComponent<VirtualRigidbody>() != null
@@ -78,7 +84,7 @@ namespace PortTest
             }
             catch (Exception) { }
             float now = Time.realtimeSinceStartup;
-            if (now - wristAt > 1f)
+            if (now - wristAt > 5f)
             {
                 wristAt = now;
                 wristMenus = UnityEngine.Object.FindObjectsByType<WristMenuManager>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);

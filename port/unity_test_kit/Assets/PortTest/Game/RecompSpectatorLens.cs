@@ -61,6 +61,7 @@ namespace PortTest
 
         GameObject rig;
         Material material;
+        CommandBuffer resolveCmd;
         float meshK = -1f, meshAspect = -1f;
 
         public static float K(RecompSettings s) =>
@@ -96,12 +97,12 @@ namespace PortTest
         void OnEndCamera(ScriptableRenderContext context, Camera cam)
         {
             if (resolved == null || Source == null || cam == null || cam.targetTexture != Source) return;
-            var cmd = new CommandBuffer { name = "Recomp lens resolve" };
-            cmd.Blit(Source, resolved);
-            cmd.GenerateMips(resolved);
-            context.ExecuteCommandBuffer(cmd);
+            if (resolveCmd == null) resolveCmd = new CommandBuffer { name = "Recomp lens resolve" };
+            resolveCmd.Clear();
+            resolveCmd.Blit(Source, resolved);
+            resolveCmd.GenerateMips(resolved);
+            context.ExecuteCommandBuffer(resolveCmd);
             context.Submit();
-            cmd.Release();
         }
 
         void OnDestroy()
@@ -110,6 +111,7 @@ namespace PortTest
             if (rig != null) Destroy(rig);
             if (material != null) Destroy(material);
             if (GridMesh != null) Destroy(GridMesh);
+            if (resolveCmd != null) { resolveCmd.Release(); resolveCmd = null; }
             RenderPipelineManager.endCameraRendering -= OnEndCamera;
             ReleaseTargets();
         }

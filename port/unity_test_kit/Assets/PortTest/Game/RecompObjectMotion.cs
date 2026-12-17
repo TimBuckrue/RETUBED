@@ -4,6 +4,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.RenderGraphModule;
 using UnityEngine.Rendering.RenderGraphModule.Util;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 
 namespace PortTest
 {
@@ -114,6 +115,7 @@ namespace PortTest
         public static int Executed { get; private set; }
         public static int DrawsIssued { get; private set; }
         static int logLines;
+        readonly List<RecompObjectMotionCounter.Mover> passDraws = new List<RecompObjectMotionCounter.Mover>(64);
 
         public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
         {
@@ -122,7 +124,9 @@ namespace PortTest
             bool depthOk = res.cameraDepthTexture.IsValid();
             if (DebugLog && logLines < 60) { logLines++; Debug.Log($"[Recomp] object motion pass: recorded frame {Time.frameCount}, motion-vector target {targetOk}, depth texture {depthOk}, draws {movers.Movers.Count} (attached {movers.AttachedDrawn}), fill {DebugFill}"); }
             if (material == null || !targetOk || !depthOk) { SkippedNoTarget++; return; }
-            var list = new List<RecompObjectMotionCounter.Mover>(movers.Movers);
+            passDraws.Clear();
+            passDraws.AddRange(movers.Movers);
+            var list = passDraws;
             LastDraws = list.Count;
             bool taa = false;
             try { taa = frameData.Get<UniversalCameraData>().antialiasing == AntialiasingMode.TemporalAntiAliasing; } catch (System.Exception) { }
@@ -250,10 +254,16 @@ namespace PortTest
         }
 
         // ---- world movers ("Camera + Objects")
-        readonly List<MeshRenderer> candidates = new List<MeshRenderer>();
+        struct Candidate
+        {
+            public MeshRenderer renderer;
+            public MeshFilter filter;
+        }
+        readonly List<Candidate> candidates = new List<Candidate>();
         readonly Dictionary<MeshRenderer, Matrix4x4> last = new Dictionary<MeshRenderer, Matrix4x4>();
         public readonly List<Mover> Movers = new List<Mover>();
         float refreshedAt = -10f;
+        bool sceneHooked;
         public int Candidates => candidates.Count;
         public int Skinned { get; private set; }
         public int Moving => Movers.Count;
@@ -273,8 +283,21 @@ namespace PortTest
         readonly HashSet<Renderer> attachedSet = new HashSet<Renderer>();
         readonly Dictionary<Object, Matrix4x4> lastAttached = new Dictionary<Object, Matrix4x4>();
         readonly List<Transform> roots = new List<Transform>(), rootsBefore = new List<Transform>();
+        readonly HashSet<Object> keepScratch = new HashSet<Object>();
+        readonly List<Object> staleScratch = new List<Object>();
+        readonly List<Renderer> rendererScratch = new List<Renderer>();
+        readonly List<Canvas> canvasScratch = new List<Canvas>();
         float attachedAt = -10f;
         static Mesh quad;
+
+        void EnsureSceneHook()
+        {
+            if (sceneHooked) return;
+            sceneHooked = true;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        void OnSceneLoaded(Scene s, LoadSceneMode m) => refreshedAt = attachedAt = -10f;
         public int AttachedCount => attached.Count;
         public int AttachedDrawn { get; private set; }
         public int AttachedSkinnedDrawn { get; private set; }
@@ -340,11 +363,13 @@ namespace PortTest
         {
             attached.Clear();
             attachedSet.Clear();
-            var keep = new HashSet<Object>();
+            keepScratch.Clear();
             foreach (var root in roots)
             {
                 if (root == null) continue;
-                foreach (var r in root.GetComponentsInChildren<Renderer>(false))
+                rendererScratch.Clear();
+                root.GetComponentsInChildren(false, rendererScratch);
+                foreach (var r in rendererScratch)
                 {
                     if (r == null || !attachedSet.Add(r)) continue;
                     if (r.GetComponentInParent<TunnelingVignette>() != null) continue;   // screen-space overlays: never
@@ -356,20 +381,22 @@ namespace PortTest
                     var subs = OpaqueSubs(r, mesh);
                     if (subs.Length == 0) continue;
                     attached.Add(new Attached { renderer = r, mesh = mesh, subs = subs, reference = reference });
-                    keep.Add(r);
+                    keepScratch.Add(r);
                 }
-                foreach (var c in root.GetComponentsInChildren<Canvas>(false))
+                canvasScratch.Clear();
+                root.GetComponentsInChildren(false, canvasScratch);
+                foreach (var c in canvasScratch)
                 {
-                    if (c == null || !c.isRootCanvas || c.renderMode != RenderMode.WorldSpace || keep.Contains(c)) continue;
+                    if (c == null || !c.isRootCanvas || c.renderMode != RenderMode.WorldSpace || keepScratch.Contains(c)) continue;
                     var rt = c.transform as RectTransform;
                     if (rt == null) continue;
                     attached.Add(new Attached { canvas = c, rect = rt });
-                    keep.Add(c);
+                    keepScratch.Add(c);
                 }
             }
-            var stale = new List<Object>();
-            foreach (var k in lastAttached.Keys) if (k == null || !keep.Contains(k)) stale.Add(k);
-            foreach (var k in stale) lastAttached.Remove(k);
+            staleScratch.Clear();
+            foreach (var k in lastAttached.Keys) if (k == null || !keepScratch.Contains(k)) staleScratch.Add(k);
+            foreach (var k in staleScratch) lastAttached.Remove(k);
         }
 
         static Matrix4x4 Delta(bool had, Matrix4x4 prev, Matrix4x4 cur)
@@ -387,6 +414,7 @@ namespace PortTest
 
         public void Sample(int layerMask, bool worldMovers)
         {
+            EnsureSceneHook();
             float now = Time.realtimeSinceStartup;
             Movers.Clear();
             AttachedDrawn = AttachedSkinnedDrawn = AttachedCanvasDrawn = 0;
@@ -396,7 +424,7 @@ namespace PortTest
             rootsBefore.Clear();
             rootsBefore.AddRange(roots);
             RecompPlayerAttached.CollectRoots(roots);
-            if (!RootsEqual(roots, rootsBefore) || now - attachedAt > 0.5f) { attachedAt = now; RefreshAttached(); }
+            if (!RootsEqual(roots, rootsBefore) || now - attachedAt > 2f) { attachedAt = now; RefreshAttached(); }
             // probe: ProbeNoAttached = the behavior before round 16 (held items get URP's depth-based camera motion)
             if (!ProbeNoAttached) foreach (var a in attached)
             {
@@ -442,7 +470,7 @@ namespace PortTest
             bool havePrev = sweepOn && prevVPFrame == Time.frameCount - 1;
             float ph = sweepOn ? scam.pixelHeight : 0f, pw = sweepOn ? scam.pixelWidth : 0f, p11 = sweepOn ? scam.projectionMatrix.m11 : 0f;
             int budget = SweepBudget;
-            if (now - refreshedAt > 1f)
+            if (now - refreshedAt > 3f)
             {
                 refreshedAt = now;
                 candidates.Clear();
@@ -456,22 +484,26 @@ namespace PortTest
                     if (r.motionVectorGenerationMode != MotionVectorGenerationMode.Object) continue;
                     var m = r.sharedMaterial;
                     if (m == null || m.renderQueue >= 2500) continue;
-                    candidates.Add(mr);
+                    var mf = mr.GetComponent<MeshFilter>();
+                    if (mf == null) continue;
+                    candidates.Add(new Candidate { renderer = mr, filter = mf });
                 }
             }
-            foreach (var r in candidates)
+            foreach (var c in candidates)
             {
-                if (r == null || attachedSet.Contains(r)) continue;
+                var r = c.renderer;
+                var mf = c.filter;
+                if (r == null || mf == null || attachedSet.Contains(r)) continue;
                 var cur = r.localToWorldMatrix;
                 bool had = last.TryGetValue(r, out var prev);
                 last[r] = cur;
                 if (!had || prev == cur || !r.isVisible) continue;
-                var mf = r.GetComponent<MeshFilter>();
-                if (mf == null || mf.sharedMesh == null) continue;
+                var mesh = mf.sharedMesh;
+                if (mesh == null) continue;
                 var dl = Delta(true, prev, cur);
                 int k = sweepOn ? SweepCount(r, dl, vp, havePrev, ph, pw, p11, ref budget) : 0;
                 SweepCopies += k;
-                Movers.Add(new Mover { mesh = mf.sharedMesh, source = r, current = cur, delta = dl, sweep = k });
+                Movers.Add(new Mover { mesh = mesh, source = r, current = cur, delta = dl, sweep = k });
                 WorldMovers++;
             }
             if (sweepOn) { prevVP = vp; prevVPFrame = Time.frameCount; }

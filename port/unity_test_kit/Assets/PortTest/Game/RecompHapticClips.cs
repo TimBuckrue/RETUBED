@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using Footlong;
 using Footlong.PortCompat;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.XR;
 
 namespace PortTest
@@ -336,6 +337,11 @@ namespace PortTest
         public static float EmphasisSeconds(float f) => Mathf.Lerp(EmphasisLongMs, EmphasisShortMs, Mathf.Clamp01(f)) / 1000f;
 
         static readonly Dictionary<int, Envelope> cache = new Dictionary<int, Envelope>();
+        static readonly Dictionary<Type, FieldInfo> jsonFields = new Dictionary<Type, FieldInfo>();
+        static readonly Queue<ScriptableObject> prewarmQueue = new Queue<ScriptableObject>();
+        static readonly HashSet<int> prewarmQueued = new HashSet<int>();
+        static Type cachedClipType;
+        static bool clipTypeLookedUp;
 
         /// <summary>The rendered envelope of a HapticClip (its json field), cached; null when it has none.</summary>
         public static Envelope EnvelopeOf(ScriptableObject clip)
@@ -346,12 +352,56 @@ namespace PortTest
             e = null;
             try
             {
-                var json = clip.GetType().GetField("json", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(clip) as string;
+                var t = clip.GetType();
+                if (!jsonFields.TryGetValue(t, out var jf))
+                {
+                    jf = t.GetField("json", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                    jsonFields[t] = jf;
+                }
+                var json = jf?.GetValue(clip) as string;
                 if (!string.IsNullOrEmpty(json)) e = Render(clip.name, json);
             }
             catch (Exception ex) { Debug.Log($"[Recomp] haptic clips: '{clip.name}' could not be read: {ex.Message}"); }
             cache[id] = e;
             return e;
+        }
+
+        void OnEnable() => SceneManager.sceneLoaded += OnSceneLoaded;
+
+        void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
+
+        void OnSceneLoaded(Scene s, LoadSceneMode m) => EnqueueLoadedClips();
+
+        static void EnqueueLoadedClips()
+        {
+            if (!Enabled) return;
+            if (!clipTypeLookedUp)
+            {
+                clipTypeLookedUp = true;
+                cachedClipType = Type.GetType("Oculus.Haptics.HapticClip, Oculus.Haptics", false);
+            }
+            if (cachedClipType == null) return;
+            try
+            {
+                foreach (var obj in Resources.FindObjectsOfTypeAll(cachedClipType))
+                {
+                    if (obj is ScriptableObject so && !cache.ContainsKey(so.GetInstanceID()) && prewarmQueued.Add(so.GetInstanceID()))
+                        prewarmQueue.Enqueue(so);
+                }
+            }
+            catch (Exception) { }
+        }
+
+        static void StepPrewarm()
+        {
+            if (prewarmQueue.Count == 0) return;
+            double start = Time.realtimeSinceStartupAsDouble;
+            for (int i = 0; i < 2 && prewarmQueue.Count > 0; i++)
+            {
+                var clip = prewarmQueue.Dequeue();
+                if (clip != null) EnvelopeOf(clip);
+                if (Time.realtimeSinceStartupAsDouble - start >= 0.0005) break;
+            }
         }
 
         /// <summary>Linear between breakpoints, held before the first and after the last.</summary>
@@ -381,13 +431,25 @@ namespace PortTest
             if (pts == null || pts.Length == 0) return null;
             var e = new Envelope { name = name };
             e.ampT = new float[pts.Length]; e.ampV = new float[pts.Length];
-            var et = new List<float>(); var ea = new List<float>(); var ef = new List<float>();
+            int empCount = 0;
             for (int i = 0; i < pts.Length; i++)
             {
                 e.ampT[i] = pts[i].time; e.ampV[i] = pts[i].amplitude;
-                if (pts[i].emphasis != null && pts[i].emphasis.amplitude > 0f) { et.Add(pts[i].time); ea.Add(Mathf.Clamp01(pts[i].emphasis.amplitude)); ef.Add(Mathf.Clamp01(pts[i].emphasis.frequency)); }
+                if (pts[i].emphasis != null && pts[i].emphasis.amplitude > 0f) empCount++;
             }
-            e.empT = et.ToArray(); e.empA = ea.ToArray(); e.empF = ef.ToArray();
+            e.empT = new float[empCount]; e.empA = new float[empCount]; e.empF = new float[empCount];
+            int ei = 0;
+            for (int i = 0; i < pts.Length && ei < empCount; i++)
+            {
+                var emp = pts[i].emphasis;
+                if (emp != null && emp.amplitude > 0f)
+                {
+                    e.empT[ei] = pts[i].time;
+                    e.empA[ei] = Mathf.Clamp01(emp.amplitude);
+                    e.empF[ei] = Mathf.Clamp01(emp.frequency);
+                    ei++;
+                }
+            }
             var fp = env.frequency;
             int nf = fp == null ? 0 : fp.Length;
             e.freqT = new float[nf]; e.freqV = new float[nf];
@@ -562,7 +624,11 @@ namespace PortTest
                 RenderFor(0);
                 RenderFor(1);
             }
-            if (TestClock == null) Step(Now, Time.unscaledDeltaTime);
+            if (TestClock == null)
+            {
+                StepPrewarm();
+                Step(Now, Time.unscaledDeltaTime);
+            }
         }
 
         /// <summary>One frame of the sender: now on the clip clock, dt the frame time that just passed (the next one is

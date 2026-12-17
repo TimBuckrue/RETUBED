@@ -31,14 +31,16 @@ namespace PortTest.Editor
             PlayerSettings.runInBackground = true;
             PlayerSettings.allowUnsafeCode = true;   // recovered Assembly-CSharp (T3) has no asmdef of its own
             SetInputHandlingBoth();
-            // UNITY_DOTS_DEBUG: Entities' debug checks without the collections safety system - a SetComponentData on an
-            // entity that lacks the component throws instead of writing over entity-store memory (T3 run 3: an AIBuild
-            // chain cut short by a placeholder left the player's AI entity without ArmedComp -> native crash later).
-            // Changes no struct layout the recovered code copies (EntityManager.m_IsInExclusiveTransaction defaults to 0).
+            // UNITY_DOTS_DEBUG: Entities' debug checks without the collections safety system. Off in release builds
+            // by default for performance; set RECOMP_DOTS_DEBUG=1 when diagnosing missing-component/ECS issues.
+            bool dotsDebug = System.Environment.GetEnvironmentVariable("RECOMP_DOTS_DEBUG") == "1";
             var t0 = NamedBuildTarget.Standalone;
-            var defs0 = PlayerSettings.GetScriptingDefineSymbols(t0);
-            if (!defs0.Split(';').Contains("UNITY_DOTS_DEBUG"))
-                PlayerSettings.SetScriptingDefineSymbols(t0, string.IsNullOrEmpty(defs0) ? "UNITY_DOTS_DEBUG" : defs0 + ";UNITY_DOTS_DEBUG");
+            var defs0 = PlayerSettings.GetScriptingDefineSymbols(t0).Split(';').Where(d => d.Length > 0).ToList();
+            if (dotsDebug && !defs0.Contains("UNITY_DOTS_DEBUG")) defs0.Add("UNITY_DOTS_DEBUG");
+            if (!dotsDebug) defs0.RemoveAll(d => d == "UNITY_DOTS_DEBUG");
+            PlayerSettings.SetScriptingDefineSymbols(t0, string.Join(";", defs0));
+            PlayerSettings.gcIncremental = true;
+            PlayerSettings.graphicsJobs = System.Environment.GetEnvironmentVariable("RECOMP_GRAPHICS_JOBS") != "0";
             ImportTmpEssentials();
             GameSettingsImport.Apply();   // the game's layers / physics / timestep (Editor/game_settings.json)
             RenderParity.Apply();         // the Quest player's URP asset / renderer / global / quality settings, GT tonemapping (render package)

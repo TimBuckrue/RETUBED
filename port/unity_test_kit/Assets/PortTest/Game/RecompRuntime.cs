@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.XR;
 
 namespace PortTest
@@ -71,6 +72,9 @@ namespace PortTest
         static int lastWindowFrame;
         static float saveAt = -1f;
         static XRDisplaySubsystem lastDisplay;
+        static XRDisplaySubsystem cachedDisplay;
+        static float nextDisplayScan;
+        static float nextDriftCheck;
         static int mirrorProbeFrame = -1;
         static bool mirrorProbed;
 
@@ -295,12 +299,25 @@ namespace PortTest
 
         // ------------------------------------------------------------------ XR mirror
 
-        public static XRDisplaySubsystem ActiveDisplay()
+        void OnEnable() => SceneManager.sceneLoaded += OnSceneLoaded;
+
+        void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
+
+        void OnSceneLoaded(Scene s, LoadSceneMode m) => nextDriftCheck = 0f;
+
+        public static XRDisplaySubsystem ActiveDisplay() => ActiveDisplay(forceScan: true);
+
+        public static XRDisplaySubsystem ActiveDisplay(bool forceScan)
         {
+            if (cachedDisplay != null && cachedDisplay.running) return cachedDisplay;
+            float now = Time.unscaledTime;
+            if (!forceScan && now < nextDisplayScan) return null;
+            nextDisplayScan = now + 0.5f;
+            cachedDisplay = null;
             displays.Clear();
             SubsystemManager.GetSubsystems(displays);
             foreach (var d in displays)
-                if (d != null && d.running) return d;
+                if (d != null && d.running) { cachedDisplay = d; return d; }
             return null;
         }
 
@@ -336,9 +353,10 @@ namespace PortTest
             return BootMirrorMode != int.MinValue && LastMirrorModeSet != int.MinValue ? BootMirrorMode : (int?)null;
         }
 
-        static void UpdateMirror()
+        static void UpdateMirror() => UpdateMirror(ActiveDisplay());
+
+        static void UpdateMirror(XRDisplaySubsystem d)
         {
-            var d = ActiveDisplay();
             if (d == null) { lastDisplay = null; return; }
             if (d != lastDisplay)
             {
@@ -434,10 +452,12 @@ namespace PortTest
             }
         }
 
-        static void ApplyVSync(RecompSettings s)
+        static void ApplyVSync(RecompSettings s) => ApplyVSync(s, ActiveDisplay());
+
+        static void ApplyVSync(RecompSettings s, XRDisplaySubsystem disp)
         {
             if (baseVSync == int.MinValue) baseVSync = QualitySettings.vSyncCount;
-            bool xr = ActiveDisplay() != null;
+            bool xr = disp != null;
             int want = xr || !FrameLimitsApplied ? baseVSync : s.vsync ? 1 : 0;
             if (QualitySettings.vSyncCount != want) QualitySettings.vSyncCount = want;
             if (want != lastVSync)
@@ -473,12 +493,14 @@ namespace PortTest
         public static void ApplyCurrent()
         {
             var s = RecompSettings.Current;
+            nextDriftCheck = Time.unscaledTime + 0.5f;
             RecompSpectatorCamera.SetEnabled(s.spectator);
             RecompGraphics.Apply(s);
             RecompFoveation.Apply(s.foveation, s.foveationEyeTracking, s.foveationFlipVertical);
             RecompFingers.Apply(s.fingerTracking);
-            ApplyVSync(s);
-            UpdateMirror();
+            var disp = ActiveDisplay(forceScan: true);
+            ApplyVSync(s, disp);
+            UpdateMirror(disp);
             ApplyWindow(force: false);
         }
 
@@ -505,9 +527,15 @@ namespace PortTest
             RecompCursorHide.Tick();
             var s = RecompSettings.Current;
             RecompSpectatorCamera.SetEnabled(s.spectator);
-            RecompGraphics.Apply(s);   // keeps an override in place if anything else writes the value
-            ApplyVSync(s);
-            UpdateMirror();
+            float now = Time.unscaledTime;
+            if (now >= nextDriftCheck || (mirrorProbeFrame >= 0 && !mirrorProbed && Time.frameCount >= mirrorProbeFrame))
+            {
+                nextDriftCheck = now + 0.5f;
+                var disp = ActiveDisplay(forceScan: false);
+                RecompGraphics.Apply(s);   // keeps an override in place if anything else writes the value
+                ApplyVSync(s, disp);
+                UpdateMirror(disp);
+            }
             // a window the user resized by hand (Windowed): remember its size
             if (WindowBlockedReason == null && s.windowMode == (int)RecompSettings.WindowMode.Windowed && Screen.fullScreenMode == FullScreenMode.Windowed
                 && Time.frameCount - lastWindowFrame > 60 && (Screen.width != s.windowedWidth || Screen.height != s.windowedHeight) && Screen.width >= 320 && Screen.height >= 200)

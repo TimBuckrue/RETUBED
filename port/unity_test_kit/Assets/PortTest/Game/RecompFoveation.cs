@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq.Expressions;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
@@ -74,7 +75,6 @@ namespace PortTest
             public bool flipY;
             public Matrix4x4 proj;
             public Vector3[] rays;               // view-space ray of each tile's center
-            public Color[] data;
             public Texture2D cpu;
             public RTHandle sri;
             public Vector3 lastFocus;
@@ -84,7 +84,6 @@ namespace PortTest
 
             public void Release()
             {
-                data = null;
                 if (cpu != null) UnityEngine.Object.Destroy(cpu);
                 sri?.Release();
                 sri = null; cpu = null; rays = null; uploaded = false;
@@ -108,6 +107,12 @@ namespace PortTest
         static FieldInfo passesField;
         static MethodInfo setSri, setCombiner;
         static PropertyInfo passNameProp;
+        static Func<object, string> getPassName;
+        static Action<object, TextureHandle, AccessFlags, int, int> callSetSri;
+        static Action<object, ShadingRateCombinerStage, ShadingRateCombiner> callSetCombiner;
+        static bool singlePassWarned;
+        static Camera cachedHead;
+        static int cachedHeadFrame = -1;
         static bool reflectionTried, reflectionOk;
 
         public static string Histogram(int eye) => $"1x1 {eyes[eye].histogram[0]}, 2x2 {eyes[eye].histogram[1]}, 4x4 {eyes[eye].histogram[2]} of {eyes[eye].tiles.x}x{eyes[eye].tiles.y} tiles";
@@ -169,7 +174,13 @@ namespace PortTest
 
         static Camera Head()
         {
-            var cam = Camera.main;
+            int frame = Time.frameCount;
+            if (cachedHeadFrame != frame || cachedHead == null)
+            {
+                cachedHeadFrame = frame;
+                cachedHead = Camera.main;
+            }
+            var cam = cachedHead;
             return cam != null && cam.isActiveAndEnabled ? cam : null;
         }
 
@@ -257,7 +268,7 @@ namespace PortTest
                         focus = view.MultiplyVector(head.transform.TransformDirection(gazeHead)).normalized;
                     }
                     if (e.uploaded && Vector3.Angle(focus, e.lastFocus) < RefillDegrees && Mathf.Abs(full - e.lastFull) < 0.5f && Mathf.Abs(half - e.lastHalf) < 0.5f) continue;
-                    Fill(e, focus, full, half);
+                    Fill(ctx, e, focus, full, half);
                 }
             }
             catch (Exception ex)
@@ -284,28 +295,27 @@ namespace PortTest
             }
         }
 
-        static void Fill(Eye e, Vector3 focus, float full, float half)
+        static void Fill(ScriptableRenderContext ctx, Eye e, Vector3 focus, float full, float half)
         {
             float cosFull = Mathf.Cos(full * Mathf.Deg2Rad), cosHalf = Mathf.Cos(half * Mathf.Deg2Rad);
             Color outer = color4, mid = DebugHarsh ? color4 : color2;
             int n1 = 0, n2 = 0, n4 = 0;
             var rays = e.rays;
-            var data = e.data;
+            var raw = e.cpu.GetRawTextureData<Color>();
             for (int k = 0; k < rays.Length; k++)
             {
                 float d = rays[k].x * focus.x + rays[k].y * focus.y + rays[k].z * focus.z;
-                if (d >= cosFull) { data[k] = color1; n1++; }
-                else if (d >= cosHalf) { data[k] = mid; n2++; }
-                else { data[k] = outer; n4++; }
+                if (d >= cosFull) { raw[k] = color1; n1++; }
+                else if (d >= cosHalf) { raw[k] = mid; n2++; }
+                else { raw[k] = outer; n4++; }
             }
             e.histogram[0] = n1; e.histogram[1] = n2; e.histogram[2] = n4;
-            e.cpu.SetPixels(data);
             e.cpu.Apply(false, false);
             if (convert == null) convert = new CommandBuffer { name = "Recomp foveation rates" };
             convert.Clear();
             // our rows are already in the image's order (flipY in BuildRays): no flip here
             Vrs.ColorMaskTextureToShadingRateImageDispatch(convert, e.sri, e.cpu, false);
-            Graphics.ExecuteCommandBuffer(convert);
+            ctx.ExecuteCommandBuffer(convert);
             e.lastFocus = focus; e.lastFull = full; e.lastHalf = half;
             e.uploaded = true;
         }
@@ -323,7 +333,6 @@ namespace PortTest
             rt.Create();
             e.sri = RTHandles.Alloc(rt);
             e.cpu = new Texture2D(tiles.x, tiles.y, TextureFormat.RGBAFloat, false, true) { name = "Recomp foveation mask", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            e.data = new Color[tiles.x * tiles.y];
             e.rays = new Vector3[tiles.x * tiles.y];
             e.proj = Matrix4x4.zero;
             Debug.Log($"[Recomp] foveation: rate image {tiles.x}x{tiles.y} tiles for a {width}x{height} eye picture{(flipY ? " (rows top-down)" : "")}");
@@ -356,7 +365,39 @@ namespace PortTest
                 SupportNote = "this build's render pipeline has no place to attach the rates (RenderGraph internals changed)";
                 Debug.LogWarning("[Recomp] foveation: " + SupportNote);
             }
+            else
+            {
+                CompilePassDelegates(passType);
+            }
             return reflectionOk;
+        }
+
+        static void CompilePassDelegates(Type passType)
+        {
+            try
+            {
+                var objP = Expression.Parameter(typeof(object), "p");
+                var typed = Expression.Convert(objP, passType);
+                getPassName = Expression.Lambda<Func<object, string>>(Expression.Property(typed, passNameProp), objP).Compile();
+
+                var pTex = Expression.Parameter(typeof(TextureHandle), "tex");
+                var pAcc = Expression.Parameter(typeof(AccessFlags), "acc");
+                var pSlice = Expression.Parameter(typeof(int), "slice");
+                var pDepth = Expression.Parameter(typeof(int), "depth");
+                callSetSri = Expression.Lambda<Action<object, TextureHandle, AccessFlags, int, int>>(
+                    Expression.Call(typed, setSri, pTex, pAcc, pSlice, pDepth), objP, pTex, pAcc, pSlice, pDepth).Compile();
+
+                var pStage = Expression.Parameter(typeof(ShadingRateCombinerStage), "stage");
+                var pComb = Expression.Parameter(typeof(ShadingRateCombiner), "comb");
+                callSetCombiner = Expression.Lambda<Action<object, ShadingRateCombinerStage, ShadingRateCombiner>>(
+                    Expression.Call(typed, setCombiner, pStage, pComb), objP, pStage, pComb).Compile();
+            }
+            catch (Exception)
+            {
+                getPassName = null;
+                callSetSri = null;
+                callSetCombiner = null;
+            }
         }
 
         // URP's passes that shade the scene into the eye picture (UniversalRenderer: DrawObjectsPass / DrawSkyboxPass).
@@ -400,6 +441,15 @@ namespace PortTest
                 try
                 {
                     var cameraData = frameData.Get<UniversalCameraData>();
+                    if (cameraData.xr != null && cameraData.xr.enabled && cameraData.xr.singlePassEnabled)
+                    {
+                        if (!singlePassWarned)
+                        {
+                            singlePassWarned = true;
+                            Debug.LogWarning("[Recomp] foveation: disabled under SinglePassInstanced (2D VRS image is per-eye)");
+                        }
+                        return;
+                    }
                     var res = frameData.Get<UniversalResourceData>();
                     Camera cam = cameraData.camera;
                     int index = 0;
@@ -419,23 +469,39 @@ namespace PortTest
                     if (!sri.IsValid()) return;
                     var passes = passesField.GetValue(renderGraph) as System.Collections.IList;
                     if (passes == null) return;
-                    args[0] = sri; args[1] = AccessFlags.Read; args[2] = 0; args[3] = 0;
                     int n = 0;
-                    names.Clear();
                     bool logAll = DebugLogPasses && Time.frameCount % 600 == 0;
+                    bool recordNames = logAll || string.IsNullOrEmpty(LastPatchedNames);
+                    if (recordNames) names.Clear();
                     System.Text.StringBuilder all = logAll ? new System.Text.StringBuilder() : null;
+                    bool useCompiled = callSetSri != null && callSetCombiner != null && getPassName != null;
+                    if (!useCompiled) { args[0] = sri; args[1] = AccessFlags.Read; args[2] = 0; args[3] = 0; }
                     for (int i = 0; i < passes.Count; i++)
                     {
-                        string name = passNameProp.GetValue(passes[i]) as string;
+                        object pass = passes[i];
+                        string name = useCompiled ? getPassName(pass) : passNameProp.GetValue(pass) as string;
                         all?.Append(name).Append(" | ");
-                        if (!IsScenePass(passes[i], name)) continue;
-                        setSri.Invoke(passes[i], args);
-                        setCombiner.Invoke(passes[i], combiner);
+                        if (!IsScenePass(pass, name)) continue;
+                        if (useCompiled)
+                        {
+                            callSetSri(pass, sri, AccessFlags.Read, 0, 0);
+                            callSetCombiner(pass, ShadingRateCombinerStage.Fragment, ShadingRateCombiner.Override);
+                        }
+                        else
+                        {
+                            setSri.Invoke(pass, args);
+                            setCombiner.Invoke(pass, combiner);
+                        }
                         n++;
-                        names.Append(string.IsNullOrEmpty(name) ? passes[i].GetType().GetGenericArguments()[0].DeclaringType.Name : name).Append("; ");
+                        if (recordNames)
+                            names.Append(string.IsNullOrEmpty(name) ? pass.GetType().GetGenericArguments()[0].DeclaringType.Name : name).Append("; ");
                     }
                     PassesPatchedLastFrame += n;
-                    if (n > 0) { FramesApplied++; LastPatchedNames = names.ToString(); }
+                    if (n > 0)
+                    {
+                        FramesApplied++;
+                        if (recordNames) LastPatchedNames = names.ToString();
+                    }
                     if (logAll) { LastAllNames = all.ToString(); Debug.Log($"[Recomp] foveation: eye {index}, {n} scene passes given the rates ({names}) of: {all}"); }
                 }
                 catch (Exception ex)

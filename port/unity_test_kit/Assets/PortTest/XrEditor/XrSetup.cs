@@ -62,7 +62,10 @@ namespace PortTest.Editor
             var openxr = OpenXRSettings.GetSettingsForBuildTargetGroup(group);
             if (openxr != null)
             {
-                openxr.renderMode = OpenXRSettings.RenderMode.MultiPass;
+                string modeEnv = (System.Environment.GetEnvironmentVariable("RECOMP_XR_RENDER_MODE") ?? "").Trim();
+                bool singlePass = string.Equals(modeEnv, "SinglePassInstanced", System.StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(modeEnv, "SinglePass", System.StringComparison.OrdinalIgnoreCase);
+                openxr.renderMode = singlePass ? OpenXRSettings.RenderMode.SinglePassInstanced : OpenXRSettings.RenderMode.MultiPass;
                 // features of kit classes are added to the settings asset by the OpenXR editor on domain reload; make sure
                 // they exist before enabling (no-op when present)
                 FeatureHelpers.RefreshFeatures(group);

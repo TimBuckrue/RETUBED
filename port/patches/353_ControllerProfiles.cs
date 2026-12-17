@@ -426,28 +426,85 @@ namespace Footlong.PortCompat
 		{
 			public InputDevice device;
 
+			internal static readonly InputFeatureUsage<Vector2> UsagePrimary2DAxis = new InputFeatureUsage<Vector2>("Primary2DAxis");
+			internal static readonly InputFeatureUsage<float> UsageTrigger = new InputFeatureUsage<float>("Trigger");
+			internal static readonly InputFeatureUsage<float> UsageGrip = new InputFeatureUsage<float>("Grip");
+			internal static readonly InputFeatureUsage<bool> UsagePrimaryButton = new InputFeatureUsage<bool>("PrimaryButton");
+			internal static readonly InputFeatureUsage<bool> UsageSecondaryButton = new InputFeatureUsage<bool>("SecondaryButton");
+			internal static readonly InputFeatureUsage<bool> UsagePrimary2DAxisClick = new InputFeatureUsage<bool>("Primary2DAxisClick");
+			internal static readonly InputFeatureUsage<bool> UsageMenuButton = new InputFeatureUsage<bool>("MenuButton");
+			internal static readonly InputFeatureUsage<bool> UsagePrimaryTouch = new InputFeatureUsage<bool>("PrimaryTouch");
+			internal static readonly InputFeatureUsage<bool> UsageSecondaryTouch = new InputFeatureUsage<bool>("SecondaryTouch");
+			internal static readonly InputFeatureUsage<bool> UsageTriggerTouch = new InputFeatureUsage<bool>("TriggerTouch");
+			internal static readonly InputFeatureUsage<bool> UsageThumbrestTouch = new InputFeatureUsage<bool>("ThumbrestTouch");
+
+			private static readonly Dictionary<string, InputFeatureUsage<bool>> BoolUsages = new Dictionary<string, InputFeatureUsage<bool>>(16);
+			private static readonly Dictionary<string, InputFeatureUsage<float>> FloatUsages = new Dictionary<string, InputFeatureUsage<float>>(8);
+			private static readonly Dictionary<string, InputFeatureUsage<Vector2>> Vector2Usages = new Dictionary<string, InputFeatureUsage<Vector2>>(8);
+			private static readonly Dictionary<string, InputFeatureUsage<Vector3>> Vector3Usages = new Dictionary<string, InputFeatureUsage<Vector3>>(4);
+
+			private static InputFeatureUsage<bool> BoolUsage(string name)
+			{
+				if (!BoolUsages.TryGetValue(name, out var u))
+				{
+					u = new InputFeatureUsage<bool>(name);
+					BoolUsages[name] = u;
+				}
+				return u;
+			}
+
+			private static InputFeatureUsage<float> FloatUsage(string name)
+			{
+				if (!FloatUsages.TryGetValue(name, out var u))
+				{
+					u = new InputFeatureUsage<float>(name);
+					FloatUsages[name] = u;
+				}
+				return u;
+			}
+
+			private static InputFeatureUsage<Vector2> Vector2Usage(string name)
+			{
+				if (!Vector2Usages.TryGetValue(name, out var u))
+				{
+					u = new InputFeatureUsage<Vector2>(name);
+					Vector2Usages[name] = u;
+				}
+				return u;
+			}
+
+			private static InputFeatureUsage<Vector3> Vector3Usage(string name)
+			{
+				if (!Vector3Usages.TryGetValue(name, out var u))
+				{
+					u = new InputFeatureUsage<Vector3>(name);
+					Vector3Usages[name] = u;
+				}
+				return u;
+			}
+
 			public override string Name => device.name;
 
 			public override string Manufacturer => device.manufacturer;
 
 			public override bool TryGetBool(string usage, out bool value)
 			{
-				return device.TryGetFeatureValue(new InputFeatureUsage<bool>(usage), out value);
+				return device.TryGetFeatureValue(BoolUsage(usage), out value);
 			}
 
 			public override bool TryGetFloat(string usage, out float value)
 			{
-				return device.TryGetFeatureValue(new InputFeatureUsage<float>(usage), out value);
+				return device.TryGetFeatureValue(FloatUsage(usage), out value);
 			}
 
 			public override bool TryGetVector2(string usage, out Vector2 value)
 			{
-				return device.TryGetFeatureValue(new InputFeatureUsage<Vector2>(usage), out value);
+				return device.TryGetFeatureValue(Vector2Usage(usage), out value);
 			}
 
 			public override bool TryGetVector3(string usage, out Vector3 value)
 			{
-				return device.TryGetFeatureValue(new InputFeatureUsage<Vector3>(usage), out value);
+				return device.TryGetFeatureValue(Vector3Usage(usage), out value);
 			}
 		}
 
@@ -621,6 +678,22 @@ namespace Footlong.PortCompat
 		public static HandValues Read(Source s)
 		{
 			HandValues v = default;
+			if (s is DeviceSource ds)
+			{
+				InputDevice d = ds.device;
+				d.TryGetFeatureValue(DeviceSource.UsagePrimary2DAxis, out v.stick);
+				d.TryGetFeatureValue(DeviceSource.UsageTrigger, out v.trigger);
+				d.TryGetFeatureValue(DeviceSource.UsageGrip, out v.grip);
+				d.TryGetFeatureValue(DeviceSource.UsagePrimaryButton, out v.primary);
+				d.TryGetFeatureValue(DeviceSource.UsageSecondaryButton, out v.secondary);
+				d.TryGetFeatureValue(DeviceSource.UsagePrimary2DAxisClick, out v.stickClick);
+				d.TryGetFeatureValue(DeviceSource.UsageMenuButton, out v.menu);
+				d.TryGetFeatureValue(DeviceSource.UsagePrimaryTouch, out v.primaryTouch);
+				d.TryGetFeatureValue(DeviceSource.UsageSecondaryTouch, out v.secondaryTouch);
+				d.TryGetFeatureValue(DeviceSource.UsageTriggerTouch, out v.triggerTouch);
+				d.TryGetFeatureValue(DeviceSource.UsageThumbrestTouch, out v.thumbrestTouch);
+				return v;
+			}
 			s.TryGetVector2("Primary2DAxis", out v.stick);
 			s.TryGetFloat("Trigger", out v.trigger);
 			s.TryGetFloat("Grip", out v.grip);

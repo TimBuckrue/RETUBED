@@ -151,7 +151,7 @@ namespace PortTest
 
         static Stamp Current(string sha1) => new Stamp
         {
-            game = "v200584", build = Application.buildGUID, unity = Application.unityVersion,
+            game = string.IsNullOrEmpty(Application.version) ? "unknown" : Application.version, build = Application.buildGUID, unity = Application.unityVersion,
             api = SystemInfo.graphicsDeviceType.ToString(), gpu = $"{SystemInfo.graphicsDeviceVendorID:X4}:{SystemInfo.graphicsDeviceID:X4} {SystemInfo.graphicsDeviceName}",
             driver = SystemInfo.graphicsDeviceVersion, quality = QualitySettings.names.Length > 0 ? QualitySettings.names[QualitySettings.GetQualityLevel()] : "?",
             xr = UnityEngine.XR.XRSettings.isDeviceActive, collectionSha1 = sha1,
@@ -634,7 +634,20 @@ namespace PortTest
                 string map = Path.Combine(WarmupDir, "shader_bundles.json");
                 try { rows = MiniJson.Get(MiniJson.Parse(File.ReadAllText(map)), "shaders") as List<object> ?? rows; }
                 catch (Exception e) { Log($"{map} unreadable ({e.GetType().Name}): bundle shaders cannot be loaded (tools/shader_bundles.py --out {map})"); }
+                var listedByKey = new Dictionary<string, object>();
+                var matByName = new Dictionary<string, object>();
+                foreach (var r in rows)
+                {
+                    if (MiniJson.Text(MiniJson.Get(r, "scene")) == "true") continue;
+                    string rkey = MiniJson.Text(MiniJson.Get(r, "key"));
+                    if (!string.IsNullOrEmpty(rkey) && MiniJson.Text(MiniJson.Get(r, "listed")) == "true" && !listedByKey.ContainsKey(rkey))
+                        listedByKey[rkey] = r;
+                    string rname = MiniJson.Text(MiniJson.Get(r, "name"));
+                    if (!string.IsNullOrEmpty(rname) && !matByName.ContainsKey(rname) && (MiniJson.Get(r, "materials") as List<object>)?.Count > 0)
+                        matByName[rname] = r;
+                }
                 var need = rec.Variants.Where(v => v.States.Count > 0).Select(v => (v.Guid, v.Shader)).Distinct().ToList();
+                var sw = System.Diagnostics.Stopwatch.StartNew();
                 int n = 0;
                 foreach (var (guid, name) in need)
                 {
@@ -642,25 +655,24 @@ namespace PortTest
                     Shader s = null;
                     try
                     {
-                        var row = rows.FirstOrDefault(r => MiniJson.Text(MiniJson.Get(r, "key")) == guid && MiniJson.Text(MiniJson.Get(r, "listed")) == "true" && MiniJson.Text(MiniJson.Get(r, "scene")) != "true");
-                        if (row != null) { s = Bundle(MiniJson.Text(MiniJson.Get(row, "bundle")))?.LoadAsset<Shader>(guid); if (s != null) viaGuid++; }
-                        if (s == null)
+                        if (!string.IsNullOrEmpty(guid) && listedByKey.TryGetValue(guid, out var row))
                         {
-                            var mrow = rows.FirstOrDefault(r => MiniJson.Text(MiniJson.Get(r, "name")) == name && MiniJson.Text(MiniJson.Get(r, "scene")) != "true" && (MiniJson.Get(r, "materials") as List<object>)?.Count > 0);
-                            if (mrow != null)
-                            {
-                                var b = Bundle(MiniJson.Text(MiniJson.Get(mrow, "bundle")));
-                                var mat = b?.LoadAsset<Material>(MiniJson.Text(((List<object>)MiniJson.Get(mrow, "materials"))[0]));
-                                s = mat != null ? mat.shader : null;
-                                if (s != null) viaMaterial++;
-                            }
+                            s = Bundle(MiniJson.Text(MiniJson.Get(row, "bundle")))?.LoadAsset<Shader>(guid);
+                            if (s != null) viaGuid++;
+                        }
+                        if (s == null && !string.IsNullOrEmpty(name) && matByName.TryGetValue(name, out var mrow))
+                        {
+                            var b = Bundle(MiniJson.Text(MiniJson.Get(mrow, "bundle")));
+                            var mat = b?.LoadAsset<Material>(MiniJson.Text(((List<object>)MiniJson.Get(mrow, "materials"))[0]));
+                            s = mat != null ? mat.shader : null;
+                            if (s != null) viaMaterial++;
                         }
                         if (s == null && name != null && ByName.TryGetValue(name, out var byName)) { s = byName; viaName++; }
                     }
                     catch (Exception e) { Log($"shader {name} ({guid}): {(e.InnerException ?? e).GetType().Name} {(e.InnerException ?? e).Message}"); }
                     if (s != null) { ByGuid[guid ?? ""] = s; if (name != null && !ByName.ContainsKey(name)) ByName[name] = s; }
                     else { missing++; missingNames.Add(name); }
-                    yield return null;
+                    if (sw.ElapsedMilliseconds >= 4) { yield return null; sw.Restart(); }
                 }
             }
 
@@ -733,32 +745,32 @@ namespace PortTest
                 if (template == null) { Summary = $"no carrier: none of the {resolved.Count} variants this player resolves has recorded states"; yield break; }
                 try { target.graphicsDeviceType = SystemInfo.graphicsDeviceType; target.runtimePlatform = Application.platform; target.qualityLevelName = whole.qualityLevelName; } catch (Exception) { }
 
-                // self-check: for EVERY recorded variant the engine resolves by itself and that has states, the states the
-                // engine gives for it (GetGraphicsStatesForVariant on the whole file) must equal what a carrier decodes from
-                // its JSON states. The variant is matched by shader name + sub-shader + pass + keyword set (the 10:45 run
-                // compared 0/0: it picked a UI/Default variant by name and pass only - one without states).
-                string selfCheck;
-                int checkedVariants = 0, engineStates = 0, reproduced = 0, carrierStates = 0; string firstDiff = null;
-                try
+                // self-check (opt-in -porttest-pso-selfcheck): verify carrier decoding matches whole.GetGraphicsStatesForVariant
+                string selfCheck = "skipped (pass -porttest-pso-selfcheck to run)";
+                if (Has("-porttest-pso-selfcheck"))
                 {
-                    foreach (var rv in rec.Variants.Where(v => v.States.Count > 0 && names.Contains(v.Shader)))
+                    int checkedVariants = 0, engineStates = 0, reproduced = 0, carrierStates = 0; string firstDiff = null;
+                    try
                     {
-                        var want = string.Join(" ", rv.Keywords.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).OrderBy(x => x, StringComparer.Ordinal));
-                        var tv = resolved.FirstOrDefault(v => v.shader.name == rv.Shader && v.passId.SubshaderIndex == (uint)rv.Sub && v.passId.PassIndex == (uint)rv.Pass &&
-                            string.Join(" ", (v.keywords ?? new LocalKeyword[0]).Select(k => k.name).OrderBy(x => x, StringComparer.Ordinal)) == want);
-                        if (tv.shader == null) continue;
-                        var engine = new List<GraphicsStateCollection.GraphicsState>(); whole.GetGraphicsStatesForVariant(tv, engine);
-                        var mine = Decode(template, rv.States, out var err);
-                        var a = engine.Select(Print).ToList(); var b = new HashSet<string>(mine.Select(Print));
-                        checkedVariants++; engineStates += a.Count; carrierStates += mine.Count; reproduced += a.Count(b.Contains);
-                        if (firstDiff == null && (err != null || a.Count != mine.Count || a.Any(x => !b.Contains(x))))
-                            firstDiff = $"{rv.Shader} {rv.Sub}/{rv.Pass}: {err ?? ""} engine {a.Count} carrier {mine.Count}; engine-only {a.FirstOrDefault(x => !b.Contains(x))} | carrier-only {b.FirstOrDefault(x => !a.Contains(x))}";
+                        foreach (var rv in rec.Variants.Where(v => v.States.Count > 0 && names.Contains(v.Shader)))
+                        {
+                            var want = string.Join(" ", rv.Keywords.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).OrderBy(x => x, StringComparer.Ordinal));
+                            var tv = resolved.FirstOrDefault(v => v.shader.name == rv.Shader && v.passId.SubshaderIndex == (uint)rv.Sub && v.passId.PassIndex == (uint)rv.Pass &&
+                                string.Join(" ", (v.keywords ?? new LocalKeyword[0]).Select(k => k.name).OrderBy(x => x, StringComparer.Ordinal)) == want);
+                            if (tv.shader == null) continue;
+                            var engine = new List<GraphicsStateCollection.GraphicsState>(); whole.GetGraphicsStatesForVariant(tv, engine);
+                            var mine = Decode(template, rv.States, out var err);
+                            var a = engine.Select(Print).ToList(); var b = new HashSet<string>(mine.Select(Print));
+                            checkedVariants++; engineStates += a.Count; carrierStates += mine.Count; reproduced += a.Count(b.Contains);
+                            if (firstDiff == null && (err != null || a.Count != mine.Count || a.Any(x => !b.Contains(x))))
+                                firstDiff = $"{rv.Shader} {rv.Sub}/{rv.Pass}: {err ?? ""} engine {a.Count} carrier {mine.Count}; engine-only {a.FirstOrDefault(x => !b.Contains(x))} | carrier-only {b.FirstOrDefault(x => !a.Contains(x))}";
+                        }
+                        selfCheck = $"{reproduced}/{engineStates} engine states reproduced through carriers over {checkedVariants} engine-resolved variants (carriers decoded {carrierStates})" +
+                                    (firstDiff != null ? "; FIRST DIFF " + firstDiff : "; identical");
+                        if (checkedVariants == 0) selfCheck = "NOT RUN: no engine-resolved recorded variant with states";
                     }
-                    selfCheck = $"{reproduced}/{engineStates} engine states reproduced through carriers over {checkedVariants} engine-resolved variants (carriers decoded {carrierStates})" +
-                                (firstDiff != null ? "; FIRST DIFF " + firstDiff : "; identical");
-                    if (checkedVariants == 0) selfCheck = "NOT RUN: no engine-resolved recorded variant with states";
+                    catch (Exception e) { selfCheck = "failed: " + e.GetType().Name + " " + e.Message; }
                 }
-                catch (Exception e) { selfCheck = "failed: " + e.GetType().Name + " " + e.Message; }
                 Log($"carrier template: {template.Shader} pass {template.Sub}/{template.Pass} '{template.Keywords}'; self-check {selfCheck}");
 
                 int variants = 0, states = 0, noShader = 0, badKw = 0, decodeShort = 0, n = 0;

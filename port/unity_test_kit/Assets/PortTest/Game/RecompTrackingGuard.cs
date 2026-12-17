@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using Footlong;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.XR;
 
 namespace PortTest
@@ -97,6 +98,10 @@ namespace PortTest
         static Type settingsType, runtimeType;
         static readonly FieldInfo playerField = typeof(Singleton<Player>).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
 
+        Player cachedPlayer;
+        Transform cachedRig, cachedHead;
+        int rigCheckedFrame = -1;
+
         // the rig and its correction
         Transform rig, head;
         bool correcting;
@@ -160,9 +165,25 @@ namespace PortTest
             return (Func<T>)Delegate.CreateDelegate(typeof(Func<T>), p.GetGetMethod());
         }
 
-        void OnEnable() => Application.onBeforeRender += BeforeRender;
+        void OnEnable()
+        {
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            Application.onBeforeRender += BeforeRender;
+        }
 
-        void OnDisable() => Application.onBeforeRender -= BeforeRender;
+        void OnDisable()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            Application.onBeforeRender -= BeforeRender;
+        }
+
+        void OnSceneLoaded(Scene s, LoadSceneMode m)
+        {
+            cachedPlayer = null;
+            cachedRig = null;
+            cachedHead = null;
+            rigCheckedFrame = -1;
+        }
 
         void LateUpdate()
         {
@@ -379,11 +400,11 @@ namespace PortTest
             live?.OnOriginEvent(what);
         }
 
-        // ============================================================================================ state, every 100 ms
+        // ============================================================================================ state, every 100 ms (500 ms once steady)
         void Poll()
         {
             if (Time.unscaledTime < nextPoll) return;
-            nextPoll = Time.unscaledTime + 0.1f;
+            nextPoll = Time.unscaledTime + (displayRunning && hooked.Count > 0 && !correcting && pendingReason == null ? 0.5f : 0.1f);
 
             SubsystemManager.GetSubsystems(inputs);
             foreach (var sub in inputs)
@@ -450,17 +471,23 @@ namespace PortTest
             return true;
         }
 
-        static (Transform playspace, Transform head) FindRig()
+        (Transform playspace, Transform head) FindRig()
         {
-            Player p = null;
-            try { p = playerField?.GetValue(null) as Player; } catch (Exception) { }
-            if (p != null)
+            int frame = Time.frameCount;
+            if (rigCheckedFrame == frame && (cachedRig != null || cachedPlayer != null)) return (cachedRig, cachedHead);
+            rigCheckedFrame = frame;
+            if (cachedPlayer == null)
             {
-                Transform ps = p.Playspace, hd = p.Head;
-                if (ps != null && hd != null && hd.IsChildOf(ps)) return (ps, hd);
+                try { cachedPlayer = playerField?.GetValue(null) as Player; } catch (Exception) { }
+            }
+            if (cachedPlayer != null)
+            {
+                Transform ps = cachedPlayer.Playspace, hd = cachedPlayer.Head;
+                if (ps != null && hd != null && hd.IsChildOf(ps)) { cachedRig = ps; cachedHead = hd; return (ps, hd); }
             }
             var cam = Camera.main;   // the boot scene's rig: CoreSystems/Player/Playspace/Head
-            if (cam != null && cam.transform.parent != null) return (cam.transform.parent, cam.transform);
+            if (cam != null && cam.transform.parent != null) { cachedRig = cam.transform.parent; cachedHead = cam.transform; return (cachedRig, cachedHead); }
+            cachedRig = null; cachedHead = null;
             return (null, null);
         }
 

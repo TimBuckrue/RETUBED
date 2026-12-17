@@ -33,7 +33,7 @@ Requires Python 3.12 with UnityPy 1.25.4 and astc-encoder-py 0.1.12 (plus their 
 lz4, brotli, Pillow, fmod_toolkit, archspec, attrs) - see requirements-content.txt. Kit tools are imported from
 port/unity_test_kit/tools; recomp/player/hdog.py replaces the developer-machine container reader they import.
 """
-import os, sys, json, time, hashlib, argparse, subprocess, types, zipfile
+import os, sys, json, time, hashlib, argparse, shutil, subprocess, types, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -195,6 +195,10 @@ def tool_hash(stage):
         h.update(f.encode() + b'\0' + open(os.path.join(KIT_TOOLS, f), 'rb').read())
     for f in ('hdog.py', 'convert_content.py'):
         h.update(f.encode() + b'\0' + open(os.path.join(HERE, f), 'rb').read())
+    if 'pc_transcode.py' in STAGE_TOOLS.get(stage, []):
+        hdr_fmt = (os.environ.get('RECOMP_HDR_FORMAT') or 'auto').strip().lower()
+        texconv = os.environ.get('RECOMP_TEXCONV') or shutil.which('texconv') or shutil.which('texconv.exe') or ''
+        h.update(f'hdr={hdr_fmt}\0texconv={texconv}\0'.encode('utf-8'))
     return h.hexdigest()
 
 
