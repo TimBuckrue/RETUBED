@@ -101,6 +101,13 @@ class GuiTest(TF.FirstRunTest):
             apk, hdog = self.own_files(mine)
             FR.Setup(self.data).save_state(files={'apk': apk, 'content': hdog})
             self.assertIsNone(self.run_cmd('status')['files'])
+            # files chosen with THIS release (venture and pick stamp them) are used, though the game here is still
+            # the earlier release's: 0.2.15 dropped them, and a build after an update said the files were missing
+            FR.Setup(self.data).save_state(files={'apk': apk, 'content': hdog, 'release': 'new-id'})
+            f = self.run_cmd('status')['files']
+            self.assertEqual((f['apk'], f['content'], f['how']), (apk, hdog, 'picked'))
+            FR.Setup(self.data).save_state(files={'apk': apk, 'content': hdog, 'release': 'old-id'})
+            self.assertIsNone(self.run_cmd('status')['files'])
             TF.FlowTests.ready_files(self)
             TH.put(os.path.join(self.data, 'update', U.ACCEPTED), json.dumps({'build_id': 'new-id'}).encode())
             r = self.run_cmd('status')

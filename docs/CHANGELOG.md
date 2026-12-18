@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.16, 2026-12-17
+
+For game build v200599 ("Update 2 - Patch 3").
+
+- Fixed setup saying the game files are missing after an update, when the game comes from Venture or from files on your PC.
+
 ## 0.2.15, 2026-12-17
 
 For game build v200599 ("Update 2 - Patch 3").

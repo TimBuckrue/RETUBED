@@ -221,9 +221,15 @@ def files_now(setup, stale=False):
     if b:
         return b + ('built',)
     prev = setup.state.get('files') or {}
-    if not stale and prev.get('apk') and prev.get('content') and os.path.isfile(prev['apk']) \
+    # After an update (stale) files chosen before it would be the earlier game build, so they are not used. Files
+    # chosen with this release (quest, venture, and pick stamp them with its build id) are: 0.2.15 dropped those
+    # too, and a player coming from Venture or from files on the PC could never build after an update to a release
+    # for a new game build.
+    here = release_here().get('build_id')
+    chosen_here = bool(here) and prev.get('release') == here
+    if (not stale or chosen_here) and prev.get('apk') and prev.get('content') and os.path.isfile(prev['apk']) \
             and os.path.isfile(prev['content']):
-        return prev['apk'], prev['content'], 'picked'       # after an update these would be the earlier game build
+        return prev['apk'], prev['content'], 'picked'
     return None
 
 
@@ -380,7 +386,7 @@ def cmd_quest(a):
         if code != H.EXIT_OK:
             return result(False, code, why='copy', lines=[T('not_copied')])
         apk, content = setup.default_files()
-        setup.save_state(files={'apk': apk, 'content': content})
+        setup.save_state(files={'apk': apk, 'content': content, 'release': release_here().get('build_id')})
         if a.saves:
             progress('Bringing your saves over...')
             bring_saves(setup, a, adb.serial)
@@ -437,7 +443,7 @@ def cmd_venture(a):
     line(f'In Venture: {apk}', f'and {content}')
     for n, p in H.addons_beside(content, addons_dir(a.data)).items():
         line(f'with {H.ADDONS[n]["label"]}: {p}')
-    setup.save_state(files={'apk': apk, 'content': content})
+    setup.save_state(files={'apk': apk, 'content': content, 'release': release_here().get('build_id')})
     if a.saves:
         bring_venture(a)
     return result(True, apk=apk, content=content)
@@ -473,7 +479,7 @@ def cmd_pick(a):
                                       (T('pick_no_content', name=H.CONTENT_NAME), content)) if not got]
     if missing:
         return result(False, lines=missing + [T('pick_hint')])
-    setup.save_state(files={'apk': apk, 'content': content})
+    setup.save_state(files={'apk': apk, 'content': content, 'release': release_here().get('build_id')})
     if a.saves:
         hook_headset()
         bring_venture(a)
