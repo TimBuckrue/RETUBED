@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.17, 2026-12-18
+
+For game build v200599 ("Update 2 - Patch 3").
+
+- Fixed a graphics memory fault some users were experiencing in the facility (crashing when shooting).
+- Mods can now update from their GitHub repository. The Mods page shows a newer version, with **Update**, **Update all**, **Notes**, and **Undo update**.
+- New option: **Update mods automatically**, off by default.
+- A mod's update that needs a newer RETUBED waits until RETUBED is updated.
+- Debug mode now records the game's graphics load and the Vulkan layers on your PC.
+
 ## 0.2.16, 2026-12-17
 
 For game build v200599 ("Update 2 - Patch 3").

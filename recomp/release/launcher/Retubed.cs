@@ -54,7 +54,10 @@
 //          console=on|off (the Console window box), settings=ID
 //          (a plugin's Settings view, and on it: set=KEY=VALUE or set=SECTION/KEY=VALUE, defaults, save, cancel),
 //          prepare (the Quest mods prepared as before Play, then
-//          back to the page), back; drop=PATH[|PATH...] there installs too), --shots DIR (a PNG of every page), --saves-dest DIR and
+//          back to the page), updates (waits for the background look for mod updates and the list it changes),
+//          update=ID, updateall, undo=ID, notes=ID (a mod update from its GitHub repository), back;
+//          drop=PATH[|PATH...] there installs too); in Options, modsauto=on|off (Update mods automatically);
+//          --shots DIR (a PNG of every page), --saves-dest DIR and
 //          --saves-adb EXE (the Saves page works on that saves folder / with that adb); Play (Debug): --test-shift
 //          (Shift counts as held), steps shift / unshift (the same, with a picture), playcmd=FILE (what Play would run,
 //          written to FILE; nothing is started), debug-running and debug-finished=CODE (the two debug pages, no game)
@@ -369,6 +372,14 @@ internal sealed class Launcher : Form
     readonly Label title, sub, head, body, stat, warn;     // warn: a red line under a progress page's text (Work)
     readonly Bar bar;
     readonly CheckBox chkSaves, chkAsk, chkOpt, chkDlc, chkKeep;    // chkKeep: "Keep settings", asked before Uninstall
+    CheckBox chkModsAuto;             // Options: "Update mods automatically", under Mods...
+    bool modsAutoDone;                // the automatic mod updates ran once since the window opened
+    readonly ToolTip tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 30000 };
+    // the Mods page follows the background look for mod updates (modupdate.py): updates.json changes, or the marker
+    // updates.running goes away, and the list is read again, the selection kept
+    readonly System.Windows.Forms.Timer modsTick = new System.Windows.Forms.Timer { Interval = 1000 };
+    string modsStamp = "";            // what UpdatesStamp() said when the list on the page was read
+    DateTime updatesWait = DateTime.MinValue;     // tests: the step "updates" waits from then, a minute at most
     readonly Button[] buttons = new Button[4];
     readonly LinkLabel lnkSaves, lnkOptions, lnkDetails;
     readonly LinkLabel[] optLinks = new LinkLabel[4];
@@ -446,7 +457,13 @@ internal sealed class Launcher : Form
         modsView.Selected = () => { if (page == "mods" && automated) Shot("mods_select"); };
         modsView.ConsoleWindow = ModsConsole;
         modsView.Settings = ModsSettings;
+        modsView.UpdateMod = id => ModsUpdate(id);
+        modsView.UpdateEvery = () => ModsUpdate(null);
+        modsView.UndoUpdate = ModsUndo;
+        modsView.NotesShown = shown => { if (page == "mods" && automated) Shot(shown ? "mods_notes" : "mods_notes_closed"); };
         Controls.Add(modsView);
+        modsTick.Tick += (s, e) => ModsTick();
+        modsTick.Start();
         settingsView = new SettingsView(scale) { Visible = false, Bounds = new Rectangle(0, 0, S(W), S(ModsView.H)) };
         settingsView.SaveChanges = SettingsSave;
         settingsView.Cancel = SettingsCancel;
@@ -470,7 +487,10 @@ internal sealed class Launcher : Form
         chkDlc = Check(LauncherText.CheckDlc, 238);
         chkOpt = Check(LauncherText.UpdatesAuto, 150);
         chkKeep = Check(ModsText.KeepSettings, 142);
-        chkOpt.CheckedChanged += (s, e) => { if (!settingOpt) SetUpdates(chkOpt.Checked); };
+        chkOpt.CheckedChanged += (s, e) => { if (!settingOpt) { SetUpdates(chkOpt.Checked); chkModsAuto.Enabled = chkOpt.Checked; } };
+        chkModsAuto = Check(ModsText.AutoUpdate, 184);
+        chkModsAuto.Font = new Font("Segoe UI", 9.5f);
+        chkModsAuto.CheckedChanged += (s, e) => { if (!settingOpt) SetModsAuto(chkModsAuto.Checked); };
         for (int i = 0; i < buttons.Length; i++)
         {
             var b = new Button
@@ -623,6 +643,7 @@ internal sealed class Launcher : Form
         body.Text = text;
         body.Height = S(138);
         bar.Visible = stat.Visible = warn.Visible = chkSaves.Visible = chkAsk.Visible = chkOpt.Visible = chkDlc.Visible = chkKeep.Visible = false;
+        if (chkModsAuto != null) chkModsAuto.Visible = false;
         afterAddon = null;
         foreach (LinkLabel l in optLinks) l.Visible = false;
         lnkBrowse.Visible = lnkAnyway.Visible = false;
@@ -731,6 +752,8 @@ internal sealed class Launcher : Form
             }
             if (t == "options" && page == "ready") { auto.Dequeue(); Options(); return; }
             if (t == "check" && page == "options") { auto.Dequeue(); CheckNow(); return; }
+            // modsauto=on|off: the Update mods automatically box in Options, with a picture
+            if ((t == "modsauto=on" || t == "modsauto=off") && page == "options" && chkModsAuto.Enabled) { auto.Dequeue(); chkModsAuto.Checked = t.EndsWith("on"); Shot("options_modsauto_" + t.Substring(9)); continue; }
             if ((t == "mods" || t == "nomods") && page == "options" && task == null) { ModsPage(); return; }      // the switch is on the Mods page now
             if (t == "addons" && page == "options") { auto.Dequeue(); LookForAddons(); return; }
             if (t.StartsWith("logs=") && (page == "options" || page == "debugdone")) { auto.Dequeue(); SaveLogsTo(t.Substring(5)); return; }
@@ -808,6 +831,9 @@ internal sealed class Launcher : Form
             return;
         }
         if (m == "setup") { Welcome(true); return; }
+        // "Update mods automatically": once when the window opens, before Play can be pressed
+        if (!modsAutoDone && !playing && Get(Sub(Sub(st, "mods"), "updates"), "ready", 0) > 0) { modsAutoDone = true; ModsAutoUpdate(); return; }
+        modsAutoDone = true;
         Ready();
     }
 
@@ -1259,7 +1285,24 @@ internal sealed class Launcher : Form
         lnkModsOpt.Text = ModsText.OptionsLink;
         lnkModsOpt.Left = Math.Max(S(Left_ + 300), chkOpt.Left + chkOpt.PreferredSize.Width + S(28));
         lnkModsOpt.Visible = true;
+        // under it: mod updates installed by themselves when the window opens (only while updates are looked for)
+        settingOpt = true;
+        chkModsAuto.Checked = Get(Sub(Sub(st, "mods"), "updates"), "auto", false);
+        settingOpt = false;
+        chkModsAuto.Left = lnkModsOpt.Left - S(2);
+        chkModsAuto.Enabled = chkOpt.Checked;
+        tip.SetToolTip(chkModsAuto, ModsText.AutoUpdateTip);
+        chkModsAuto.Visible = true;
         Entered();
+    }
+
+    void SetModsAuto(bool on)
+    {
+        if (task != null) return;
+        Run("mods auto " + (on ? "on" : "off"), false, null, (code, res) =>
+        {
+            if (res != null && st != null && res.Contains("mods") && res["mods"] != null) st["mods"] = res["mods"];
+        });
     }
 
     // ------------------------------------------------------------------------------------------------ mods
@@ -1313,7 +1356,45 @@ internal sealed class Launcher : Form
         ModsShown();
         modsView.Busy(true, ModsText.Loading);
         modsAfter = after;
-        Run("mods list", false, null, (code, res) => ShowModsWith(res, null, null));
+        string stamp = UpdatesStamp();             // taken before the list is read: a look that ends meanwhile is seen
+        Run("mods list", false, null, (code, res) => { modsStamp = stamp; ShowModsWith(res, null, null); });
+    }
+
+    // updates.json's time, and whether a look is under way (its marker, younger than two minutes)
+    string UpdatesStamp()
+    {
+        try
+        {
+            string dir = Path.Combine(data, "mods"), f = Path.Combine(dir, "updates.json"), m = Path.Combine(dir, "updates.running");
+            long t = File.Exists(f) ? File.GetLastWriteTimeUtc(f).Ticks : 0;
+            bool looking = File.Exists(m) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(m)).TotalSeconds < 120;
+            return t + "|" + (looking ? "1" : "0");
+        }
+        catch (Exception) { return ""; }
+    }
+
+    bool UpdatesLooking() { return UpdatesStamp().EndsWith("|1"); }
+
+    // once a second while the Mods page shows and nothing runs: a look that ended (or wrote what it found) reads the
+    // list again, quietly (no greying out, the selection and the line under the buttons stay)
+    void ModsTick()
+    {
+        if (page != "mods" || task != null || modsView.IsBusy || playing || st == null) return;
+        string now = UpdatesStamp();
+        if (now != modsStamp)
+        {
+            modsStamp = now;
+            Run("mods list", false, null, (code, res) =>
+            {
+                if (page != "mods") return;
+                if (res != null && st != null && res.Contains("mods") && res["mods"] != null) st["mods"] = res["mods"];
+                if (Get(res, "ok", false)) modsView.Fill(res);
+                if (automated) Shot("mods_refreshed");
+                if (auto.Count > 0) Post(AutoStep);
+            });
+            return;
+        }
+        if (auto.Count > 0 && auto.Peek() == "updates") AutoStep();
     }
 
     // the line under the Mods page's buttons after a quick change: nothing (the list shows it), or why it did not work
@@ -1548,6 +1629,46 @@ internal sealed class Launcher : Form
         return done + (refused == 1 ? ModsText.SummaryRefusedOne : refused > 1 ? string.Format(ModsText.SummaryRefused, refused) : "");
     }
 
+    // Update (id) or Update all (null): on the progress page, then back to the list with what was done
+    void ModsUpdate(string id)
+    {
+        if (task != null) return;
+        ModItem it = id == null ? null : modsView.Find(id);
+        ShowMain();
+        Work("modsupdate", id == null ? ModsText.UpdatingMany : ModsText.UpdatingOne, "");
+        Run("mods update " + (id == null ? "all" : Retubed.Quote(id)), false, OnEvent, (code, res) =>
+        {
+            if (stopping) { ModsPage(); return; }
+            ShowModsWith(res, it != null ? it.Id : null, Join(Lines(res), ""));
+        });
+    }
+
+    // Undo update: the version the last update replaced, back (quick, on the page)
+    void ModsUndo(string id)
+    {
+        if (task != null) return;
+        modsView.Busy(true, "");
+        Run("mods undo " + Retubed.Quote(id), false, null, (code, res) => ShowModsWith(res, id, Join(Lines(res), "")));
+    }
+
+    // "Update mods automatically", when the window opens: the progress page, then the main page says what was updated
+    void ModsAutoUpdate()
+    {
+        Work("modsupdate", ModsText.UpdatingMany, "");
+        Run("mods autoupdate", false, OnEvent, (code, res) =>
+        {
+            if (res != null && st != null && res.Contains("mods") && res["mods"] != null) st["mods"] = res["mods"];
+            List<string> done = Lines(res, "updated");
+            if (done.Count > 0)
+            {
+                string names = done.Count <= 2 ? string.Join(ModsText.And, done.ToArray())
+                             : string.Join(ModsText.ListComma, done.GetRange(0, done.Count - 1).ToArray()) + ModsText.ListLast + done[done.Count - 1];
+                notes.Add(string.Format(ModsText.AutoUpdated, names));
+            }
+            Reload();
+        });
+    }
+
     // Uninstall: asked first, on a page of its own
     void AskUninstall(string id)
     {
@@ -1702,6 +1823,34 @@ internal sealed class Launcher : Form
         // said (who wins, warnings) shows on the rows
         if (t == "prepare") { auto.Dequeue(); PrepareMods(() => ModsPage()); return true; }
         if (t == "back") { auto.Dequeue(); LeaveMods(); return true; }
+        // updates: wait until the background look for mod updates has ended and the page shows what it found (a
+        // minute at most), then a picture
+        if (t == "updates")
+        {
+            if (updatesWait == DateTime.MinValue) updatesWait = DateTime.UtcNow;
+            bool settled = !UpdatesLooking() && UpdatesStamp() == modsStamp;
+            if (!settled && (DateTime.UtcNow - updatesWait).TotalSeconds < 60) return true;     // ModsTick comes back
+            auto.Dequeue();
+            updatesWait = DateTime.MinValue;
+            if (!settled) Log("The look for mod updates did not end within a minute.");
+            Shot("mods_updates");
+            Post(AutoStep);
+            return true;
+        }
+        // update=ID, updateall, undo=ID, notes=ID (the notes of its update shown, with a picture)
+        if (t == "updateall") { auto.Dequeue(); ModsUpdate(null); return true; }
+        if (t.StartsWith("update=") || t.StartsWith("undo=") || t.StartsWith("notes="))
+        {
+            auto.Dequeue();
+            string id = t.Substring(t.IndexOf('=') + 1);
+            ModItem it = modsView.Find(id);
+            if (it == null) { Log("No mod with the id " + id + " on the Mods page."); modsView.Say(string.Format(ModsText.NoSuchMod, id)); Shot("mods_missing"); Post(AutoStep); return true; }
+            modsView.Select(it.Id);
+            if (t.StartsWith("update=")) ModsUpdate(it.Id);
+            else if (t.StartsWith("undo=")) ModsUndo(it.Id);
+            else { modsView.Notes(); Post(AutoStep); }
+            return true;
+        }
         return false;
     }
 

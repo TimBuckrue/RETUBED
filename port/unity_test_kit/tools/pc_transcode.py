@@ -12,10 +12,14 @@
     astc-encoder's HDR profile (UnityPy's default decoder clips HDR to LDR). BC6H would be 4x smaller; no encoder
     is available offline, RGBAHalf is exact and fine for testing.
   * every serialized file re-targeted Android(13) -> StandaloneWindows64(19)
+  * every Shader: its Vulkan vertex programs' reads of the Forward+ light tiles (urp_Tiles, urp_ZBins) clamped to the
+    1024 vectors of their buffer (port/REPAIRS.md #577, tiles_clamp.py). A program that has the pattern and cannot be
+    rewritten stops the conversion (TileClampError); one whose stages cannot be located is counted as not searched
 Normal maps are left in the mobile RGB layout on purpose: the first PC test reuses the shipped Vulkan shader
 programs, which were compiled to read that layout.
 """
 import io, struct, UnityPy, astc_encoder as A, etcpak, texture2ddecoder as T2D
+import tiles_clamp
 from UnityPy.enums import TextureFormat as TF, BuildTarget
 UnityPy.config.FALLBACK_UNITY_VERSION = '6000.3.3f1'
 
@@ -69,8 +73,34 @@ def _ldr_to_bc7(d, blk):
     if p != len(raw): raise ValueError(f'{d.m_Name}: consumed {p} of {len(raw)} bytes (layout assumption broken)')
     return bytes(out), mips
 
+class TileClampError(RuntimeError):
+    pass
+
+
+def clamp_shaders(env, stats: dict):
+    """repair #577: each Shader of the bundle through tiles_clamp.patch_shader (changed ones written back). Counted in
+    stats: tile_clamp_searched / _programs / _reads, and _not_searched / _not_searched_shaders (programs whose stages
+    could not be located: left as they are, the conversion goes on)"""
+    for o in env.objects:
+        if o.type.name != 'Shader': continue
+        tree = o.read_typetree()
+        try:
+            changed, st = tiles_clamp.patch_shader(tree)
+        except (tiles_clamp.ClampError, ValueError) as e:
+            name = tree.get('m_ParsedForm', {}).get('m_Name', '?')
+            raise TileClampError(f'repair #577: shader {name!r} (path id {o.path_id}): {e}') from e
+        for k in ('searched', 'programs', 'reads', 'not_searched'):
+            if st[k]:
+                stats['tile_clamp_' + k] = stats.get('tile_clamp_' + k, 0) + st[k]
+        if st['not_searched']:
+            stats['tile_clamp_not_searched_shaders'] = stats.get('tile_clamp_not_searched_shaders', 0) + 1
+        if changed:
+            o.save_typetree(tree)
+
+
 def patch_bundle(data: bytes, stats: dict) -> bytes:
     env = UnityPy.load(io.BytesIO(data))
+    clamp_shaders(env, stats)
     for o in env.objects:
         if o.type.name not in ('Texture2D', 'Cubemap'): continue
         d = o.read(); fmt = TF(d.m_TextureFormat)

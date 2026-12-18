@@ -70,6 +70,23 @@ internal static class ModsText
     public const string SummaryRefused = " {0} files were not installed. Point here for why.";     // the same; {0}: how many
     public const string NoSuchMod = "No mod with the ID {0}.";               // scripted tests only; {0}: the ID
 
+    // ---- updates from a mod's GitHub repository (the row's state and the sentences: modman.py TEXT)
+    public const string Update = "Update";                                   // small button beside the selected mod that has a newer version
+    public const string UpdateTip = "Install version {0}. Undo update puts this version back.";  // its tooltip; {0}: the new version
+    public const string UpdateAll = "Update all";                            // small button at the top, when two or more mods have one
+    public const string UpdateAllTip = "Install every mod update.";          // its tooltip
+    public const string UndoUpdate = "Undo update";                          // small button beside the selected mod after an update
+    public const string UndoTip = "Put version {0} back.";                   // its tooltip; {0}: the version before the update
+    public const string Notes = "Notes";                                     // small button: the new version's release notes below the list, and back
+    public const string NotesTip = "What is new in version {0}.";            // its tooltip; {0}: the new version
+    public const string NotesHead = "What is new in {0}";                    // below the list, the first line of the notes; {0}: the version
+    public const string NotesNone = "Its release has no notes.";             // below the list, when the release has none
+    public const string UpdatingOne = "Updating a mod";                      // progress page headline, one mod
+    public const string UpdatingMany = "Updating mods";                      // the same, Update all and the automatic updates
+    public const string AutoUpdate = "Update mods automatically";            // Options, a box under Mods...
+    public const string AutoUpdateTip = "Installs mod updates when RETUBED starts. Needs Check for updates automatically.";  // its tooltip
+    public const string AutoUpdated = "Updated {0}.";                        // "Ready to play" page, first line after the automatic updates; {0}: "F45-Redux v4.3.1" or "A v1 and B v2"
+
     // ---- a plugin's settings (the Settings view; its sentences, like "Start the game once...", are in modman.py TEXT)
     public const string SettingsTitle = "Settings";                          // the view's title, top left
     public const string Save = "Save";                                       // its buttons
@@ -128,6 +145,7 @@ internal static class ModsText
 
 internal sealed class ModItem
 {
+    public string Group = "";                                // the unit it is turned on, off, and updated with (gui.py "group")
     public string Id = "", Kind = "", Type = "", Name = "", Version = "", Author = "", Description = "", State = "", Note = "", Installed = "";
     public bool Enabled, Problem;
     public long Size;
@@ -140,6 +158,10 @@ internal sealed class ModItem
     public string UsedByText = "";                            // below the list: "Used by A and B." (gui.py says it)
     public List<string> NeededBy = new List<string>();        // mods that are on and need a plugin of its file: asked before Uninstall and Turn off
     public int NeededByCount;                                 // all of them (NeededBy lists the first few)
+    // an update from its GitHub repository (gui.py "update"): the version offered, the row's short state, the sentence
+    // below the list, the release's notes (plain text), whether Update can be pressed, the version Undo update puts back
+    public string UpdateVersion = "", UpdateState = "", UpdateNote = "", UpdateNotes = "", UndoVersion = "";
+    public bool CanUpdate, UpdateProblem;
 
     // the others in its file, as a phrase: "A and B", "A, B and 12 more"
     public string SharesText()
@@ -185,7 +207,8 @@ internal sealed class ModsView : Panel
     readonly CheckBox master, consoleBox;
     readonly Panel frame;
     readonly ListBox list;
-    readonly Button install, uninstall, open, back, up, down, settingsButton;
+    readonly Button install, uninstall, open, back, up, down, settingsButton, updateButton, undoButton, notesButton, updateAll;
+    bool showNotes;                              // the box below the list shows the selected mod's release notes
     readonly Label orderLine;
     readonly FlowLayoutPanel optionsPanel;
     readonly Font nameFont, smallFont, tagFont;
@@ -202,6 +225,10 @@ internal sealed class ModsView : Panel
     public Action Selected;                      // tests: a picture of what selecting shows
     public Action<string, string> MoveMod;          // a Quest mod's id, "up" or "down"
     public Action<string, string, bool> Option;  // a Quest mod's id, an option's id, on or off
+    public Action<string> UpdateMod;             // a mod's id: its offered version installed
+    public Action UpdateEvery;                   // Update all
+    public Action<string> UndoUpdate;            // a mod's id: the version its last update replaced, back
+    public Action<bool> NotesShown;              // tests: a picture of the notes (true) and of the page after them (false)
 
     public ModsView(float scale)
     {
@@ -288,6 +315,19 @@ internal sealed class ModsView : Panel
         settingsButton.Left = S(Left_ + Wide) - settingsButton.Width;
         // "Settings" has a letter that hangs below the line, which the arrows' height cuts off
         settingsButton.Top = S(222); settingsButton.Height = S(25); settingsButton.Padding = new Padding(0, 0, 0, S(2));
+        // an update: Update or Undo update, and Notes, left of Settings (placed in ShowDetails)
+        updateButton = SmallButton(ModsText.Update, Left_ + Wide - 56, "", () => { ModItem it = Current; if (it != null && UpdateMod != null) UpdateMod(it.Id); });
+        undoButton = SmallButton(ModsText.UndoUpdate, Left_ + Wide - 56, "", () => { ModItem it = Current; if (it != null && UndoUpdate != null) UndoUpdate(it.Id); });
+        notesButton = SmallButton(ModsText.Notes, Left_ + Wide - 56, "", ToggleNotes);
+        foreach (Button b in new[] { updateButton, undoButton, notesButton })
+        {
+            b.Width = Math.Max(S(54), TextRenderer.MeasureText(b.Text, smallFont).Width + S(18));
+            b.Top = S(222); b.Height = S(25); b.Padding = new Padding(0, 0, 0, S(2));
+        }
+        // Update all: at the top, beside the title, when two or more mods have an update
+        updateAll = SmallButton(ModsText.UpdateAll, Left_ + 96, ModsText.UpdateAllTip, () => { if (UpdateEvery != null) UpdateEvery(); });
+        updateAll.Width = Math.Max(S(70), TextRenderer.MeasureText(ModsText.UpdateAll, smallFont).Width + S(18));
+        updateAll.Top = S(27); updateAll.Height = S(25); updateAll.Padding = new Padding(0, 0, 0, S(2));
         orderLine = Text_(ModsText.OrderRule, smallFont, Dim, Left_ + 1, 248, Wide, 32);
         details = new RichTextBox
         {
@@ -412,6 +452,7 @@ internal sealed class ModsView : Panel
             it.Problem = it.Problems.Count > 0;
             it.Warnings = Strings(d, "warnings");
             it.Conflicts = Strings(d, "conflicts");
+            it.Group = Get(d, "group", it.Id);
             it.CanUp = Get(d, "can_up", false);
             it.CanDown = Get(d, "can_down", false);
             it.HasSettings = Get(d, "has_settings", false);
@@ -419,6 +460,13 @@ internal sealed class ModsView : Panel
             it.UsedByText = Get(d, "used_by_text", "");
             it.NeededBy = Strings(d, "needed_by");
             it.NeededByCount = Get(d, "needed_by_count", it.NeededBy.Count);
+            var u = d.Contains("update") ? d["update"] as IDictionary : null;
+            if (u != null)
+            {
+                it.UpdateVersion = Get(u, "version", ""); it.UpdateState = Get(u, "state", ""); it.UpdateNote = Get(u, "note", "");
+                it.UpdateNotes = Get(u, "notes", ""); it.UndoVersion = Get(u, "undo", ""); it.CanUpdate = Get(u, "can_update", false);
+                it.UpdateProblem = Get(u, "problem", "").Length > 0;
+            }
             var opts = d.Contains("options") ? d["options"] as IEnumerable : null;
             if (opts != null)
                 foreach (object x in opts)
@@ -498,8 +546,29 @@ internal sealed class ModsView : Panel
         up.Enabled = !busy && it != null && it.CanUp;
         down.Enabled = !busy && it != null && it.CanDown;
         settingsButton.Enabled = !busy && it != null;
+        updateButton.Enabled = undoButton.Enabled = notesButton.Enabled = !busy && it != null;
         optionsPanel.Enabled = !busy;
+        // Update all: two or more mods (a unit with several plugins counts once) have an update that can be installed
+        var groups = new HashSet<string>();
+        foreach (ModItem m in items) if (m.CanUpdate && !m.UpdateProblem) groups.Add(m.Group);
+        updateAll.Visible = groups.Count > 1;
+        updateAll.Enabled = !busy;
     }
+
+    public int UpdatesReady
+    {
+        get { var g = new HashSet<string>(); foreach (ModItem m in items) if (m.CanUpdate && !m.UpdateProblem) g.Add(m.Group); return g.Count; }
+    }
+
+    void ToggleNotes()
+    {
+        showNotes = !showNotes;
+        ShowDetails();
+        if (NotesShown != null) NotesShown(showNotes);
+    }
+
+    // tests: the Notes button
+    public void Notes() { if (!busy) ToggleNotes(); }
 
     static string KindText(ModItem it)
     {
@@ -508,15 +577,38 @@ internal sealed class ModsView : Panel
         return it.Type == "patcher" ? ModsText.KindPatcher : it.Type == "library" ? ModsText.KindLibrary : "";
     }
 
+    string notesOf;
     void ShowDetails()
     {
         ModItem it = Current;
+        if ((it == null ? "" : it.Id) != notesOf) { showNotes = false; notesOf = it == null ? "" : it.Id; }
         bool quest = it != null && it.Kind == "quest" && items.FindAll(i => i.Kind == "quest").Count > 1;
         bool opts = it != null && it.Options.Count > 0;
         bool plugin = it != null && it.Kind == "bepinex" && it.Type == "plugin";
         orderLine.Visible = up.Visible = down.Visible = quest;
         settingsButton.Visible = plugin;
-        detailHead.Width = quest ? S(Wide - 124) : plugin ? S(Wide - 10) - settingsButton.Width : S(Wide);
+        // from the right: Settings, then Update or Undo update, then Notes
+        bool canUpdate = it != null && it.CanUpdate && it.UpdateVersion.Length > 0;
+        bool canUndo = it != null && !canUpdate && it.UndoVersion.Length > 0;
+        bool hasNotes = it != null && it.UpdateVersion.Length > 0;
+        updateButton.Visible = canUpdate;
+        undoButton.Visible = canUndo;
+        notesButton.Visible = hasNotes;
+        int right = plugin ? settingsButton.Left - S(6) : S(Left_ + Wide);
+        foreach (Button b in new[] { canUpdate ? updateButton : canUndo ? undoButton : null, hasNotes ? notesButton : null })
+        {
+            if (b == null) continue;
+            b.Left = right - b.Width;
+            right = b.Left - S(6);
+        }
+        if (it != null)
+        {
+            tip.SetToolTip(updateButton, string.Format(ModsText.UpdateTip, it.UpdateVersion));
+            tip.SetToolTip(undoButton, string.Format(ModsText.UndoTip, it.UndoVersion));
+            tip.SetToolTip(notesButton, string.Format(ModsText.NotesTip, it.UpdateVersion));
+        }
+        if (!hasNotes) showNotes = false;
+        detailHead.Width = quest ? S(Wide - 124) : right - S(Left_ + 1) - S(4);
         int top = quest ? 282 : 248, bottom = opts ? 320 : 350;
         details.Bounds = new Rectangle(S(Left_ + 1), S(top), S(Wide - 1), S(bottom - top));
         optionsPanel.Visible = opts;
@@ -529,11 +621,21 @@ internal sealed class ModsView : Panel
             return;
         }
         detailHead.Text = it.Author.Length > 0 ? string.Format(ModsText.By, it.Author) : "";
+        if (showNotes)
+        {
+            // the release's notes, as the text they are (never read as a page or a link)
+            Write(string.Format(ModsText.NotesHead, it.UpdateVersion), Ink);
+            Write(it.UpdateNotes.Length > 0 ? it.UpdateNotes : ModsText.NotesNone, it.UpdateNotes.Length > 0 ? Soft : Dim);
+            details.SelectionStart = 0;
+            details.ScrollToCaret();
+            return;
+        }
         if (KindText(it).Length > 0) Write(KindText(it), Dim);
         // a line each: its problems (amber), what the list's short state stands for, who wins where it meets another mod,
         // the compile's warnings, then what it is; nothing is cut off (the box scrolls)
         foreach (string p in it.Problems) Write(p, Amber);
         if (it.Note.Length > 0) Write(it.Note, Ink);
+        if (it.UpdateNote.Length > 0) Write(it.UpdateNote, it.UpdateProblem ? Amber : Ink);
         foreach (string c in it.Conflicts) Write(c, Ink);
         foreach (string w in it.Warnings) Write(w, Ink);
         if (it.Description.Length > 0) Write(it.Description, Soft);
@@ -621,11 +723,13 @@ internal sealed class ModsView : Panel
         TextRenderer.DrawText(g, kind, tagFont, tag, Dim, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
         // the state, before it
         int stateRight = tag.Left - S(10), stateW = 0;
-        if (it.State.Length > 0)
+        // the row's own state comes first; without one, what its update says ("4.3.1 available")
+        string state = it.State.Length > 0 ? it.State : it.UpdateState;
+        if (state.Length > 0)
         {
-            stateW = Math.Min(S(190), TextRenderer.MeasureText(it.State, smallFont).Width + S(2));
-            TextRenderer.DrawText(g, it.State, smallFont, new Rectangle(stateRight - stateW, r.Y, stateW, r.Height),
-                                  it.Problem ? Amber : Dim, flags | TextFormatFlags.Right);
+            stateW = Math.Min(S(190), TextRenderer.MeasureText(state, smallFont).Width + S(2));
+            Color c = it.State.Length > 0 ? (it.Problem ? Amber : Dim) : it.UpdateProblem ? Dim : Soft;
+            TextRenderer.DrawText(g, state, smallFont, new Rectangle(stateRight - stateW, r.Y, stateW, r.Height), c, flags | TextFormatFlags.Right);
         }
         // the name and its version
         int x = r.X + S(32), right = stateRight - stateW - S(10);

@@ -18,6 +18,13 @@ start:
     logs zip's about.txt by gui.py);
   * samples the graphics card's memory and the PC's free memory every 2 s with Windows' typeperf into
     debug_<stamp>_gpu.csv (outside the game, so a frozen game does not stop it);
+  * samples the game's own load on the graphics card's engines (3D and Compute: \\GPU Engine(pid_<game>_*)\\Utilization
+    Percentage) every 2 s into debug_<stamp>_gpu_engine.csv, with a second typeperf started by the stall watcher once the
+    game's debug log has its first heartbeat (the game's process has its graphics device by then: a wildcard counter
+    only takes the instances that exist when typeperf starts). Outside the game too: during a freeze it tells a game
+    whose GPU work runs on and on (near 100 %) from one whose work waits for something that never comes (near 0 %);
+  * lists the Vulkan implicit layers registered on the PC (registry, read only) with each layer's name and the
+    variable its manifest names to switch it off for one program (disable_environment);
   * watches the game's debug log for a stall (its watchdog's STALL lines): when the game has stood still for
     STALL_DUMP_SECONDS, a snapshot of the game's threads is written to debug_<stamp>_stall<n>.dmp (a Windows minidump:
     the threads' stacks and the list of loaded modules, not the game's memory), and what each thread was in (module +
@@ -78,13 +85,17 @@ SYSTEM_PROVIDERS = DISPLAY_PROVIDERS + ('Microsoft-Windows-Kernel-Power', 'Micro
 APP_PROVIDERS = ('Application Error', 'Application Hang', 'Windows Error Reporting')
 COUNTERS = [r'\GPU Adapter Memory(*)\Dedicated Usage', r'\GPU Adapter Memory(*)\Shared Usage',
             r'\Memory\Available MBytes', r'\Memory\% Committed Bytes In Use']
+# the game's own engine load: one counter per engine type, the game's process id put in for {pid}
+ENGINE_COUNTERS = [r'\GPU Engine(pid_{pid}_*engtype_3D)\Utilization Percentage',
+                   r'\GPU Engine(pid_{pid}_*engtype_Compute)\Utilization Percentage']
+HEARTBEAT_LINE = re.compile(r' f\d+ HB ')
 
 
 # ------------------------------------------------------------------------------------------- the start's arguments
 def paths(data, stamp):
     d = os.path.join(os.path.abspath(data), 'logs', DEBUG_DIR)
     return {'dir': d, 'log': os.path.join(d, f'debug_{stamp}.log'), 'system': os.path.join(d, f'debug_{stamp}_system.txt'),
-            'gpu': os.path.join(d, f'debug_{stamp}_gpu.csv')}
+            'gpu': os.path.join(d, f'debug_{stamp}_gpu.csv'), 'engine': os.path.join(d, f'debug_{stamp}_gpu_engine.csv')}
 
 
 def player_args(log_path):
@@ -326,12 +337,30 @@ def openxr_lines(runtime):
                        ('OpenXR implicit API layers (loaded into every OpenXR program)', r'SOFTWARE\Khronos\OpenXR\1\ApiLayers\Implicit'),
                        ('Vulkan implicit layers (loaded into every Vulkan program; overlays, recorders)', r'SOFTWARE\Khronos\Vulkan\ImplicitLayers')):
         found = []
+        vulkan = 'Vulkan' in key
         for hive, hn in ((winreg.HKEY_LOCAL_MACHINE, 'machine'), (winreg.HKEY_CURRENT_USER, 'user')):
             for n, v in reg_value_names(hive, key):
-                found.append(f'  {n} ({hn}, {"on" if v == 0 else "off"})')
+                found.append(f'  {n} ({hn}, {"on" if v == 0 else "off"}){vulkan_layer_detail(n) if vulkan else ""}')
         lines.append(f'{title}: {len(found)}')
         lines += found
     return lines
+
+
+def vulkan_layer_detail(manifest):
+    """a Vulkan layer manifest's layer name and the variable that keeps it out of one program (disable_environment),
+    as text for its line; '' when the file cannot be read"""
+    try:
+        with open(manifest, encoding='utf-8-sig') as f:
+            m = json.load(f)
+        layers = m.get('layers') or ([m['layer']] if isinstance(m.get('layer'), dict) else [])
+        parts = []
+        for layer in layers:
+            off = layer.get('disable_environment') or {}
+            parts.append(f'{layer.get("name", "?")}, api {layer.get("api_version", "?")}' +
+                         (', off for one program with ' + ', '.join(f'{k}={v}' for k, v in off.items()) if off else ''))
+        return (': ' + '; '.join(parts)) if parts else ''
+    except (OSError, ValueError, AttributeError, TypeError):
+        return ''
 
 
 def disk_lines(data):
@@ -650,6 +679,27 @@ def start_sampler(csv_path, hours=12):
     return p
 
 
+def engine_counters(pid):
+    return [c.replace('{pid}', str(int(pid))) for c in ENGINE_COUNTERS]
+
+
+def start_engine_sampler(pid, csv_path, hours=12):
+    """typeperf: the game's process's load on each 3D and Compute engine every SAMPLE_SECONDS into csv_path (None when it
+    cannot start). Its own program, so it keeps writing while the game stands still."""
+    exe = os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32', 'typeperf.exe')
+    if not os.path.isfile(exe):
+        return None
+    try:
+        p = subprocess.Popen([exe] + engine_counters(pid) + ['-si', str(SAMPLE_SECONDS), '-sc', str(hours * 3600 // SAMPLE_SECONDS),
+                                                            '-f', 'CSV', '-o', csv_path, '-y'],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             creationflags=NO_WINDOW)
+    except OSError:
+        return None
+    _tie_to_this_process(p)
+    return p
+
+
 def stop_sampler(p):
     if p is None:
         return
@@ -821,7 +871,9 @@ class Session:
         self.launch_args, self.runtime, self.app = list(launch_args), runtime, app
         self.started = started or time.time()
         p = paths(data, stamp)
-        self.dir, self.log, self.system, self.gpu = p['dir'], p['log'], p['system'], p['gpu']
+        self.dir, self.log, self.system, self.gpu, self.engine_csv = p['dir'], p['log'], p['system'], p['gpu'], p['engine']
+        self.engine = None             # the game's engine load sampler (started at the game's first heartbeat)
+        self.engine_tried = False
         self.lock = threading.Lock()
         self.thread = self.sampler = None
         self.secrets = None            # a function that returns texts a stall snapshot must not hold (the FMOD bank key)
@@ -873,7 +925,11 @@ class Session:
             lines = (tail + chunk).split(b'\n')
             tail = lines.pop()
             for raw in lines:
-                m = STALL_LINE.search(raw.decode('utf-8', 'replace'))
+                text = raw.decode('utf-8', 'replace')
+                if not self.engine_tried and HEARTBEAT_LINE.search(text):
+                    self.engine_tried = True
+                    self.start_engine()
+                m = STALL_LINE.search(text)
                 if not m:
                     continue
                 if m.group(3):
@@ -884,6 +940,19 @@ class Session:
                 if due and len(self.dumps) < STALL_DUMPS_MOST:
                     taken += 1
                     self.snapshot(seconds)
+
+    def start_engine(self):
+        """the game's engine load sampler, once (at the first heartbeat of its debug log)"""
+        try:
+            pid = find_process(os.path.join(self.game, self.exe))
+            self.engine = start_engine_sampler(pid, self.engine_csv) if pid is not None else None
+            line = (f'the game\'s graphics engine load (3D and Compute engines of its process): typeperf every {SAMPLE_SECONDS} s '
+                    f'from {local_time(time.time())} into {os.path.basename(self.engine_csv)}' if self.engine else
+                    'the game\'s graphics engine load: not sampled (' + ('the game\'s process was not found)' if pid is None
+                                                                        else 'typeperf did not start)'))
+        except Exception as e:  # noqa: BLE001
+            line = f'the game\'s graphics engine load: not sampled ({e.__class__.__name__}: {e})'
+        self.write([line])
 
     def snapshot(self, seconds):
         n = len(self.dumps) + 1
@@ -979,6 +1048,7 @@ class Session:
             except OSError:
                 continue
             redact_pc_name(path.replace('_system.txt', '_gpu.csv'))
+            redact_pc_name(path.replace('_system.txt', '_gpu_engine.csv'))
             done.append('  ' + os.path.basename(path))
         return [f'earlier debug sessions that had not ended, finished now: {len(done)}'] + done
 
@@ -988,9 +1058,11 @@ class Session:
         if self.watcher:
             self.watcher.join(30)
         stop_sampler(self.sampler)
+        stop_sampler(self.engine)
         if self.thread:
             self.thread.join(120)
         redact_pc_name(self.gpu)
+        redact_pc_name(self.engine_csv)
         hexcode = f'0x{code & 0xFFFFFFFF:08X}' if isinstance(code, int) else '?'
         lines = ['', f'--- after the game ended ({local_time(end)} local time) ---',
                  f'exit code {code} ({hexcode}); run time {int(end - self.started) // 60} min {int(end - self.started) % 60} s']
@@ -1007,6 +1079,13 @@ class Session:
             lines.append(f'graphics memory samples: {max(0, n)} in debug_{self.stamp}_gpu.csv')
         except OSError:
             lines.append('graphics memory samples: none (typeperf wrote nothing)')
+        if self.engine:
+            try:
+                with open(self.engine_csv, encoding='utf-8', errors='replace') as f:
+                    n = sum(1 for _ in f) - 1
+                lines.append(f'graphics engine load samples: {max(0, n)} in {os.path.basename(self.engine_csv)}')
+            except OSError:
+                lines.append('graphics engine load samples: none (typeperf wrote nothing)')
         lines.append(END_MARK)
         self.write(lines)
 

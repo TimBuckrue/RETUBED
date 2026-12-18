@@ -56,10 +56,11 @@ DATA_UNITY3D = 'assets/bin/Data/data.unity3d'
 STAGES = ['inputs', 'bundles', 'resources', 'loadingscene', 'addons', 'fmodkey']
 # the tool files each stage runs (their hashes decide whether a finished stage is still valid)
 STAGE_TOOLS = {
-    'bundles': ['build_test_content.py', 'pc_transcode.py'],
-    'resources': ['build_resources_bundle.py', 'pc_transcode.py', 'build_i2_languages.py'],
-    'loadingscene': ['build_loadingscene_bundle.py', 'build_resources_bundle.py', 'pc_transcode.py'],
-    'addons': ['build_test_content.py', 'pc_transcode.py'],
+    'bundles': ['build_test_content.py', 'pc_transcode.py', 'tiles_clamp.py', 'smolv.py'],
+    'resources': ['build_resources_bundle.py', 'pc_transcode.py', 'tiles_clamp.py', 'smolv.py', 'build_i2_languages.py'],
+    'loadingscene': ['build_loadingscene_bundle.py', 'build_resources_bundle.py', 'pc_transcode.py', 'tiles_clamp.py',
+                     'smolv.py'],
+    'addons': ['build_test_content.py', 'pc_transcode.py', 'tiles_clamp.py', 'smolv.py'],
     'fmodkey': ['fmod_key.py'],
 }
 STAGE_OUTPUTS = {

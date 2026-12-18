@@ -105,9 +105,23 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
   muzzlelight     Hub: the muzzle flash light as the game makes it (port/REPAIRS.md #573): the shared muzzle profile at
              the derringer's .357 strengths shows its flash and smoke and reports the light flash it asks for; the light
              is on in a render after it and after a direct CreateLightFlash, never for a .22-like flash, and off again
-             when switched on from outside with no flash                     "muzzlelight: 7 passed, 0 failed"
+             when switched on from outside with no flash                     "muzzlelight: 8 passed, 0 failed"
   muzzlelightoff  the same with -no-muzzle-flash: the flash and smoke as before, the flashes reported, the light off in
-             every render                                                    "muzzlelight: 7 passed, 0 failed"
+             every render                                                    "muzzlelight: 8 passed, 0 failed"
+  muzzlelighttiny  the same with -muzzle-light-tiny: the light on as in the game, its range 0.01 m in every lit render
+                                                                             "muzzlelight: 8 passed, 0 failed"
+  muzzlelightdark  the same with -muzzle-light-dark: the light on as in the game, its intensity 0.0001 in every lit
+             render                                                          "muzzlelight: 8 passed, 0 failed"
+  muzzlelightfacility  on request only (--only muzzlelightfacility): the muzzlelight probe in the first Facility level
+             of a campaign run instead of the Hub (-porttest-facility -porttest-muzzlelight-facility):
+             the light comes on there, where the AMD reports happen (with a validation layer in the environment, the
+             closest desktop run of that case)                                "muzzlelight: 8 passed, 0 failed"
+  muzzlepicture, muzzlepicturefacility  on request only: the muzzlelight probe (Hub, or the Facility as above) and then
+             a picture: the ambient particles (Shader Graphs/ParticleScattering, the shader repair #577 changes) found,
+             logged with their place, frozen in one state, the light on at the probe's spot, two pictures from the
+             head's view one frame apart in <report>/pictures_<probe> (muzzle_picture_a.png, _b.png; their
+             difference is the run's noise). Run on content without the repair and with it: the before / after pair
+                                                                             "muzzlelight: 9 passed, 0 failed"
   lightlimits     Hub: URP's light limits as the game's shaders were compiled (the Quest's, port/REPAIRS.md #574):
              the limits at start, the light tiles of a 1280x720 and a 2016x2224 picture against the
              shaders' 4096 words with the Quest's limits and with URP's desktop limits, the probe's own light rendered
@@ -158,6 +172,11 @@ saves go to their own folder, which is left in place (this tool never deletes an
 RECOMPLAUNCHER_DATA is removed from the player's environment; --launcher-data <dir> sets it to <dir> instead, as
 RecompLauncher does: the saves then go to <dir>/userdata (port/REPAIRS.md #550), and an extra "userdata" row checks
 that the game wrote SaveData there and nothing under the test product's LocalLow folder.
+RETUBED_SELFTEST_TIME_SCALE=<x> (an environment variable, 1 to 100, default 1): every probe's time and time limit are
+multiplied by x (the player's -porttest-auto time too), and the player gets -porttest-time-scale x, which stretches the
+muzzle light probe's wait for its scene (boot mode's own 180 s wait for the first scene is in the base player and stays:
+past it boot mode waits its -porttest-auto time, which is scaled). For runs that are slow on purpose: a GPU-assisted
+validation layer in the environment.
 Logs and probe images: <report> (default <folder>_selftest/report). The FMOD bank key is derived as the launcher does
 and passed in the player's environment only.
 """
@@ -165,6 +184,7 @@ import os, re, sys, json, time, shutil, struct, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 HUB = 'extref://footlong.base/SceneDef_Hub'
+PICTURES = '<pictures>'     # in a probe's flags: <report>/pictures_<probe> (run_probe puts the folder in)
 PROBES = {   # name: (scene ref or None, extra flags, seconds, timeout, summary regex)
     'boot': (None, [], 60, 300, None),
     'bootflow': (None, ['-porttest-bootflow'], 150, 330, r'\[PortTest\] bootflow: (\d+) passed, (\d+) failed'),
@@ -206,6 +226,14 @@ PROBES = {   # name: (scene ref or None, extra flags, seconds, timeout, summary 
     'melee': (HUB, ['-porttest-melee'], 90, 300, r'\[PortTest\] melee: (\d+) passed, (\d+) failed'),
     'muzzlelight': (HUB, ['-porttest-muzzlelight'], 60, 240, r'\[PortTest\] muzzlelight: (\d+) passed, (\d+) failed'),
     'muzzlelightoff': (HUB, ['-porttest-muzzlelight', '-no-muzzle-flash'], 60, 240, r'\[PortTest\] muzzlelight: (\d+) passed, (\d+) failed'),
+    'muzzlelighttiny': (HUB, ['-porttest-muzzlelight', '-muzzle-light-tiny'], 60, 240, r'\[PortTest\] muzzlelight: (\d+) passed, (\d+) failed'),
+    'muzzlelightdark': (HUB, ['-porttest-muzzlelight', '-muzzle-light-dark'], 60, 240, r'\[PortTest\] muzzlelight: (\d+) passed, (\d+) failed'),
+    # on request only: the same probe in a Facility free-play level (for a run under a validation layer)
+    'muzzlelightfacility': (HUB, ['-porttest-facility', '-porttest-muzzlelight', '-porttest-muzzlelight-facility'], 300, 600, r'\[PortTest\] muzzlelight: (\d+) passed, (\d+) failed'),
+    # on request only: the same with the picture of the ambient particles lit by the light (port/REPAIRS.md #577)
+    'muzzlepicture': (HUB, ['-porttest-muzzlelight', '-porttest-muzzlelight-picture', PICTURES], 60, 240, r'\[PortTest\] muzzlelight: (\d+) passed, (\d+) failed'),
+    'muzzlepicturefacility': (HUB, ['-porttest-facility', '-porttest-muzzlelight', '-porttest-muzzlelight-facility',
+                                    '-porttest-muzzlelight-picture', PICTURES], 300, 600, r'\[PortTest\] muzzlelight: (\d+) passed, (\d+) failed'),
     'lightlimits': (HUB, ['-porttest-lightlimits'], 60, 240, r'\[PortTest\] lightlimits: (\d+) passed, (\d+) failed'),
     'lightlimitsoff': (HUB, ['-porttest-lightlimits', '-pc-light-limits'], 60, 240, r'\[PortTest\] lightlimits: (\d+) passed, (\d+) failed'),
     'facility': (HUB, ['-porttest-facility'], 150, 300, r'\[PortTest\] hubmode: (\d+) passed, (\d+) failed'),
@@ -231,7 +259,8 @@ TEXMEM_LEVELS = ('full', 'half', 'quarter', 'eighth')
 SEED_FROM = {'h3modload': os.path.join('h3modsaves', 'userdata')}
 FIRST_OUT = {'h3modsave': 'h3modsaves'}
 ON_REQUEST = {'mods', 'patrol', 'h3mods', 'texmem', 'h3modsave', 'h3modload',
-              'langdanishbefore', 'langdanish', 'langturkish', 'langfrench', 'scopedof', 'scopedofbefore'}   # never in the default list nor in probes_for(): mods needs files staged for it;
+              'langdanishbefore', 'langdanish', 'langturkish', 'langfrench', 'scopedof', 'scopedofbefore',
+              'muzzlelightfacility', 'muzzlepicture', 'muzzlepicturefacility'}   # never in the default list nor in probes_for(): mods needs files staged for it;
                                   # texmem starts the game four times and runs a Facility level each time (about 10 minutes);
                                   # patrol takes 7 minutes and depends on the AI's own timing (run it for releases)
                                   # h3mods needs compiled Quest mods staged in the folder's Content (h3mod.py stage)
@@ -304,8 +333,31 @@ def fmod_key(cfg):
         return None
 
 
+TIME_SCALE_ENV = 'RETUBED_SELFTEST_TIME_SCALE'
+
+
+def time_scale(env):
+    """RETUBED_SELFTEST_TIME_SCALE from env: a number from 1 to 100 (clamped); 1 when absent or not a number"""
+    try:
+        x = float(env.get(TIME_SCALE_ENV, '') or 1)
+    except ValueError:
+        return 1.0
+    return 1.0 if x != x else min(100.0, max(1.0, x))
+
+
+def scaled(extra, seconds, timeout, scale):
+    """(extra flags, seconds, timeout) for a time scale: both times multiplied, and -porttest-time-scale for the player"""
+    if scale <= 1.0:
+        return list(extra), seconds, timeout
+    return list(extra) + ['-porttest-time-scale', f'{scale:g}'], int(round(seconds * scale)), int(round(timeout * scale))
+
+
 def run_probe(name, exe, content, report, env, full_time=False, own_saves=True, seed=None):
     scene, extra, seconds, timeout, rx = PROBES[name]
+    scale = time_scale(env)
+    extra, seconds, timeout = scaled(extra, seconds, timeout, scale)
+    if scale > 1.0:
+        print(f'[{name}] time scale {scale:g} ({TIME_SCALE_ENV}): {seconds} s, limit {timeout} s', flush=True)
     log = os.path.join(report, f'boot_selftest_{name}.log')
     if os.path.exists(log): os.remove(log)
     cmd = [exe, '-force-vulkan', '-porttest-boot', '-footlong-content', content, '-porttest-content', report,
@@ -315,6 +367,7 @@ def run_probe(name, exe, content, report, env, full_time=False, own_saves=True, 
     from launcher import content_modules
     addons = content_modules(content)
     if addons and '-footlong-modules' not in cmd: cmd += ['-footlong-modules', ','.join(addons)]
+    cmd = [os.path.join(report, f'pictures_{name}') if x == PICTURES else x for x in cmd]
     if '-recomp-debug' in extra:                     # Play (Debug)'s log: where the launcher's debug start puts it
         cmd += ['-recomp-debug-log', os.path.join(report, f'debug_selftest_{name}.log')]
     if own_saves:

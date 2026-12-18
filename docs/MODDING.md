@@ -495,6 +495,69 @@ The Mods page refuses these zips.
 - A password-protected zip.
 - A zip with more than 5,000 files, a file over 512 MB, or more than 1 GB in all.
 
+## Updates from GitHub
+
+A BepInEx mod can update itself from its GitHub repository. Add one field to `manifest.json`:
+
+```json
+{
+  "name": "Hub_Hello",
+  "version_number": "1.0.0",
+  "description": "Writes a line to the log each time the Hub starts.",
+  "dependencies": [],
+  "github": "YourName/Hub-Hello"
+}
+```
+
+`github` is `owner/repo` and nothing else: no address, no `.git`. A mod without it is never looked up. TubeKit's
+`tubekit.py package` writes it from `tubekit.json`.
+
+`"retubed": "0.2.17"` is optional, in any mod's manifest: the oldest RETUBED the mod works with. An update from GitHub
+that needs a newer RETUBED is not installed, and its row says `update needs RETUBED 0.2.17`. A zip installed by hand
+still installs, and the Mods page says that RETUBED needs updating.
+
+### Releasing an update
+
+1. Raise the version in the plugin and the manifest, such as `1.0.1`.
+2. Make a GitHub release in that repository, tagged `v1.0.1` (or `1.0.1`). Not a draft, not a prerelease.
+3. Attach one zip named `YourName-Hub_Hello-1.0.1.zip`: the same Author and Name as the zip players installed, and
+   the tag's version.
+
+That is all. Players with **Check for updates automatically** on see `1.0.1 available` within a day.
+
+### What the Mods page checks
+
+The trust model is plain: an update comes from the repository the installed mod itself named, so the player trusts
+the author they already installed from, and nothing else. RETUBED reads
+`https://api.github.com/repos/<owner>/<repo>/releases/latest` with a generic User-Agent and nothing about the player,
+and then:
+
+- **The tag is the version.** `v1.2.3` or `1.2.3`: three numbers. A tag with a suffix (`v1.2.3-beta`) is never
+  offered. Only a higher version than the installed one is offered. Mark test builds as prereleases: they are never
+  offered.
+- **One zip.** Exactly one asset must be `<Author>-<Name>-<version>.zip` with the installed zip's Author and Name and
+  the tag's version. None, or two (names differing only in letter case count as two): nothing is offered.
+- **The file.** At most 1 GB, with the SHA-256 checksum GitHub shows for the asset (every asset uploaded since June
+  2025 has one), downloaded from the release's own address over HTTPS. Redirects are followed only to GitHub's
+  download hosts. The download must match the size and the checksum.
+- **The same mod.** The zip goes through every install check above. Then its manifest must name the same `github`
+  repository, it must hold exactly the plugin GUIDs the installed mod has, and its manifest version and its plugin's
+  version must be the tag's. A release that moves the mod to another repository is refused too, even in its own old
+  repository. Players install the version from the new repository by hand once.
+- **What it needs.** A `[BepInDependency]` with a minimum version, or a manifest dependency `Author-Name-1.2.3` that
+  names an installed mod, and the manifest's `retubed`, must be met. TubeKit counts like any other mod. Otherwise the
+  row says `update needs TubeKit 0.5.0`, and the update goes in once that is installed.
+- **Settings.** An update replaces only the mod's own folders and keeps it on or off. It adds only config files named
+  after its own GUIDs or its folder, and only when the player does not have them. It changes no setting.
+- **A renamed or transferred repository** is not followed. The row says the repository moved.
+- **Release notes** show as plain text on the Mods page: Markdown's marks and link addresses are taken out.
+
+What this does not protect against: an author's account or repository taken over by someone else. Their release
+then passes these checks, as a new zip from that author would. The update is never run by RETUBED, but the plugin
+runs with the game like any plugin. Keep your GitHub account safe and use two-factor sign-in.
+
+Quest mods (`.h3mod`, `.hdog`) have no manifest of ours and do not update this way.
+
 ## Quest mods
 
 ### Making one

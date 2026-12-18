@@ -31,6 +31,11 @@ the PC around it, in <data>\\logs\\debug (rl_debug.py; a normal start never load
 -no-muzzle-flash (a debug switch of the game, GAME_FLAGS; `RETUBED.exe -no-muzzle-flash` starts the game with it, no
 window): passed to the game after `--`, on every try; the play log says so. The game keeps its muzzle flash light off.
 -pc-light-limits (the same way): the game keeps URP's desktop light limits, as before the light limits fix.
+-muzzle-light-tiny, -muzzle-light-dark (the same way): the muzzle flash light comes on as in the game with a range of
+0.01 m, or with intensity 0.0001, for this start (tests for the AMD reports, port/REPAIRS.md #573).
+-no-obs-capture (the same way; launch.py takes it off the game's command line): the game starts with OBS's Vulkan
+capture layer kept out of it (DISABLE_VULKAN_OBS_CAPTURE=1 in the game's environment, the layer's own switch; every
+other layer stays).
 Under RecompLauncher (RECOMPLAUNCHER=1) nothing is ever downloaded or updated; there is no self-update at all.
 A newer RETUBED is the window's business (RETUBED.exe, gui.py): nothing here looks for one.
 Exit codes: the game's own (0 = quit normally; 22610 = it ended itself because the VR session was lost and Unity's
@@ -328,7 +333,10 @@ def mods_start(data, game, argv):
 
 
 GAME_FLAGS = {'-no-muzzle-flash': 'the muzzle flash light stays off for this start (port/REPAIRS.md #573)',
-              '-pc-light-limits': "URP's desktop light limits for this start, as before the light limits fix (port/REPAIRS.md #574)"}
+              '-pc-light-limits': "URP's desktop light limits for this start, as before the light limits fix (port/REPAIRS.md #574)",
+              '-muzzle-light-tiny': 'the muzzle flash light comes on with a range of 0.01 m for this start (port/REPAIRS.md #573)',
+              '-muzzle-light-dark': 'the muzzle flash light comes on with intensity 0.0001 for this start (port/REPAIRS.md #573)',
+              '-no-obs-capture': "OBS's Vulkan capture layer is kept out of the game for this start (DISABLE_VULKAN_OBS_CAPTURE=1)"}
 
 
 def game_flags(argv):

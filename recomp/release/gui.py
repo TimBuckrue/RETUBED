@@ -84,6 +84,7 @@ import first_run as FR  # noqa: E402
 import headset as H  # noqa: E402
 import mods as M  # noqa: E402
 import modman as MM  # noqa: E402
+import modupdate as MU  # noqa: E402
 import rl_build as RB  # noqa: E402
 import rl_play as RP  # noqa: E402
 import update as U  # noqa: E402
@@ -262,6 +263,7 @@ def status(data, start=False):
     offer = U.pending(data, FR.APP)
     if start:
         U.start_check(data)
+        MU.start_check(data)
     need = FR.BUILD_GB + (0 if files else FR.FILES_GB)
     free = free_gb(data)
     return {
@@ -1191,6 +1193,8 @@ def cmd_mods(a):
         line(got['line'] + (f' ({got["written"]} value(s) written'
                             + (f', {got["missing"]} no longer in the file' if got['missing'] else '') + ')'))
         return mods_result(True, data, id=got['id'], lines=[got['line']])
+    if a.state in ('update', 'undo', 'notes', 'auto', 'autoupdate', 'check'):
+        return cmd_mod_updates(a, data, args)
     if a.state == 'prepare':
         progress(MM.T('progress_preparing'))
         got = MM.prepare(data, progress=lambda pct, text: progress(text, pct), log=line)
@@ -1198,6 +1202,82 @@ def cmd_mods(a):
         return mods_result(got['ok'], data, modules=len(q.get('modules') or []), compiled=bool(q.get('compiled')),
                            lines=q.get('problems') or [])
     return result(False, lines=[f'Unknown mods command: {a.state}.'])
+
+
+def cmd_mod_updates(a, data, args):
+    """Updates from a mod's GitHub repository (modupdate.py):
+      update ID | all   the offered version of one mod (or of every mod that has one) installed now; refused while the
+                        game runs. "updated": the row ids of the mods updated
+      undo ID           the version the last update replaced, back in place (it is then not installed by itself again)
+      notes ID          the offered release's notes, plain text: "notes"
+      auto on|off       "Update mods automatically"
+      autoupdate        what the window runs when it opens with that on: every offer installed, none while the game runs;
+                        "updated": the names with their versions, for the main page
+      check [--force]   look now, quietly (the window never runs this: a look runs by itself in the background)"""
+    running = bool(H.game_running())
+    if a.state == 'auto':
+        if len(args) != 1 or args[0] not in ('on', 'off'):
+            return result(False, lines=['mods auto takes on|off.'])
+        MU.set_auto(data, args[0] == 'on')
+        line(MM.T('auto_on' if args[0] == 'on' else 'auto_off'))
+        return mods_result(True, data)
+    if a.state == 'check':
+        n = MU.check(data, force=a.force, say=line)
+        return mods_result(True, data, requests=n)
+    if a.state == 'notes':
+        if len(args) != 1:
+            return result(False, lines=['mods notes takes one mod id.'])
+        try:
+            row = MM.find(data, args[0])
+        except MM.Refuse as e:
+            return result(False, lines=[str(e)])
+        u = row.get('update') or {}
+        return result(True, id=row['id'], version=u.get('version'), notes=u.get('notes') or '')
+    if a.state == 'undo':
+        if len(args) != 1:
+            return result(False, lines=['mods undo takes one mod id.'])
+        if running:
+            return mods_result(False, data, lines=[MM.T('update_running')])
+        try:
+            key = MU.key_of(data, args[0])
+        except MM.Refuse as e:
+            return mods_result(False, data, lines=[str(e)])
+        got = MU.undo(data, key)
+        line(got['line'])
+        return mods_result(got['ok'], data, lines=[got['line']])
+
+    def step(n, total, name):
+        what = MM.T('progress_updating_n', name=name, n=n, total=total) if total > 1 else MM.T('progress_updating', name=name)
+        progress(what + '...')
+        return lambda done, size: progress(what, int(min(done, size) * 100 / size) if size else None)
+
+    if a.state == 'update' and len(args) == 1 and args[0] != 'all':
+        try:
+            row = MM.find(data, args[0])
+        except MM.Refuse as e:
+            return mods_result(False, data, lines=[str(e)])
+        got = MU.update_mod(data, row['group'], progress=step(1, 1, row['name']), running=running, say=line)
+        line(got['line'])
+        return mods_result(got['ok'], data, updated=[row['id']] if got['ok'] else [], lines=[got['line']])
+    if a.state == 'update' and args != ['all']:
+        return result(False, lines=['mods update takes one mod id, or all.'])
+    automatic = a.state == 'autoupdate'
+    if automatic and (running or not MU.auto_on(data)):
+        return mods_result(True, data, updated=[], lines=[])
+    names = {}
+    for r in MM.list_mods(data):
+        names.setdefault(r['group'], r['name'])
+    got = MU.update_all(data, running=running, automatic=automatic, say=line, progress=step)
+    done_names, lines = [], []
+    for res in got['results']:
+        line(res['line'])
+        lines.append(res['line'])
+        if res['ok']:
+            done_names.append(f'{names.get(res["key"], res["key"])} {MM._vtext(res.get("version"))}'.strip())
+    if automatic:
+        # the main page says what was updated; a refusal waits on the Mods page (its row says why)
+        return mods_result(True, data, updated=done_names, lines=lines)
+    return mods_result(got['ok'], data, updated=done_names, lines=lines)
 
 
 # ------------------------------------------------------------------------------------------------- main
@@ -1239,11 +1319,13 @@ def parser():
     add('set', cmd_set)
     p = add('mods', cmd_mods)
     p.add_argument('state', choices=('on', 'off', 'list', 'install', 'uninstall', 'enable', 'disable', 'move', 'option', 'kind',
-                                     'prepare', 'console', 'settings'))
+                                     'prepare', 'console', 'settings', 'update', 'undo', 'notes', 'auto', 'autoupdate',
+                                     'check'))
     p.add_argument('args', nargs='*', help='install, kind: files; uninstall, enable, disable: a mod id; move: ID up|down; '
                                            'option: ID OPTION on|off; console: on|off; settings: ID [CHANGES]')
     p.add_argument('--source', help='tests: another address or a local file for the BepInEx zip')
     p.add_argument('--drop-settings', action='store_true', help="uninstall: the plugin's settings file goes too")
+    p.add_argument('--force', action='store_true', help='check: every mod now')
     return ap
 
 

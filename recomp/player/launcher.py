@@ -11,6 +11,9 @@
   RETUBED.cmd --help               this text - starts nothing
   RETUBED.cmd -no-muzzle-flash     debug: the game's muzzle flash light stays off for this start (passed to the player)
   RETUBED.cmd -pc-light-limits     debug: the game keeps URP's desktop light limits for this start (passed to the player)
+  RETUBED.cmd -muzzle-light-tiny   debug: the muzzle flash light comes on with a range of 0.01 m (passed to the player)
+  RETUBED.cmd -muzzle-light-dark   debug: the muzzle flash light comes on with intensity 0.0001 (passed to the player)
+  RETUBED.cmd -no-obs-capture      debug: OBS's Vulkan capture layer is kept out of the game for this start
   RETUBED.cmd -- <player flags>    developer pass-through: everything after -- goes to the player as is
 
 Before you start: the VR runtime must be running (Quest Link / Air Link, Virtual Desktop, or SteamVR), with the headset
@@ -24,7 +27,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCENES = {'--hub': 'extref://footlong.base/SceneDef_Hub', '--range': 'extref://footlong.base/Scene/Sandbox_IndoorRange'}
 FLAGS = {'--desktop', '--stop-on-gap', '--no-sound', '--check', '--help', '-h', '/?'} | set(SCENES)
 WITH_VALUE = {'--content', '--set-content'}
-GAME_FLAGS = {'-no-muzzle-flash', '-pc-light-limits'}   # debug switches of the game itself: passed to the player as if given after --
+GAME_FLAGS = {'-no-muzzle-flash', '-pc-light-limits', '-muzzle-light-tiny', '-muzzle-light-dark',
+              '-no-obs-capture'}   # debug switches: passed to the player as if given after -- (but see ENV_FLAGS)
+# debug switches that are the game's environment, not its command line: taken off it here (also after --), the
+# variable set in the game's environment only. -no-obs-capture: the OBS capture layer's own disable_environment
+# (its manifest obs-vulkan64.json); the Vulkan loader then leaves that one layer out, every other layer stays.
+ENV_FLAGS = {'-no-obs-capture': ('DISABLE_VULKAN_OBS_CAPTURE', '1')}
 FIRST_RUN = """First start of RETUBED - good to know:
   * The first minutes stutter now and then while the GPU driver compiles the game's shaders; it is remembered for later
     starts (shader cache), so the second start is smoother.
@@ -195,6 +203,7 @@ def main():
     if '--desktop' in opts:
         env['XR_RUNTIME_JSON'] = os.path.join(logs, 'no_openxr_runtime.json')   # a missing file = no OpenXR runtime
     xr_layer_env(env, logs, stamp, desktop='--desktop' in opts)
+    extra = env_flags(extra, env)
     cmd = [exe, '-force-vulkan', '-porttest-boot', '-footlong-content', content, '-porttest-content', content, '-logFile', log]
     # add-on modules (the pre-order pack, converted Quest modules): the game loads the ones named here whose file is in
     # the content folder
@@ -210,6 +219,20 @@ def main():
     summarize = os.path.join(cfg.get('kit_tools', ''), 'summarize_player_log.py')
     if os.path.exists(summarize): subprocess.run([sys.executable, summarize, log])
     sys.exit(rc)
+
+
+def env_flags(extra, env):
+    """ENV_FLAGS given (any letter case, anywhere in extra): each sets its variable in env (the game's environment) and
+    is taken off the game's command line; the rest of extra comes back in its order"""
+    out = []
+    for x in extra:
+        flag = ENV_FLAGS.get(x.lower())
+        if flag:
+            env[flag[0]] = flag[1]
+            print(f'RETUBED: {x.lower()}: {flag[0]}={flag[1]} in the game\'s environment for this start')
+        else:
+            out.append(x)
+    return out
 
 
 def key(cfg, quiet=False):

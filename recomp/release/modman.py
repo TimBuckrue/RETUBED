@@ -313,6 +313,40 @@ TEXT = {
     'console_on': ('Details only (the box shows it): after the Console window box was checked', 'The console window is on.'),
     'console_off': ('Details only (the box shows it): after it was unchecked', 'The console window is off.'),
 
+    # ---- updates from a mod's GitHub repository (modupdate.py): the row's short state, the sentence below the list,
+    # the line under the buttons, the progress page
+    'state_update': ('Mods page, a BepInEx row whose GitHub repository has a newer release; {version}: it ("4.3.1")', '{version} available'),
+    'note_update': ('Mods page, below the list for that row; {version} as above, {repo}: owner/repo', 'Version {version} is available on github.com/{repo}.'),
+    'state_update_unusable': ('Mods page, a row: a newer release is there but has nothing RETUBED can install (the sentence says why)', 'update not usable'),
+    'note_update_no_file': ('below the list; {version}: the release', 'Version {version} is on GitHub, but its release has no zip for this mod.'),
+    'note_update_two_files': ('below the list; {version}: the release', 'Version {version} is on GitHub, but its release has more than one zip for this mod.'),
+    'note_update_no_checksum': ('below the list; {version}: the release', 'Version {version} is on GitHub, but GitHub has no checksum for its zip.'),
+    'note_update_too_large': ('below the list; {version}: the release', 'Version {version} is on GitHub, but its zip is larger than 1 GB.'),
+    'note_update_bad_address': ('below the list: the zip is not stored with the release, or its download leaves GitHub; {version}: the release', 'Version {version} is on GitHub, but its zip is not stored with the release.'),
+    'state_update_refused': ('Mods page, a row: an update was downloaded and refused (the sentence says why)', 'update refused'),
+    'note_update_damaged': ('below the list, and the line under the buttons after Update; {version}: the release', 'Version {version} was not installed. The download did not match its checksum.'),
+    'note_update_other_repo': ('the same; {version} as above, {other}: the repository the new version names', 'Version {version} was not installed. It names another GitHub repository, {other}.'),
+    'note_update_other_mod': ('the same: the new zip holds other plugin IDs; {version} as above', 'Version {version} was not installed. It holds other plugins than this mod.'),
+    'note_update_other_version': ('the same: the version inside the zip is not the release\'s; {version} as above', 'Version {version} was not installed. The version inside it is another one.'),
+    'note_update_unsafe': ('the same: the Mods page\'s install checks refused the zip; {version} as above, {why}: their sentence', 'Version {version} was not installed. {why}'),
+    'state_update_needs': ('Mods page, a row: the update needs a newer version of another mod; {need}: that mod, {need_version}: the version', 'update needs {need} {need_version}'),
+    'note_update_needs': ('below the list; {version}: the release, {need}, {need_version} as above', 'Version {version} needs {need} {need_version} or newer. Update {need} first.'),
+    'state_update_needs_any': ('the same, a mod that is not installed at all; {need}: its ID', 'update needs {need}'),
+    'note_update_needs_any': ('below the list; {version}: the release, {need}: the mod\'s ID', 'Version {version} needs {need}. It is not installed.'),
+    'state_update_moved': ('Mods page, a row: the GitHub repository it names was renamed or moved', 'repository moved'),
+    'note_update_moved': ('below the list', 'Its GitHub repository moved. Install the next version by hand to get updates again.'),
+    'update_none': ('the line under the buttons: Update pressed for a mod without an update; {name}: the mod', '{name} has no update.'),
+    'update_running': ('the line under the buttons: Update pressed while the game runs', 'Close the game to update mods.'),
+    'update_offline': ('the line under the buttons: the download did not work; {name}: the mod', 'Could not download the update of {name}. Try again later.'),
+    'undo_none': ('the line under the buttons; {name}: the mod', 'There is no update of {name} to undo.'),
+    'undo_changed': ('the line under the buttons: the mod was changed after its update; {name}: the mod', '{name} changed after its update. It cannot be undone.'),
+    'undone': ('the line under the buttons after Undo update; {name}: the mod, {version}: "v4.3.0"', '{name} is back to {version}.'),
+    'progress_updating': ('progress page "Updating a mod"; {name}: the mod', 'Updating {name}'),
+    'progress_updating_n': ('progress page "Updating N mods"; {name}: the mod, {n} and {total}: "2 of 5"', 'Updating {name}, {n} of {total}'),
+    'install_needs_retubed': ('added to an install result when the mod\'s manifest asks for a newer RETUBED; {version}: that version', ' It needs RETUBED {version} or newer. Update RETUBED.'),
+    'auto_on': ('Details only (the box shows it): after Update mods automatically was checked', 'Mods update automatically when RETUBED starts.'),
+    'auto_off': ('Details only (the box shows it): after it was unchecked', 'Mods no longer update automatically.'),
+
     # ---- after the game: the window's message when the game ended with an error while mods were on (rl_play.py)
     'play_hint': ('the "The game did not start" / "The game stopped" message, its last line, when mods are on', 'Mods are on. If the game will not start, turn mods off and try again.'),
 }
@@ -1447,7 +1481,14 @@ def list_mods(data, game=None):
     q = _quest(data)
     if q['order']:
         rows += _quest_rows(data, game, importer(), q)
-    return [_clean_tree(r) for r in rows]
+    rows = [_clean_tree(r) for r in rows]
+    # a mod that updates from its GitHub repository: "update" (modupdate.py; the release notes keep their lines)
+    try:
+        import modupdate
+        modupdate.annotate(data, rows)
+    except Exception:  # noqa: BLE001  (the list shows without it)
+        pass
+    return rows
 
 
 def find(data, ident, rows=None):
@@ -1489,6 +1530,8 @@ def view(data, rows=None):
     try:
         rows = list_mods(data) if rows is None else rows
         v.update(counts(rows))
+        import modupdate
+        v['updates'] = modupdate.summary(data, rows)
     except Exception:  # noqa: BLE001  (the window still opens)
         v.update(count=None)
     v['quest_available'] = importer() is not None
@@ -1968,6 +2011,45 @@ def _extract(z, info, dst):
 
 
 def _install_zip(data, path, base, progress=None):
+    got = stage_zip(data, path, base, progress)
+    if got[0] == 'quest':
+        return got[1]
+    _, stage, key, rec = got
+    rid, text = _install_staged(data, stage, key, rec, base)
+    # a manifest's "retubed": the oldest RETUBED the mod is made for. A hand install says so and goes ahead: the
+    # player chose this file, and it may work in part (an update from GitHub waits instead, modupdate.py)
+    if needs_retubed(rec):
+        text += T('install_needs_retubed', version=rec['retubed'])
+    return [(rid, text)]
+
+
+RETUBED_VERSION_RX = re.compile(r'^\d{1,9}\.\d{1,9}\.\d{1,9}$')
+
+
+def retubed_version():
+    """the version of the RETUBED release this runs in (app\\release.json), or None in a source tree"""
+    try:
+        with open(os.path.join(HERE, '..', '..', '..', 'release.json'), encoding='utf-8') as f:
+            v = json.load(f).get('version')
+        return v if isinstance(v, str) and v.strip() else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def needs_retubed(man):
+    """the manifest's "retubed" (x.y.z) when it is newer than this RETUBED, else None (none given, not x.y.z, or this
+    RETUBED's version unknown)"""
+    want = man.get('retubed') if isinstance(man, dict) else None
+    have = retubed_version()
+    if not isinstance(want, str) or not RETUBED_VERSION_RX.match(want) or not have:
+        return None
+    return want if version_tuple(want) > version_tuple(have) else None
+
+
+def stage_zip(data, path, base, progress=None, quest=True):
+    """An untrusted zip through every check of an install, unpacked into a staging folder under <data>\\mods\\.install
+    -> ('bepinex', stage, key, rec), or ('quest', [(row id, sentence)]) when it held Quest mods (installed then; with
+    quest=False, as modupdate.py asks, a zip without a BepInEx mod is refused instead). Raises Refuse."""
     z = _open_zip(path, base)
     with z:
         entries = _zip_entries(z, base)
@@ -1977,9 +2059,9 @@ def _install_zip(data, path, base, progress=None):
         _not_game(entries, base)
         entries = _strip_top(entries)
         dlls = [p for p, _ in entries if p[-1].lower().endswith('.dll')]
-        quest = [(p, i) for p, i in entries if p[-1].lower().endswith(QUEST_EXT)]
-        if quest and not dlls:
-            return _install_quest_zip(data, z, quest, base, progress)
+        quest_files = [(p, i) for p, i in entries if p[-1].lower().endswith(QUEST_EXT)]
+        if quest_files and not dlls and quest:
+            return 'quest', _install_quest_zip(data, z, quest_files, base, progress)
         if not dlls:
             raise Refuse(T('refuse_zip_no_mod', file=base))
         plan = _plan(entries, base)
@@ -2011,7 +2093,9 @@ def _install_zip(data, path, base, progress=None):
            'description': clean(man.get('description') or '', 500), 'author': clean(_display(author), 120),
            'source': clean(base, 200), 'deps': [clean(d, 200) for d in man.get('dependencies') or [] if isinstance(d, str)][:50]
            if isinstance(man.get('dependencies'), list) else []}
-    return [_install_staged(data, stage, key, rec, base)]
+    if needs_retubed(man):
+        rec['retubed'] = man['retubed']
+    return 'bepinex', stage, key, rec
 
 
 def _install_quest_zip(data, z, quest, base, progress):

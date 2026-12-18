@@ -23,7 +23,7 @@ files changed, 19 added, 3 removed). The record of that move is in `port/REPAIRS
 | Whole-method replacements (about 65 patches, many hand edits) | the method they replace may have new logic | **quiet: the old logic is written over the new** |
 | Repairs that carry numbers of one build (about 30) | addresses, slots, values read from the binary | mapped by patch 000 where the code is unchanged; new code keeps its own numbers |
 | PC layer (`port/unity_test_kit/Assets/PortTest`) | game types and members it uses by name | compile error for direct use; **quiet for reflection by string** (264 uses) |
-| Content tools | bundle list, scene names, two hand-written layout readers (loading scene, the localization library languages) | loud: they stop on a layout they do not know |
+| Content tools | bundle list, scene names, three hand-written layout readers (loading scene, the localization library languages, Unity's shader program blobs for #577) | loud: the first two stop on a layout they do not know; **quiet: #577 counts a program it cannot locate as "not searched" and goes on** (it stops only when it found the out-of-range read and cannot rewrite it). Check with `python recomp/dev/check_tile_clamp.py <footlong.base.hdog>`: "not searched" must be 0; v200599: 6898 vertex programs searched, 36 clamped, 216 reads (the content log's "repair #577" line says the same) |
 
 ## The steps
 

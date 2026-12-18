@@ -214,6 +214,9 @@ def main():
                     f.seek(e['off']); env = UnityPy.load(io.BytesIO(f.read(e['size']))); nb += 1
                     assert all(int(sf._m_target_platform) == 19 for sf in env.assets), e['name']
     sizes = ', '.join(f"{os.path.basename(p)} {os.path.getsize(p)/1e6:.0f} MB" for p, _ in files)
+    print(f"repair #577: {stats.get('tile_clamp_searched', 0)} vertex programs searched, {stats.get('tile_clamp_programs', 0)} "
+          f"clamped ({stats.get('tile_clamp_reads', 0)} light tile reads); not searched: {stats.get('tile_clamp_not_searched', 0)} "
+          f"programs in {stats.get('tile_clamp_not_searched_shaders', 0)} shaders")
     print(f"done: {sizes}; {len(new)} entries, {time.time()-t0:.0f}s, {stats}; {nb} bundles verified")
 
 if __name__ == '__main__':

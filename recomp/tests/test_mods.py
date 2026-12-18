@@ -92,7 +92,9 @@ class ModsTest(TF.FirstRunTest):
                                                           'version': M.PIN['version'], 'root': self.mods,
                                                           'count': 0, 'enabled': 0, 'bepinex': 0, 'quest': 0,
                                                           'problems': 0, 'quest_available': G.MM.importer() is not None,
-                                                          'pending': False, 'console': None})
+                                                          'pending': False, 'console': None,
+                                                          'updates': {'auto': False, 'looking': False, 'available': 0, 'ready': 0,
+                                                                      'checking': False}})
         self.assertFalse(os.path.exists(self.mods), 'looking makes nothing')
         r = self.on()
         self.assertTrue(r['ok'], self.events)

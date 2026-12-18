@@ -23,6 +23,18 @@ Back to the [front page](../README.md). Want to make mods? See [Making mods](MOD
 - **Plugin settings.** Select a plugin and press **Settings**. Change a value and press **Save**. A folder setting has **Browse...**. **Defaults** puts back each default. A plugin's settings show after the game has started once with it. Close the game before you save.
 - **Console window.** With mods on, the game opens BepInEx's console window, like other BepInEx games. It shows the log as the game runs and closes with the game. Uncheck **Console window** at the top of the page to turn it off.
 
+## Updates
+
+Some BepInEx mods name the GitHub repository they come from. RETUBED looks there for a newer release of them.
+
+- **When it looks.** Only when **Check for updates automatically** is on and mods are on. It looks at most once a day per mod, in the background, and never holds up Play. Offline is fine.
+- **A newer version.** Its row says so, like `4.3.1 available`. Select the mod and press **Update**. **Notes** shows what is new. **Update all** at the top updates every mod that has one.
+- **Undo.** After an update, **Undo update** puts the version before it back. That version is then not installed by itself again.
+- **Update mods automatically.** A box in **Options**, off by default. With it on, mod updates are installed when RETUBED starts, before you press Play, and the main page lists them. Never while the game runs.
+- **Your settings stay.** An update never changes a setting you have.
+- **What RETUBED trusts.** An update comes only from the repository the installed mod itself names, so you trust the same author you installed it from, and nobody else. The file must be the one GitHub lists for that release, with GitHub's checksum. An update that names another repository, holds another mod, or needs a newer version of another mod is not installed, and its row says why. A mod's code still runs with the game, as it did before the update. Only install mods from authors you trust.
+- **Quest mods** have no update source. Install a new `.h3mod` by hand.
+
 ## Quest mods
 
 - **They apply when you press Play** after a change. This takes a few seconds.
