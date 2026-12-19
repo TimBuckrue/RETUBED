@@ -114,6 +114,12 @@ AI was used heavily to speed up development. Some features pertaining to specifi
 - Claude Opus 5.5
 - Qwen3.8-Flash-Next
 
+## Support
+
+RETUBED is free and always will be. If you would like to support ongoing development, you can buy me a coffee on Ko-fi. Donations are optional and unlock nothing.
+
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20development-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/timbuckrue)
+
 ## Credits
 
 H3VR2 is made by RUST LTD. Code recovery uses the Rewind IL2CPP decompiler. Third-party code and its licenses are listed in [NOTICE.md](NOTICE.md).
