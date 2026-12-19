@@ -31,9 +31,16 @@ namespace PortTest
     //   menu click: Button 'Slot 1' "New game" (right hand)       (and came up on it: the item was chosen)
     //   right trigger pressed, pointing at Button 'Slot 1' "New game"
     //   right trigger pressed, pointing at no menu item           (only where there is no game mode: the start screen)
+    //   head 2.85 m above the floor for 3 s: ...                  (once: under 0.4 m or over 2.3 m, the floor height
+    //                                                              from the VR runtime is probably wrong)
     // At most 10 of these lines a second; the rest are counted in the heartbeat.
-    // HB: "; controllers: left tracked, right none; pointing: left -, right Button 'Slot 1' "New game"; presses: trigger
-    //      L 0 R 1, grip L 0 R 0, menu presses 1, menu clicks 1"
+    // HB: "; controllers: left tracked at (-0.21, -0.38, 0.33), right none; pointing: left -, right Button 'Slot 1'
+    //      "New game"; presses: trigger L 0 R 1, grip L 0 R 0, menu presses 1, menu clicks 1; menu 'Canvas' (5 controls)
+    //      3.4 m away, 12 deg right, 25 deg below the view (4 menus)"
+    //   - "at (x, y, z)": where the controller is from the head, in meters: x to the head's right, y up, z ahead of it
+    //     (the head's facing, level). A controller held in front of the chest reads about (0.2, -0.4, 0.3).
+    //   - "menu": only where there is no game mode (the start screen and the other menu scenes): the world-space menu
+    //     with the most controls on it, and where its middle is from where the player looks. "behind" over 90 degrees.
     // Self-test: RecompDebugLogCheck (selftest.py's "debuglog" probe) with a made-up controller and a made-up button.
     public static class RecompDebugInput
     {
@@ -42,10 +49,15 @@ namespace PortTest
             public bool Present, Tracked, Trigger, Grip;
             public string Name;
             public InputTrackingState State;
+            public bool HasOffset;           // Offset is known (the controller's and the head's positions were both read)
+            public Vector3 Offset;           // from the head: x right, y up, z ahead, meters, in the head's level facing
         }
 
         /// <summary>Test seam: a hand's controller instead of the runtime's (0 left, 1 right); null = the runtime's.</summary>
         public static Func<int, Sample> TestSource;
+
+        /// <summary>Test seam: count the scene as a menu scene (true) whatever its game mode; null = the scene's own.</summary>
+        public static bool? TestMenuScene;
 
         const int MaxLines = 10;
         const InputTrackingState Pose = InputTrackingState.Position | InputTrackingState.Rotation;
@@ -80,6 +92,7 @@ namespace PortTest
             {
                 nextLook = now + 0.5f;
                 try { WatchMenus(); } catch (Exception) { }
+                try { HeadHeight(now); } catch (Exception) { }
             }
             for (int h = 0; h < 2; h++)
             {
@@ -107,6 +120,20 @@ namespace PortTest
             if (!dev.TryGetFeatureValue(CommonUsages.trackingState, out s.State)) s.State = InputTrackingState.None;
             if (!dev.TryGetFeatureValue(CommonUsages.triggerButton, out s.Trigger)) s.Trigger = false;
             if (!dev.TryGetFeatureValue(CommonUsages.gripButton, out s.Grip)) s.Grip = false;
+            // where it is from the head (both in the tracking space)
+            var hd = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            if (hd.isValid && dev.TryGetFeatureValue(CommonUsages.devicePosition, out Vector3 at)
+                && (hd.TryGetFeatureValue(CommonUsages.centerEyePosition, out Vector3 eye) || hd.TryGetFeatureValue(CommonUsages.devicePosition, out eye))
+                && (hd.TryGetFeatureValue(CommonUsages.centerEyeRotation, out Quaternion facing) || hd.TryGetFeatureValue(CommonUsages.deviceRotation, out facing)))
+            {
+                Vector3 fwd = facing * Vector3.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude > 1e-6f)
+                {
+                    s.Offset = Quaternion.Inverse(Quaternion.LookRotation(fwd.normalized, Vector3.up)) * (at - eye);
+                    s.HasOffset = true;
+                }
+            }
             return s;
         }
 
@@ -147,8 +174,79 @@ namespace PortTest
             last[h] = s;
         }
 
+        // ------------------------------------------------------------------------------------------------ the head's height
+        static float heightSince = -1f;
+        static bool heightSaid;
+
+        // once: a head under 0.4 m or over 2.3 m above the play space's floor for 3 s (nobody stands or sits so)
+        static void HeadHeight(float now)
+        {
+            if (heightSaid) return;
+            var p = RecompDebugLog.PlayerNow;
+            if (p == null || p.Head == null || !XRSettings.isDeviceActive) { heightSince = -1f; return; }
+            float y = p.Head.localPosition.y;
+            if (y > 0.4f && y < 2.3f) { heightSince = -1f; return; }
+            if (Mathf.Abs(y) < 0.001f) { heightSince = -1f; return; }       // no pose yet
+            if (heightSince < 0f) { heightSince = now; return; }
+            if (now - heightSince < 3f) return;
+            heightSaid = true;
+            RecompDebugLog.Event("head " + y.ToString("0.00", CultureInfo.InvariantCulture) + " m above the floor for 3 s: a standing player is about 1.5 to 1.9 m, a seated one about 1.1 to 1.3 m. " +
+                                 "The floor height from the VR runtime is probably wrong (its room or play area setup), and menus sit at the wrong height.");
+        }
+
+        // ------------------------------------------------------------------------------------------------ where the menu is
+        static readonly List<UnityEngine.UI.Selectable> controls = new List<UnityEngine.UI.Selectable>();
+
+        // the world-space menu with the most controls, and where its middle is from the view: only in menu scenes
+        static void AppendMenu(StringBuilder sb)
+        {
+            if (!NoGameMode()) return;
+            var p = RecompDebugLog.PlayerNow;
+            Transform view = p != null && p.Head != null ? p.Head : (Camera.main != null ? Camera.main.transform : null);
+            if (view == null) return;
+            Canvas best = null;
+            int bestCount = 0, menus = 0;
+            foreach (var c in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (c == null || !c.isActiveAndEnabled || c.renderMode != RenderMode.WorldSpace || !c.isRootCanvas) continue;
+                controls.Clear();
+                c.GetComponentsInChildren(false, controls);
+                int n = 0;
+                foreach (var x in controls) if (x != null && x.isActiveAndEnabled && x.interactable) n++;
+                if (n == 0) continue;
+                menus++;
+                if (n > bestCount) { bestCount = n; best = c; }
+            }
+            controls.Clear();
+            if (best == null) { sb.Append("; menu none"); return; }
+            var rt = best.transform as RectTransform;
+            Vector3 mid = rt != null ? rt.TransformPoint(rt.rect.center) : best.transform.position;
+            Vector3 to = mid - view.position;
+            float dist = to.magnitude;
+            Vector3 flatTo = new Vector3(to.x, 0f, to.z), flatLook = view.forward;
+            float lookPitch = Mathf.Asin(Mathf.Clamp(flatLook.y, -1f, 1f)) * Mathf.Rad2Deg;
+            flatLook.y = 0f;
+            float yaw = flatTo.sqrMagnitude > 1e-6f && flatLook.sqrMagnitude > 1e-6f ? Vector3.SignedAngle(flatLook, flatTo, Vector3.up) : 0f;
+            float pitch = (dist > 1e-3f ? Mathf.Asin(Mathf.Clamp(to.y / dist, -1f, 1f)) * Mathf.Rad2Deg : 0f) - lookPitch;
+            var ci = CultureInfo.InvariantCulture;
+            sb.Append("; menu '").Append(best.name).Append("' (").Append(bestCount).Append(" controls) ")
+              .Append(dist.ToString("0.0", ci)).Append(" m away, ");
+            if (Mathf.Abs(yaw) > 90f) sb.Append("behind (").Append(Mathf.Abs(yaw).ToString("0", ci)).Append(" deg ").Append(yaw < 0 ? "left" : "right").Append("), ");
+            else sb.Append(Mathf.Abs(yaw).ToString("0", ci)).Append(" deg ").Append(yaw < 0 ? "left" : "right").Append(", ");
+            sb.Append(Mathf.Abs(pitch).ToString("0", ci)).Append(" deg ").Append(pitch < 0 ? "below" : "above").Append(" the view (").Append(menus).Append(menus == 1 ? " menu)" : " menus)");
+        }
+
+        static string StatusAt(int h)
+        {
+            var s = last[h];
+            if (!s.Present || !s.HasOffset) return status[h];
+            var ci = CultureInfo.InvariantCulture;
+            return status[h] + " at (" + s.Offset.x.ToString("0.00", ci) + ", " + s.Offset.y.ToString("0.00", ci) + ", " + s.Offset.z.ToString("0.00", ci) + ")";
+        }
+
         static bool NoGameMode()
         {
+            if (TestMenuScene.HasValue) return TestMenuScene.Value;
             string m = RecompDebugLog.Mode;
             return string.IsNullOrEmpty(m) || m == "-" || m.StartsWith("none", StringComparison.Ordinal) || m.StartsWith("no ", StringComparison.Ordinal);
         }
@@ -305,7 +403,7 @@ namespace PortTest
         // ------------------------------------------------------------------------------------------------ once a second
         internal static void AppendHeartbeat(StringBuilder sb)
         {
-            sb.Append("; controllers: left ").Append(status[0]).Append(", right ").Append(status[1]);
+            sb.Append("; controllers: left ").Append(StatusAt(0)).Append(", right ").Append(StatusAt(1));
             sb.Append("; pointing: left ");
             GameObject l = Safe("left"), r = Safe("right");
             sb.Append(l != null ? Describe(l) : "-").Append(", right ").Append(r != null ? Describe(r) : "-");
@@ -314,6 +412,7 @@ namespace PortTest
               .Append(", menu presses ").Append(menuPresses).Append(", menu clicks ").Append(menuClicks);
             if (dropped > 0) sb.Append(", ").Append(dropped).Append(" more controller and menu lines not listed");
             triggers[0] = triggers[1] = grips[0] = grips[1] = menuPresses = menuClicks = dropped = 0;
+            try { AppendMenu(sb); } catch (Exception) { }
         }
 
         static GameObject Safe(string hand)

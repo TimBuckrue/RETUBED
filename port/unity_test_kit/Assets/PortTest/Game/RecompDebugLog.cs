@@ -33,8 +33,9 @@ namespace PortTest
     //   HB     once a second (main thread): frame times, CPU / GPU times when the player measures them, memory, scene,
     //          game mode, Facility run, player position, the head's up vector in the tracking space (RecompTrackingGuard),
     //          counts (Sosigs, projectiles, particles, lights, sound channels), XR session state, pause, spectator camera,
-    //          shots in the last second, each controller's state, what each hand points at in a menu, and the trigger,
-    //          grip, and menu presses of the last second (RecompDebugInput)
+    //          shots in the last second, each controller's state and where it is from the head, what each hand points
+    //          at in a menu, the trigger, grip, and menu presses of the last second, and in a menu scene where the menu
+    //          is from the view (RecompDebugInput)
     //   STALL  the watchdog thread: the main thread has not moved for 250 ms (where it stopped, what happened last,
     //          memory), then once a second while it lasts, then "STALL over after N ms"
     //   SLOW   a frame over 50 ms, with the time spent in each part of the frame
@@ -44,7 +45,8 @@ namespace PortTest
     //          upright, a head tilted over 60 degrees from the tracking space's up for over a second; the full state is
     //          its "[Recomp] tracking:" LOG line, which the game's own log has too); the controllers and the menus
     //          (RecompDebugInput: a controller connected, tracked, lost, gone; a trigger press and what it pointed at;
-    //          a press and a click on a menu item, with the item's name and text)
+    //          a press and a click on a menu item, with the item's name and text; a head far too high or low);
+    //          a picture of the game's view saved beside this log (RecompDebugView: debug_<stamp>_view<n>.jpg)
     //   SHOT   a shot from a player's firearm (at most 20 lines a second; the rest are counted in HB), and under it the
     //          muzzle light that shot asked for (port/REPAIRS.md #573): made, held off by -no-muzzle-flash, or none
     //          (intensity 0 or below), with its intensity, range, and duration
@@ -199,6 +201,7 @@ namespace PortTest
             DontDestroyOnLoad(go);
             go.AddComponent<RecompDebugLogEarly>();
             instance = go.AddComponent<RecompDebugLog>();
+            Safe(() => go.AddComponent<RecompDebugView>(), "view pictures");
             Debug.Log("[Recomp] debug log: writing to " + FilePath);
         }
 
@@ -287,6 +290,9 @@ namespace PortTest
 
         /// <summary>The game mode line of the heartbeat ("none / scene def StartScreen"), for RecompDebugInput.</summary>
         internal static string Mode => modeName;
+
+        /// <summary>The game's player through its stored instance (never Singleton&lt;T&gt;.I), or null.</summary>
+        internal static Player PlayerNow => Try(() => playerField?.GetValue(null) as Player, null);
 
         internal static void Event(string text)
         {
@@ -1414,9 +1420,11 @@ namespace PortTest
             System.Collections.IEnumerator Frames(int n) { for (int k = 0; k < n; k++) yield return null; }
             const InputTrackingState both = InputTrackingState.Position | InputTrackingState.Rotation;
             yield return Frames(3);
-            left = new RecompDebugInput.Sample { Present = true, Name = FakeController, Tracked = true, State = both };
+            left = new RecompDebugInput.Sample { Present = true, Name = FakeController, Tracked = true, State = both, HasOffset = true, Offset = new Vector3(-0.2f, -0.4f, 0.3f) };
+            RecompDebugInput.TestMenuScene = true;            // the Hub counted as a menu scene: the heartbeat says where its menu is
             // over a second of it: a heartbeat with the controller tracked
             for (float until = Time.realtimeSinceStartup + 1.3f; Time.realtimeSinceStartup < until;) yield return null;
+            RecompDebugInput.TestMenuScene = null;
             left.Tracked = false; left.State = InputTrackingState.None;
             yield return Frames(3);
             left.Tracked = true; left.State = both;
@@ -1639,7 +1647,11 @@ namespace PortTest
             int connected = -1, lost = -1, again = -1, gone = -1, press = -1, click = -1, watching = 0, hbTracked = 0, hbInput = 0, hb = 0;
             int trig = 0, grip = 0, presses = 0, clicks = 0;
             string watchLine = "none", sample = "none";
-            var rx = new System.Text.RegularExpressions.Regex(@"; controllers: left ([a-z ]+), right ([a-z ]+); pointing: left (.+?), right (.+?); presses: trigger L (\d+) R (\d+), grip L (\d+) R (\d+), menu presses (\d+), menu clicks (\d+)");
+            // groups: 1 left state, 2 its place, 3 right state, 4 its place, 5 and 6 pointing, 7 and 8 trigger, 9 and 10 grip,
+            // 11 menu presses, 12 menu clicks, 13 the menu's place (menu scenes only)
+            var rx = new System.Text.RegularExpressions.Regex(@"; controllers: left ([a-z ]+?)( at \([-0-9., ]+\))?, right ([a-z ]+?)( at \([-0-9., ]+\))?; pointing: left (.+?), right (.+?); presses: trigger L (\d+) R (\d+), grip L (\d+) R (\d+), menu presses (\d+), menu clicks (\d+)(; menu [^;]+)?");
+            int hbPlace = 0, hbMenu = 0;
+            string menuSample = "none";
             string item = "Button '" + FakeButton + "' \"" + FakeLabel + "\"";
             for (int i = 0; i < lines.Length; i++)
             {
@@ -1656,16 +1668,37 @@ namespace PortTest
                 var m = rx.Match(l);
                 if (!m.Success) continue;
                 hbInput++;
-                if (m.Groups[1].Value == "tracked" && m.Groups[2].Value == "none") { hbTracked++; sample = m.Value; }
-                trig += int.Parse(m.Groups[5].Value, CultureInfo.InvariantCulture);
-                grip += int.Parse(m.Groups[7].Value, CultureInfo.InvariantCulture);
-                presses += int.Parse(m.Groups[9].Value, CultureInfo.InvariantCulture);
-                clicks += int.Parse(m.Groups[10].Value, CultureInfo.InvariantCulture);
+                if (m.Groups[1].Value == "tracked" && m.Groups[3].Value == "none") { hbTracked++; sample = m.Value; }
+                if (m.Groups[2].Value == " at (-0.20, -0.40, 0.30)") hbPlace++;
+                if (m.Groups[13].Success) { hbMenu++; menuSample = m.Groups[13].Value; }
+                trig += int.Parse(m.Groups[7].Value, CultureInfo.InvariantCulture);
+                grip += int.Parse(m.Groups[9].Value, CultureInfo.InvariantCulture);
+                presses += int.Parse(m.Groups[11].Value, CultureInfo.InvariantCulture);
+                clicks += int.Parse(m.Groups[12].Value, CultureInfo.InvariantCulture);
             }
             Expect(connected >= 0 && lost > connected && again > lost && gone > again,
                    $"a made-up controller: connected, tracking lost, tracked again, gone, in that order: lines {connected}, {lost}, {again}, {gone}");
             Expect(hbInput == hb && hbTracked >= 1, $"controllers in every heartbeat: {hbInput} of {hb}, with the made-up one tracked and no right one: {hbTracked} ({sample})");
+            Expect(hbPlace >= 1, $"the made-up controller's place from the head in the heartbeat: {hbPlace} heartbeat(s) with ' at (-0.20, -0.40, 0.30)'");
+            Expect(hbMenu >= 1 && hbMenu < hbInput, $"where the menu is from the view, only while the scene counts as a menu scene: {hbMenu} of {hbInput} heartbeats ({menuSample})");
             Expect(trig == 2 && grip == 1, $"presses counted in the heartbeats: trigger {trig} (pressed 2), grip {grip} (pressed 1)");
+            // a picture of the game's view (RecompDebugView): 6 s after the scene's player is there
+            int viewLines = 0;
+            foreach (string l in lines) if (l.Contains(" EV view picture 1: ")) viewLines++;
+            long viewSize = -1; bool jpg = false;
+            try
+            {
+                string vp = RecompDebugView.PathOf(1);
+                if (File.Exists(vp))
+                {
+                    var bytes = File.ReadAllBytes(vp);
+                    viewSize = bytes.Length;
+                    jpg = bytes.Length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
+                }
+            }
+            catch (Exception e) { Log("info: view picture not read: " + e.Message); }
+            Expect(viewLines == 1 && jpg && viewSize > 3000 && RecompDebugView.Taken >= 1,
+                   $"a picture of the game's view beside the debug log: {viewLines} EV line(s), file {viewSize} bytes, JPG {jpg}, taken {RecompDebugView.Taken}, last error '{RecompDebugView.LastError}': {RecompDebugView.LastFile}");
             Expect(press >= 0 && click > press && presses == 1 && clicks == 1,
                    $"a press and a click on a made-up button, named by the button and its text: press line {press}, click line {click}, heartbeat counts {presses} and {clicks}");
             Expect(watching >= 1, $"the game's UI module is watched (or said to have no pointer events): {watching} line(s): {watchLine}");

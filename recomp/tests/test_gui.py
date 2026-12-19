@@ -510,14 +510,22 @@ class GuiTest(TF.FirstRunTest):
         TH.put(os.path.join(logs, 'debug', f'debug_{new}.log'), ('\n'.join(lines) + '\n').encode())
         TH.put(os.path.join(logs, 'debug', f'debug_{new}_system.txt'), b'--- end ---')
         TH.put(os.path.join(logs, 'debug', f'debug_{new}_gpu.csv'), b'"(PDH-CSV 4.0)"')
+        # the graphics engine load, and the game's pictures of its view (RecompDebugView.cs); a file far too large
+        # for one of those pictures stays out
+        TH.put(os.path.join(logs, 'debug', f'debug_{new}_gpu_engine.csv'), b'"(PDH-CSV 4.0)"')
+        TH.put(os.path.join(logs, 'debug', f'debug_{new}_view1.jpg'), b'\xff\xd8\xff' + b'x' * 2000)
+        TH.put(os.path.join(logs, 'debug', f'debug_{new}_view2.jpg'), b'\xff\xd8\xff' + b'y' * 2000)
+        TH.put(os.path.join(logs, 'debug', f'debug_{new}_view3.jpg'), b'\xff\xd8\xff' + b'\0' * (G.DEBUG_VIEW_MAX + 1))
         out = os.path.join(self.tmp, 'sent', 'logs.zip')
         with mock.patch.object(H, 'locallow_dir', lambda: os.path.join(self.tmp, 'LocalLow')):
             r = self.run_cmd('logs', '--out', out)                    # 20 MB: everything fits, whole
             self.assertTrue(r['ok'], self.events)
             self.assertEqual((r['sessions'], r['dropped'], r['trimmed']), (2, 0, False))
             names = zipfile.ZipFile(out).namelist()
-            for n in (f'debug/debug_{new}.log', f'debug/debug_{new}_system.txt', f'debug/debug_{new}_gpu.csv'):
+            for n in (f'debug/debug_{new}.log', f'debug/debug_{new}_system.txt', f'debug/debug_{new}_gpu.csv',
+                      f'debug/debug_{new}_gpu_engine.csv', f'debug/debug_{new}_view1.jpg', f'debug/debug_{new}_view2.jpg'):
                 self.assertIn(f'session 1 (2026-12-13 10.15)/{n}', names)
+            self.assertNotIn(f'session 1 (2026-12-13 10.15)/debug/debug_{new}_view3.jpg', names)
             # a limit the debug session alone does not fit under: the older session goes, then the debug log is
             # shortened (never left out): header, every stall / event / error line, and its end
             r = self.run_cmd('logs', '--out', out, '--max-bytes', '1500000')

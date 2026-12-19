@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.19, 2026-12-18
+
+For game build v200599 ("Update 2 - Patch 3").
+
+- Fixed the upside-down fix for SteamVR turning on when the headset is set down or held upside down.
+- The save slot screen now faces you after the headset recenters or is put on.
+- Debug mode now records where the controllers and menus are, and saves pictures of the game's view.
+
 ## 0.2.18, 2026-12-18
 
 For game build v200599 ("Update 2 - Patch 3").

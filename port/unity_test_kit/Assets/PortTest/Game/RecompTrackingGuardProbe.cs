@@ -197,6 +197,31 @@ namespace PortTest
             realRotation = Quaternion.Euler(0f, 30f, 0f);
             yield return Frames(3);
 
+            // a headset turned over above the floor (set down on its top, turned in the hands): its up vector points down
+            // as in an upside-down space, but it is above the floor. Nothing is turned and nothing is rebuilt.
+            int corr2 = RecompTrackingGuard.Corrections, notes0 = RecompTrackingGuard.TurnedOverNotes;
+            rebuildCalls = 0;
+            Watch();
+            watching = false;                                   // the world is not what is checked here
+            realRotation = Quaternion.Euler(10f, 30f, 170f);
+            realPosition = new Vector3(0.3f, 0.75f, 0.2f);      // on a desk
+            yield return Seconds(0.6f);
+            bool heldOff = !RecompTrackingGuard.Correcting && RecompTrackingGuard.Corrections == corr2 && rebuildCalls == 0 && Quaternion.Angle(rig.localRotation, original) < 0.01f;
+            int notes = RecompTrackingGuard.TurnedOverNotes - notes0;
+            realRotation = Quaternion.Euler(0f, 30f, 0f);       // picked up and put on
+            realPosition = new Vector3(0.1f, 1.3f, 0.2f);
+            yield return Frames(3);
+            Check("turned-over headset above the floor: no turn, no rebuild, said once",
+                heldOff && notes == 1 && !RecompTrackingGuard.Correcting,
+                $"turns {RecompTrackingGuard.Corrections - corr2}, rebuild calls {rebuildCalls}, notes {notes}, play space off by {Quaternion.Angle(rig.localRotation, original):0.00} degrees");
+            watching = true;
+
+            // a level: the game's menu centering is never called there (it would teleport the player)
+            int menu0 = RecompTrackingGuard.MenuRecenters;
+            RecompTrackingGuard.SimulateMenuRecenter("probe: in a level");
+            yield return Frames(5);
+            Check("menu centering: not called in a level", RecompTrackingGuard.MenuRecenters == menu0, $"calls {RecompTrackingGuard.MenuRecenters - menu0}");
+
             // tracking lost mid-play, with a garbage upside-down pose
             tracked = false; spaceInverted = true;
             yield return Frames(20);

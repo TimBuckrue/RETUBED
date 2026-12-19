@@ -120,8 +120,53 @@ namespace PortTest
             try { Menu(menu); } catch (Exception e) { Check("main menu", false, "threw " + e); ok = false; }
             int slot = -1; bool newGame = false;
             if (ok) { try { (slot, newGame) = Slots(menu); } catch (Exception e) { Check("save selector", false, "threw " + e); ok = false; } }
+            if (ok) yield return Centering();
             if (ok) yield return Select(menu, slot, newGame);
             Finish();
+        }
+
+        // The save slot screen centers itself on the player once, at the first tracked frame, and again only when the
+        // head is over 0.5 m off (the game's KeepPlayerCentered). On PC the tracking space can turn after that, with the
+        // head still within 0.5 m: the slots are then beside or behind the player. RecompTrackingGuard calls the game's
+        // centering once more after a tracking space change and when the game gets the focus.
+        // Here: the head gets a place of its own (so the game's first centering is over), the player's rig is turned 100
+        // degrees (the slots are now to the side, as after such a change), the game by itself leaves it so, and the
+        // guard's call puts the slots in front again.
+        IEnumerator Centering()
+        {
+            var keep = FindFirstObjectByType<KeepPlayerCentered>();
+            Player p = null;
+            try { p = Singleton<Player>.I; } catch (Exception) { }
+            if (keep == null || p == null || p.Head == null) { Check("centering: the save slot screen has the game's KeepPlayerCentered and a player", false, $"KeepPlayerCentered {(keep != null)}, player {(p != null)}"); yield break; }
+            float Off()
+            {
+                Vector3 f = p.Head.forward, t = keep.transform.forward;
+                f.y = 0f; t.y = 0f;
+                return Vector3.Angle(f, t);
+            }
+            Vector3 headWas = p.Head.localPosition;
+            Quaternion rigWas = p.transform.rotation;
+            Vector3 rigAt = p.transform.position;
+            p.Head.localPosition = new Vector3(0.05f, 1.6f, 0.04f);
+            for (int i = 0; i < 6; i++) yield return null;           // the game's own first centering, with a head that has a place
+            float start = Off();
+            p.transform.rotation = Quaternion.Euler(0f, 100f, 0f) * p.transform.rotation;
+            // the turn is about the rig's origin: put the head back over the scene's center, so only the facing is off
+            Vector3 d = keep.transform.position - p.Head.position;
+            d.y = 0f;
+            p.transform.position += d;
+            for (int i = 0; i < 6; i++) yield return null;
+            float left = Off();
+            int before = RecompTrackingGuard.MenuRecenters;
+            RecompTrackingGuard.SimulateMenuRecenter("self-test: the tracking space turned");
+            for (int i = 0; i < 6; i++) yield return null;
+            float after = Off();
+            Check("centering: after the tracking space turns, the save slots are in front of the player again",
+                start < 2f && left > 90f && RecompTrackingGuard.MenuRecenters == before + 1 && after < 2f,
+                $"facing off by {start:0.0} degrees at first, {left:0.0} after the turn (the game alone leaves it), {after:0.0} after the guard's call; calls {RecompTrackingGuard.MenuRecenters - before}: {RecompTrackingGuard.LastMenuRecenter}");
+            p.Head.localPosition = headWas;
+            for (int i = 0; i < 3; i++) yield return null;
+            Log($"centering: clean-up: head back at {headWas}, rig was at {rigAt} / {rigWas.eulerAngles}, now {p.transform.position} / {p.transform.rotation.eulerAngles}");
         }
 
         void Finish()

@@ -810,12 +810,21 @@ DEBUG_KEEP = re.compile(rb'^\d\d:\d\d:\d\d\.\d{3} f-?\d+ (STALL|EV|SLOW|SHOT|ESH
 DEBUG_HEADER_END = b'=== end of header ==='
 
 
+DEBUG_VIEWS = 10            # the game's pictures of its view (RecompDebugView.cs: at most so many a session)
+DEBUG_VIEW_MAX = 2 << 20    # one of them is about 100 KB; anything far larger is not one of the game's
+
+
 def debug_files(logs, stamp):
     out = []
-    for n in (f'debug_{stamp}.log', f'debug_{stamp}_system.txt', f'debug_{stamp}_gpu.csv'):
+    for n in (f'debug_{stamp}.log', f'debug_{stamp}_system.txt', f'debug_{stamp}_gpu.csv', f'debug_{stamp}_gpu_engine.csv'):
         p = os.path.join(logs, 'debug', n)
         if os.path.isfile(p):
             out.append((p, 'debug/' + n))
+    # the game's own pictures of its view (a few a session, the scene from the player's head)
+    for i in range(1, DEBUG_VIEWS + 1):
+        p = os.path.join(logs, 'debug', f'debug_{stamp}_view{i}.jpg')
+        if os.path.isfile(p) and os.path.getsize(p) <= DEBUG_VIEW_MAX:
+            out.append((p, f'debug/debug_{stamp}_view{i}.jpg'))
     # stall snapshots (rl_debug.py): small ones go along; what each thread was in is in the system file anyway
     for i in range(1, 9):
         p = os.path.join(logs, 'debug', f'debug_{stamp}_stall{i}.dmp')

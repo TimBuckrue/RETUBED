@@ -35,24 +35,24 @@ recomplauncher.json	secret	47839bc5685f3658dc3f44a51eeb40fdc333a5133e7e958269b84
 recomp/release/mods.py	secret	f9f0276038c8713c4c09511c3b04cd6f7bcdda939ee7f98348f4b3cf1ce1c7b6	sha256 pins of the BepInEx release zip and its winhttp.dll (integrity checks of the optional mods download), not keys
 recomp/release/release_pins.json	secret	1652d749a761284f9b8bb1fd354596e1a2ec62c7888b6f1810915d913dfd543f	sha256 pins of the packages the release zip carries (integrity checks), not keys
 port/unity_test_kit/tools/perf_sampler.py	abs-path	5d48bb59285ff621ab11103cb1ec32ca0b482c08646906483fb61e10b84a4b94	generic tool locations only (the adb install folder and Virtual Desktop's shared log); no user path
-README.md	secret	8a9323a4722464388543d84b21bb6176b435aee2de4640222026641474e347f8	the BitTorrent info-hash of the release zip in its magnet link: public by design
-torrents/RETUBED-v0.2.18-Windows-x64.zip.torrent	binary	894c14696260630be2114af3642dddef687ee7284cb644c184fa247b0255045e	the .torrent of the published release zip (BitTorrent metadata, binary by design)
+README.md	secret	c4eac787ed378b6e4475e95a9d25145fce81bc8e7e815114511e49564be3ae0d	the BitTorrent info-hash of the release zip in its magnet link: public by design
+torrents/RETUBED-v0.2.19-Windows-x64.zip.torrent	binary	387f3bd2784ee4100e26e5b3d57f83b2a55ae92b1b6a3087bff43d83a5d6c9cd	the .torrent of the published release zip (BitTorrent metadata, binary by design)
 docs/media/retubed-facility.webp	oversized	561713153acb2e5d999ed55d4ec8e392d09a234621cffcfc082abae78a2a14ad	a short gameplay clip for the front page (a Facility run), recorded by the project owner
 docs/media/retubed-dynamic.webp	oversized	016e3e371cadefa196441de73571fc6685c66bde298169f5887e40567f526595	a short gameplay clip for the front page (a shooting course with paper targets), recorded by the project owner
 docs/media/retubed-targets.webp	oversized	9035c447070d52772accd6a280978d030a93f9d7e32547beb2ced11583a40928	a short gameplay clip for the front page (paper targets at the indoor range), recorded by the project owner
 docs/media/retubed-more.webp	oversized	242bcb89d883af22cd015b29deaf84bd4e1655a32434cf6a361b3e9aadc09c0a	a short gameplay clip for the front page (a shotgun covered in laser sights), recorded by the project owner
 docs/media/retubed-range.webp	oversized	075f84f7f692ffea9ca94725e523201d0c43692bfeabe5ccfb57d111cea5b045	a short gameplay clip for the front page (firing at the sandbox range), recorded by the project owner
 recomp/headset.py	secret	88b27985a6280e2c8b0c6db9a058d4ae74d3f332d517840f898eece46e3bcb8e	sha256 of the pre-order pack file of the supported build (an integrity pin, as in convert_content.py), not a key
-recomp/tests/test_gui.py	abs-path	c9f2f363f9a95e6cdb87bc4e6e5ba59cfd596630cd80545c074104029d01e752	the documentation's example unpack folder used as a test value, and a regular expression for a date and time; no real local path
-README.md	abs-path	8a9323a4722464388543d84b21bb6176b435aee2de4640222026641474e347f8	the documentation's example unpack folder that the page tells players to unpack into; no real local path
-docs/TROUBLESHOOTING.md	abs-path	57d182f13e8d79ba1f9ba0bce6bb739bde65408fd83e7aaf53eb121df348075a	the documentation's example unpack folder; no real local path
+recomp/tests/test_gui.py	abs-path	4dfdb502276bd5598acb67ba0ceda59dfdc8d3dacfdf59071080324b78d2c30f	the documentation's example unpack folder used as a test value, and a regular expression for a date and time; no real local path
+README.md	abs-path	c4eac787ed378b6e4475e95a9d25145fce81bc8e7e815114511e49564be3ae0d	the documentation's example unpack folder that the page tells players to unpack into; no real local path
+docs/TROUBLESHOOTING.md	abs-path	651504b254713794ca555ece6397655c508a999bf4908e80c42032b243453fa8	the documentation's example unpack folder; no real local path
 recomp/release/launcher/Retubed.cs	abs-path	715f2def763e90864776f8d63f59b1583f4d163268c9258f014b9f6fc16b8278	the documentation's example unpack folder in a message to the player; no real local path
 recomp/release/rl_build.py	abs-path	861450622683ced3a7e82163b9a91c911d4b3e93c7a3c7d067ac5a9a17d8032d	the documentation's example unpack folder in a message to the player; no real local path
 recomp/release/rl_debug.py	abs-path	78dc148ba4657e3a5b93c0e06ca7abba405fa6c819d644a330d46ee19caa2e74	the Windows folder's usual place as the fallback when SystemRoot is not set; a system path, no personal path
 recomp/tests/test_debug.py	abs-path	89d3c56ec6c9830825c62a15dce650f372dc001801e1fda5f378ca20a9089ccc	a made-up OpenXR runtime path used as a test value; no real local path
-port/unity_test_kit/Assets/PortTest/Game/RecompDebugLog.cs	abs-path	8b3609dbeae2b274309b25a4ca789658539c7045c42c425a126afd4d5a34685e	a regular expression for a time stamp (digits and colons), not a path
+port/unity_test_kit/Assets/PortTest/Game/RecompDebugLog.cs	abs-path	2321937cb916a618795dc730eaaa73acf54e14841d8b8d4d7660d348f95b6d54	a regular expression for a time stamp (digits and colons), not a path
 port/unity_test_kit/tools/summarize_player_log.py	abs-path	134225f5d3fb1892acea52d7a9d16ee10184f65839134c6ac7e2b5a990379adb	a regular expression for a time stamp (digits and colons), not a path
-recomp/release/gui.py	abs-path	9b77addc995ae9ff650e948fbbf41637a6af4bc9a53665cc63f6be76354b0cd4	a regular expression for a time stamp (digits and colons), not a path
+recomp/release/gui.py	abs-path	40190d8d522a2ec10b5f70e802357d9901a54932487e5e154ff3e3113ed367ca	a regular expression for a time stamp (digits and colons), not a path
 recomp/tests/test_vr_lost.py	abs-path	09ea8c4fce438a3f92aa7a7d12327272a0d366b62f2253fa6715c63e6774a3b9	a made-up OpenXR runtime path used as a test value; no real local path
 recomp/tests/test_xr_layer_wiring.py	abs-path	58001b1dd76677f856316aab12cfbb4af5c27a9ef271b6d8cf48fdbc04c96a5c	made-up OpenXR runtime manifest paths and layer folders used as test values; no real local path
 recomp/tests/test_driver_errors.py	abs-path	d9f2af2bf4a623bf1b55c307aef9790fa89354c25a26758d53ef4aa6cd545fd6	Windows' own system folders in a made-up crash report used as a test value; no personal path

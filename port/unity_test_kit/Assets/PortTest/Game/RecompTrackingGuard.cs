@@ -29,8 +29,13 @@ namespace PortTest
     //     TrackedPoseDriver does not matter) it reads the head's pose in the tracking space; a pose counts only when the
     //     runtime says the head is tracked (isTracked, trackingState with Rotation) and the rotation is a sane unit
     //     quaternion. Nothing is latched from an invalid pose.
-    //   - a tracked head whose up vector points more than 120 degrees away from the space's up is not a person's head:
-    //     the space is upside down. Then, in the same frame, the play space (the head's and the controllers' parent, the
+    //   - a tracked head whose up vector points more than 120 degrees away from the space's up, AND which is below the
+    //     space's floor (BelowFloorY), is not a person's head: the space is upside down. The second half was added on
+    //     2026-12-18 (a player's logs): a headset lying on its top or turned over in the hands gives the same up vector
+    //     with its position above the floor, and the turn (about the play space's origin) then put that player's head
+    //     3.18 m under the floor. The fault this was written for had the head 1.3 m below the floor. A headset that is
+    //     only turned over is said once in the log and nothing is turned or rebuilt.
+    //     Then, in the same frame, the play space (the head's and the controllers' parent, the
     //     game's Playspace) is turned 180 degrees about the horizontal line the player looks along: the world is upright,
     //     the player faces the same way, and the floor is the floor again. Head, controllers and hands stay together (they
     //     are all children of the play space), and the game's world-space code reads them through the play space.
@@ -46,6 +51,13 @@ namespace PortTest
     // plug-in's app space, and when the turn goes on or off: origin mode, the reference space in use, recentering, the
     // head's pose with its flags and up vector, the play space's transform, and (base players with
     // PortHandTracking.Spaces.cs) the runtime's own VIEW / LOCAL / STAGE locations with their flags.
+    //   - menu scenes (the save slot screen and the other scenes with the game's KeepPlayerCentered, where the player
+    //     has no character controller): the game centers the scene on the player once, at the first tracked frame, and
+    //     again only when the head is more than 0.5 m off. On PC the tracking space can change after that first frame
+    //     (the game's own recenter swaps the reference space; a runtime recenter; this guard's turn), and a player
+    //     often starts the game before the headset is on. So the game's own centering (KeepPlayerCentered.Recenter) is
+    //     called once more, two frames after: a tracking origin update, a new app space, this guard's turn going on or
+    //     off, and the session getting the focus. It moves and turns the player's rig exactly as the game does.
     // Self-test: -porttest-trackingguard (RecompTrackingGuardProbe; selftest.py's "trackingguard" probe).
     [DefaultExecutionOrder(31000)]
     public sealed class RecompTrackingGuard : MonoBehaviour
@@ -66,6 +78,7 @@ namespace PortTest
         public static Func<string> TestRebuild;
 
         public const float InvertedUpY = -0.5f, UprightUpY = 0.5f, TiltDegrees = 60f, TiltSeconds = 1f;
+        public const float BelowFloorY = -0.25f;      // an upside-down space has the head under its floor; a turned-over headset has not
         static readonly float[] RebuildAt = { 0.25f, 2f, 5f, 10f };   // seconds into an upside-down episode
         const int RebuildCap = 8;
 
@@ -77,6 +90,9 @@ namespace PortTest
         public static int TiltEvents { get; private set; }
         public static int OriginEvents { get; private set; }
         public static int StateLines { get; private set; }
+        public static int TurnedOverNotes { get; private set; }      // a headset turned over above the floor, said and left alone
+        public static int MenuRecenters { get; private set; }        // the game's menu centering called once more
+        public static string LastMenuRecenter { get; private set; } = "";
 
         /// <summary>For Play (Debug)'s heartbeat.</summary>
         public static string HeartbeatText
@@ -115,6 +131,14 @@ namespace PortTest
         float episodeStart = -1f;
         int rebuildStep, rebuildsInEpisode;
         bool extraRebuild, gaveUpLogged, pendingFloor;
+
+        // a headset turned over above the floor: said once until it is upright again
+        bool turnedOverSaid;
+
+        // menu scenes: the game's own centering, once more
+        int recenterAtFrame = -1;
+        string recenterWhy;
+        static readonly MethodInfo keepCenteredRecenter = typeof(KeepPlayerCentered).GetMethod("Recenter", BindingFlags.NonPublic | BindingFlags.Instance);
 
         // the tilt line
         float tiltSince = -1f;
@@ -168,6 +192,55 @@ namespace PortTest
         {
             try { Poll(); } catch (Exception) { }
             Tick();
+            if (recenterAtFrame >= 0 && Time.frameCount >= recenterAtFrame)
+            {
+                string why = recenterWhy;
+                recenterAtFrame = -1;
+                try { MenuRecenter(why); } catch (Exception e) { Debug.Log("[Recomp] tracking: menu centering not done: " + (e.InnerException ?? e).Message); }
+            }
+        }
+
+        void AskMenuRecenter(string why)
+        {
+            recenterAtFrame = Time.frameCount + 2;
+            recenterWhy = why;
+        }
+
+        /// <summary>Self-test: the game's menu centering, as after a tracking space change.</summary>
+        public static void SimulateMenuRecenter(string why)
+        {
+            live?.AskMenuRecenter(why);
+        }
+
+        static float Facing(Transform a, Transform b)
+        {
+            Vector3 f = a.forward, t = b.forward;
+            f.y = 0f; t.y = 0f;
+            return f.sqrMagnitude < 1e-6f || t.sqrMagnitude < 1e-6f ? 0f : Vector3.Angle(f, t);
+        }
+
+        // the game's own KeepPlayerCentered.Recenter, once more (see the top of this file)
+        void MenuRecenter(string why)
+        {
+            if (keepCenteredRecenter == null) return;
+            var keep = FindFirstObjectByType<KeepPlayerCentered>();
+            if (keep == null || !keep.isActiveAndEnabled) return;
+            var p = playerField != null ? playerField.GetValue(null) as Player : null;
+            if (p == null || p.Head == null) return;
+            // a level: there the game's method would teleport the player to the anchor
+            if (p.CharacterController != null && p.CharacterController.enabled) return;
+            Vector3 d = p.Head.position - keep.transform.position;
+            d.y = 0f;
+            float off = Facing(p.Head, keep.transform), dist = d.magnitude;
+            keepCenteredRecenter.Invoke(keep, null);
+            d = p.Head.position - keep.transform.position;
+            d.y = 0f;
+            MenuRecenters++;
+            LastMenuRecenter = string.Format(CultureInfo.InvariantCulture,
+                "the menu scene is centered on the player again ({0}): before it the player faced {1:0} degrees away from it and stood {2:0.00} m from its center, now {3:0} degrees and {4:0.00} m",
+                why, off, dist, Facing(p.Head, keep.transform), d.magnitude);
+            Debug.Log("[Recomp] tracking: " + LastMenuRecenter);
+            RecompDebugLog.Event("tracking: " + LastMenuRecenter);
         }
 
         void BeforeRender() => Tick();
@@ -222,7 +295,17 @@ namespace PortTest
 
             if (rig != null)
             {
-                if (!correcting && up.y < InvertedUpY) Apply(s);
+                bool below = (s.State & InputTrackingState.Position) != 0 && s.Position.y < BelowFloorY;
+                if (!correcting && up.y < InvertedUpY && below) Apply(s);
+                else if (!correcting && up.y < InvertedUpY && !turnedOverSaid)
+                {
+                    turnedOverSaid = true;
+                    TurnedOverNotes++;
+                    Debug.Log(string.Format(CultureInfo.InvariantCulture,
+                        "[Recomp] tracking: the headset is upside down (up.y {0:0.00}) and {1}: a headset turned over, not an upside-down tracking space. Nothing is turned.",
+                        up.y, (s.State & InputTrackingState.Position) != 0 ? string.Format(CultureInfo.InvariantCulture, "{0:0.00} m above the floor", s.Position.y) : "its position is not tracked"));
+                    RecompDebugLog.Event("tracking: headset turned over (up.y " + up.y.ToString("0.00", CultureInfo.InvariantCulture) + ", above the floor): nothing is turned");
+                }
                 else if (correcting && up.y > UprightUpY) Remove("the runtime's tracking space is upright again", silent: false);
                 else if (correcting && correctedRig == rig && Quaternion.Angle(rig.localRotation, appliedRotation) > 0.5f)
                 {
@@ -235,7 +318,7 @@ namespace PortTest
             }
 
             // the upside-down episode: rebuild the space from the runtime, a few times, then leave the turn on
-            if (up.y < InvertedUpY || correcting)
+            if (correcting)
             {
                 if (episodeStart < 0f) { episodeStart = Time.realtimeSinceStartup; rebuildStep = 0; rebuildsInEpisode = 0; gaveUpLogged = false; }
                 float t = Time.realtimeSinceStartup - episodeStart;
@@ -257,6 +340,7 @@ namespace PortTest
             {
                 episodeStart = -1f;
                 extraRebuild = false;
+                turnedOverSaid = false;
             }
 
             // the tilt line (Play (Debug) only): the head's up more than 60 degrees from the tracking space's up for over a second
@@ -305,6 +389,7 @@ namespace PortTest
                              (s.Rotation * Vector3.up).y.ToString("0.00", CultureInfo.InvariantCulture) +
                              "): the play space is turned 180 degrees so the world is upright; " + Describe());
             RecompDebugLog.Event("tracking: upside-down tracking space, play space turned 180 degrees about " + F(correctionAxis));
+            AskMenuRecenter("the play space was turned upright");
         }
 
         void Remove(string why, bool silent)
@@ -323,6 +408,7 @@ namespace PortTest
             Debug.Log(string.Format(CultureInfo.InvariantCulture, "[Recomp] tracking: the 180-degree turn is off after {0:0.0} s ({1}); {2}",
                 Time.realtimeSinceStartup - correctedAt, why, Describe()));
             RecompDebugLog.Event("tracking: the 180-degree turn is off (" + why + ")");
+            AskMenuRecenter("the 180-degree turn came off");
         }
 
         void Rebuild()
@@ -371,6 +457,7 @@ namespace PortTest
             g.extraRebuild = false;
             g.tiltSince = -1f;
             g.tiltLogged = false;
+            g.turnedOverSaid = false;
         }
 
         /// <summary>Self-test: as if the runtime had sent a tracking origin event.</summary>
@@ -408,6 +495,7 @@ namespace PortTest
             if (session != lastSession)
             {
                 if (session == 5 && lastSession != -1 && correcting) extraRebuild = true;   // focus came: the runtime may answer better now
+                if (session == 5) AskMenuRecenter("the game got the focus");            // the headset went on, or a headset menu closed
                 lastSession = session;
             }
 
@@ -424,6 +512,7 @@ namespace PortTest
                 string why = pendingReason;
                 pendingReason = null;
                 State(why);
+                if (!why.StartsWith("boundary", StringComparison.Ordinal)) AskMenuRecenter(why.StartsWith("tracking origin", StringComparison.Ordinal) ? "the tracking origin was updated" : "the tracking space changed");
             }
         }
 

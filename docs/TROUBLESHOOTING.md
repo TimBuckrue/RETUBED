@@ -156,6 +156,9 @@ version, the VR runtime and the graphics overlays that load into games (such as 
 space, folder paths that include your Windows user name, and the display-driver resets, crashes, and hangs that Windows
 recorded recently. Nothing else from your PC is in them: no other programs' events and no PC name.
 
+A debug session also saves up to 10 pictures of the game's view next to its log. They show only the game, as seen from
+your head: not your room, and not your desktop. **Zip my logs...** includes them.
+
 ## No sound
 
 The sound needs your copy of the game files, which the setup keeps in `recompdata`. If you moved or deleted parts of

@@ -23,7 +23,7 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
              run (chip-unlocked items are Hub-only, as on Quest)                    "hubmode: 2 passed, 0 failed"
   fingercurl, psvr2, foveation, controllers, focuspause: the Recomp features, each with its own summary line
   trackingguard  Hub: an upside-down tracking space from the runtime (made-up head poses) is turned upright in the
-             same frame and the turn comes off when the runtime's space is upright again  "trackingguard: 10 passed, 0 failed"
+             same frame and the turn comes off when the runtime's space is upright again  "trackingguard: 12 passed, 0 failed"
   cursorhide  Hub: the mouse pointer over the game window is hidden after two seconds without mouse movement or a
              button (a made-up mouse), comes back on movement, and stays with -pcvr-cursor-hide off
                                                                                     "cursorhide: 8 passed, 0 failed"
@@ -159,7 +159,7 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
              turret through EventTracker, two projectiles one line, 25 in a frame: 20 lines and a "more" line); the
              engine log's VR lines: a made-up OpenXR error mirrored as XR once, harmless lines not, and a warning
              through Unity's own log not repeated
-                                                                                    "debuglog: 16 passed, 0 failed"
+                                                                                    "debuglog: 24 passed, 0 failed"
              (its file: <report>/debug_selftest_debuglog.log; with the debug start's engine switches, -timestamps
              and -log-memory-performance-stats, so its engine log lines begin with a time: its exceptions count 0)
 Each probe passes when its summary line says 0 failed (lodrender: p == t), the player exits without "Crash!!!", and
