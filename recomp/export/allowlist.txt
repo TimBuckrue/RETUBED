@@ -57,6 +57,7 @@ recomp/docs/*.md => docs/
 recomp/docs/torrents/*.torrent => torrents/   # the release zip by BitTorrent (recomp/release/make_torrent.py); linked from README.md
 recomp/docs/media/*.webp => docs/media/        # short gameplay clips shown on the front page (README.md)
 recomp/docs/github/FUNDING.yml => .github/FUNDING.yml   # the repository page's Sponsor button (GitHub reads it there)
+recomp/docs/github/ISSUE_TEMPLATE/*.yml => .github/ISSUE_TEMPLATE/   # the forms New issue offers (GitHub reads them there)
 
 # third-party license texts (also kept next to the patches that carry the code)
 also port/patches/135_odin_serializer_LICENSE.txt => LICENSES/OdinSerializer-Apache-2.0.txt
