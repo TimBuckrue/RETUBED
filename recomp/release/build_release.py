@@ -494,9 +494,9 @@ def place_converter(stage):
     dest = os.path.join(stage, 'converter')
     for s, d in plan:
         q = os.path.join(dest, *d.split('/'))
-        if d.startswith(('torrents/', 'docs/media/')):
+        if d.startswith(('torrents/', 'docs/media/', '.github/')):
             continue           # a release cannot carry its own torrent, and an older one's is of no use in it;
-                               # the web page's pictures are not needed in it either
+                               # the web page's pictures and the repository page's own files are not needed in it either
         os.makedirs(os.path.dirname(q), exist_ok=True)
         shutil.copyfile(os.path.join(ROOT, *s.split('/')), q)
         if d == 'README.md' or (d.startswith('docs/') and d.endswith('.md')):
