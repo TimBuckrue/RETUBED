@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.18, 2026-12-18
+
+For game build v200599 ("Update 2 - Patch 3").
+
+- Fixed **Check for updates now** doing nothing before the game is set up.
+- Debug mode now records the controllers and menu presses.
+
 ## 0.2.17, 2026-12-18
 
 For game build v200599 ("Update 2 - Patch 3").

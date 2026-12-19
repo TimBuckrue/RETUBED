@@ -143,6 +143,7 @@ internal static class LauncherText
     public const string PlayDebug = "Play (Debug)";                          // the same button while Shift is held
     public const string UpdateTo = "Update to {0}";                          // button; {0}: the version
     public const string CheckUpdates = "Check for updates";                  // button
+    public const string AvailableTitle = "RETUBED {0} is available";         // headline of the page that offers it before the game is set up or rebuilt; {0}: its version
     public const string Available = "RETUBED {0} is available.";             // the page's text when a newer release was found; {0}: its version (its notes follow, a line each)
     public const string NeedsQuest = "It is for a newer game version. You will need your Quest with the game updated.";  // added to it
     public const string LastToday = "today";                                 // {0} of LastChecked
@@ -204,6 +205,7 @@ internal static class LauncherText
     // ---- updating RETUBED
     public const string UpdateTitle = "Updating RETUBED";                    // progress page headline
     public const string UpdateText = "The game is rebuilt afterwards. Your saves and settings stay.";  // its text
+    public const string UpdateTextNoGame = "Setup continues afterwards.";    // its text before the game was ever set up here
     public const string NotPlacedTitle = "The update could not be put in place";  // message headline
     public const string NothingToUpdate = "Nothing to update";               // message headline
     public const string Newest = "This is the newest version.";              // its text when the release page says nothing
@@ -374,6 +376,7 @@ internal sealed class Launcher : Form
     readonly CheckBox chkSaves, chkAsk, chkOpt, chkDlc, chkKeep;    // chkKeep: "Keep settings", asked before Uninstall
     CheckBox chkModsAuto;             // Options: "Update mods automatically", under Mods...
     bool modsAutoDone;                // the automatic mod updates ran once since the window opened
+    bool offerShown;                  // the newer RETUBED had its own page before the setup or rebuild page (once a window, and after each check by hand)
     readonly ToolTip tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 30000 };
     // the Mods page follows the background look for mod updates (modupdate.py): updates.json changes, or the marker
     // updates.running goes away, and the list is read again, the selection kept
@@ -750,7 +753,7 @@ internal sealed class Launcher : Form
                 Close();
                 return;
             }
-            if (t == "options" && page == "ready") { auto.Dequeue(); Options(); return; }
+            if (t == "options" && canOptions && task == null && !playing) { auto.Dequeue(); Options(); return; }
             if (t == "check" && page == "options") { auto.Dequeue(); CheckNow(); return; }
             // modsauto=on|off: the Update mods automatically box in Options, with a picture
             if ((t == "modsauto=on" || t == "modsauto=off") && page == "options" && chkModsAuto.Enabled) { auto.Dequeue(); chkModsAuto.Checked = t.EndsWith("on"); Shot("options_modsauto_" + t.Substring(9)); continue; }
@@ -823,6 +826,9 @@ internal sealed class Launcher : Form
         if (m == "addon") { PickAddon(zip); return; }          // the pre-order pack's file was dropped on the program
         if (m == "dropfile") { WhatDropped(new[] { zip }); return; }   // a zip, or a mod, dropped on the program
         bool built = Get(st, "built", false), stale = Get(st, "stale", false);
+        // a newer RETUBED: only the Play page says so itself. Before the first setup and before a rebuild it gets a page
+        // of its own first (the setup and the rebuild would be done twice otherwise).
+        if ((!built || stale) && OfferFirst()) return;
         if (!built) { Welcome(false); return; }
         if (stale)
         {
@@ -931,6 +937,31 @@ internal sealed class Launcher : Form
         Entered();
     }
 
+    // the notes of an offered release as the pages show them: three lines at most, each cut to the window's width
+    static void OfferNotes(StringBuilder sb, IDictionary offer)
+    {
+        List<string> what = Lines(offer, "notes");
+        for (int i = 0; i < what.Count && i < 3; i++)
+            sb.Append(sb.Length > 0 ? "\n" : "").Append(what[i].Length > 78 ? what[i].Substring(0, 75) + "..." : what[i]);
+        if (Get(offer, "needs_quest", false)) sb.Append(sb.Length > 0 ? "\n" : "").Append(LauncherText.NeedsQuest);
+    }
+
+    // the newer RETUBED on a page of its own, where the Play page is not what follows: Update, or Later (the page that
+    // fits). False when there is none, or when it was shown already.
+    bool OfferFirst()
+    {
+        IDictionary offer = Sub(Sub(st, "updates"), "offer");
+        if (offer == null || offerShown) return false;
+        offerShown = true;
+        string v = Get(offer, "version", "?");
+        var sb = new StringBuilder();
+        OfferNotes(sb, offer);
+        Page("offer", string.Format(LauncherText.AvailableTitle, v), sb.ToString(),
+             new Act("update", string.Format(LauncherText.UpdateTo, v), () => StartUpdate(null), true), new Act("later", LauncherText.Later, Route));
+        Entered();
+        return true;
+    }
+
     void Ready()
     {
         IDictionary offer = Sub(Sub(st, "updates"), "offer");
@@ -943,9 +974,7 @@ internal sealed class Launcher : Form
         {
             string v = Get(offer, "version", "?");
             var sb = new StringBuilder(string.Format(LauncherText.Available, v));
-            List<string> what = Lines(offer, "notes");          // its release notes, a line each
-            for (int i = 0; i < what.Count && i < 3; i++) sb.Append("\n").Append(what[i].Length > 78 ? what[i].Substring(0, 75) + "..." : what[i]);
-            if (Get(offer, "needs_quest", false)) sb.Append("\n").Append(LauncherText.NeedsQuest);
+            OfferNotes(sb, offer);                               // its release notes, a line each
             if (Get(Sub(st, "mods"), "on", false)) sb.Append("\n" + ModsText.ReadyModsOn);
             Page("ready", LauncherText.ReadyTitle, sb.ToString(), play, new Act("update", string.Format(LauncherText.UpdateTo, v), () => StartUpdate(null)));
         }
@@ -1250,7 +1279,7 @@ internal sealed class Launcher : Form
     // ------------------------------------------------------------------------------------------------ a newer RETUBED
     void StartUpdate(string fromZip)
     {
-        Work("update", LauncherText.UpdateTitle, LauncherText.UpdateText);
+        Work("update", LauncherText.UpdateTitle, Get(st, "built", false) ? LauncherText.UpdateText : LauncherText.UpdateTextNoGame);
         Run("update" + (fromZip != null ? " --zip " + Retubed.Quote(fromZip) : ""), true, OnEvent, (code, res) =>
         {
             if (stopping) { Reload(); return; }
@@ -2105,7 +2134,7 @@ internal sealed class Launcher : Form
             IDictionary offer = Sub(res, "offer"), u = Sub(st, "updates");
             if (u != null) { u["offer"] = offer; u["last_check"] = Get(res, "last_check", 0.0); }
             if (offer == null) Message(LauncherText.NoNewer, Join(Lines(res), LauncherText.Newest) + "\n" + LastChecked(), new Act("ok", LauncherText.Ok, Route, true));
-            else Route();
+            else { offerShown = false; Route(); }       // found by hand: said again, also after Later
         });
     }
 

@@ -33,7 +33,8 @@ namespace PortTest
     //   HB     once a second (main thread): frame times, CPU / GPU times when the player measures them, memory, scene,
     //          game mode, Facility run, player position, the head's up vector in the tracking space (RecompTrackingGuard),
     //          counts (Sosigs, projectiles, particles, lights, sound channels), XR session state, pause, spectator camera,
-    //          shots in the last second
+    //          shots in the last second, each controller's state, what each hand points at in a menu, and the trigger,
+    //          grip, and menu presses of the last second (RecompDebugInput)
     //   STALL  the watchdog thread: the main thread has not moved for 250 ms (where it stopped, what happened last,
     //          memory), then once a second while it lasts, then "STALL over after N ms"
     //   SLOW   a frame over 50 ms, with the time spent in each part of the frame
@@ -41,7 +42,9 @@ namespace PortTest
     //          XR session and display, low memory, quality and resolution changes, explosions, the tracking space
     //          (RecompTrackingGuard: XR start, first valid head pose, tracking origin events, an upside-down space turned
     //          upright, a head tilted over 60 degrees from the tracking space's up for over a second; the full state is
-    //          its "[Recomp] tracking:" LOG line, which the game's own log has too)
+    //          its "[Recomp] tracking:" LOG line, which the game's own log has too); the controllers and the menus
+    //          (RecompDebugInput: a controller connected, tracked, lost, gone; a trigger press and what it pointed at;
+    //          a press and a click on a menu item, with the item's name and text)
     //   SHOT   a shot from a player's firearm (at most 20 lines a second; the rest are counted in HB), and under it the
     //          muzzle light that shot asked for (port/REPAIRS.md #573): made, held off by -no-muzzle-flash, or none
     //          (intensity 0 or below), with its intensity, range, and duration
@@ -281,6 +284,9 @@ namespace PortTest
                 try { writer?.Flush(); stream?.Flush(true); } catch (Exception) { }
             }
         }
+
+        /// <summary>The game mode line of the heartbeat ("none / scene def StartScreen"), for RecompDebugInput.</summary>
+        internal static string Mode => modeName;
 
         internal static void Event(string text)
         {
@@ -1089,6 +1095,7 @@ namespace PortTest
             try
             {
                 loading = FLSceneManager.IsLoadingNewScene;
+                try { RecompDebugInput.Tick(); } catch (Exception) { }
                 if (Time.unscaledTime >= nextPoll)
                 {
                     nextPoll = Time.unscaledTime + 0.1f;
@@ -1309,6 +1316,7 @@ namespace PortTest
             var player = Try(() => playerField?.GetValue(null) as Player, null);
             if (player != null) sb.Append("; player at ").Append(Try(() => V(player.Head != null ? player.Head.position : player.transform.position), "?"));
             sb.Append("; ").Append(Try(() => RecompTrackingGuard.HeartbeatText, "tracking ?"));
+            try { RecompDebugInput.AppendHeartbeat(sb); } catch (Exception) { }
             sb.Append("; sosigs ").Append(sosigs).Append(", projectiles ").Append(projectiles).Append(" (ECS entities ").Append(entities)
               .Append("), particle systems playing ").Append(particlesPlaying).Append(" (").Append(particleCount).Append(" particles), lights ").Append(lights)
               .Append(" (").Append(shadowLights).Append(" with shadows), sound channels ").Append(fmodChannels).Append(" (").Append(fmodReal).Append(" real)");
@@ -1389,7 +1397,57 @@ namespace PortTest
             Log("the deliberate stall is over");
             for (float until = Time.realtimeSinceStartup + 4f; Time.realtimeSinceStartup < until;) yield return null;
             yield return ShotsAndXr();
+            yield return Controllers();
             Check();
+        }
+
+        // the controllers and the menus (RecompDebugInput): a made-up left controller that connects tracked, loses its
+        // tracking, gets it back, presses its trigger twice and its grip once, and goes; no right controller; then a
+        // press and a click on a made-up button, as the UI module reports them
+        public const string FakeController = "PortTest made-up controller", FakeButton = "PortTest made-up button", FakeLabel = "Made-up Slot";
+        string inputNote = "";
+
+        System.Collections.IEnumerator Controllers()
+        {
+            var left = new RecompDebugInput.Sample();
+            RecompDebugInput.TestSource = h => h == 0 ? left : new RecompDebugInput.Sample();
+            System.Collections.IEnumerator Frames(int n) { for (int k = 0; k < n; k++) yield return null; }
+            const InputTrackingState both = InputTrackingState.Position | InputTrackingState.Rotation;
+            yield return Frames(3);
+            left = new RecompDebugInput.Sample { Present = true, Name = FakeController, Tracked = true, State = both };
+            // over a second of it: a heartbeat with the controller tracked
+            for (float until = Time.realtimeSinceStartup + 1.3f; Time.realtimeSinceStartup < until;) yield return null;
+            left.Tracked = false; left.State = InputTrackingState.None;
+            yield return Frames(3);
+            left.Tracked = true; left.State = both;
+            yield return Frames(3);
+            for (int k = 0; k < 2; k++)
+            {
+                left.Trigger = true;
+                yield return Frames(2);
+                left.Trigger = false;
+                yield return Frames(2);
+            }
+            left.Grip = true;
+            yield return Frames(2);
+            left.Grip = false;
+            GameObject button = null;
+            try
+            {
+                button = new GameObject(FakeButton, typeof(RectTransform), typeof(UnityEngine.UI.Button));
+                var label = new GameObject("Label", typeof(RectTransform), typeof(UnityEngine.UI.Text));
+                label.transform.SetParent(button.transform, false);
+                label.GetComponent<UnityEngine.UI.Text>().text = FakeLabel;
+                RecompDebugInput.TestMenuClick(label);          // the press lands on the label: the line names the button
+            }
+            catch (Exception e) { inputNote += " button: " + e.GetType().Name + ": " + e.Message + ";"; }
+            // a heartbeat with the presses, then the controller goes
+            for (float until = Time.realtimeSinceStartup + 1.3f; Time.realtimeSinceStartup < until;) yield return null;
+            left = new RecompDebugInput.Sample();
+            yield return Frames(3);
+            RecompDebugInput.TestSource = null;
+            if (button != null) Destroy(button);
+            yield return Frames(3);
         }
 
         public const string FakeGun = "PortTest made-up enemy gun", FakeTurret = "PortTest made-up turret";
@@ -1571,7 +1629,46 @@ namespace PortTest
             }
             catch (Exception e) { Log("info: engine log not read: " + e.Message); }
             CheckShotsAndXr(lines);
+            CheckInput(lines);
             Log($"{passed} passed, {failed} failed");
+        }
+
+        void CheckInput(string[] lines)
+        {
+            if (inputNote.Length > 0) Log("info: input:" + inputNote);
+            int connected = -1, lost = -1, again = -1, gone = -1, press = -1, click = -1, watching = 0, hbTracked = 0, hbInput = 0, hb = 0;
+            int trig = 0, grip = 0, presses = 0, clicks = 0;
+            string watchLine = "none", sample = "none";
+            var rx = new System.Text.RegularExpressions.Regex(@"; controllers: left ([a-z ]+), right ([a-z ]+); pointing: left (.+?), right (.+?); presses: trigger L (\d+) R (\d+), grip L (\d+) R (\d+), menu presses (\d+), menu clicks (\d+)");
+            string item = "Button '" + FakeButton + "' \"" + FakeLabel + "\"";
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string l = lines[i];
+                if (l.Contains(" EV left controller: connected: '" + FakeController + "', tracked")) connected = i;
+                if (connected >= 0 && lost < 0 && l.Contains(" EV left controller: tracking lost after ")) lost = i;
+                if (lost >= 0 && again < 0 && l.Contains(" EV left controller: tracked again after ")) again = i;
+                if (again >= 0 && gone < 0 && l.Contains(" EV left controller: gone (was '" + FakeController + "')")) gone = i;
+                if (l.Contains(" EV menu press: " + item + " (desktop pointer)")) press = i;
+                if (l.Contains(" EV menu click: " + item + " (desktop pointer)")) click = i;
+                if (l.Contains(" EV menu input: ")) { watching++; watchLine = l.Trim(); }
+                if (!l.Contains(" HB fps ")) continue;
+                hb++;
+                var m = rx.Match(l);
+                if (!m.Success) continue;
+                hbInput++;
+                if (m.Groups[1].Value == "tracked" && m.Groups[2].Value == "none") { hbTracked++; sample = m.Value; }
+                trig += int.Parse(m.Groups[5].Value, CultureInfo.InvariantCulture);
+                grip += int.Parse(m.Groups[7].Value, CultureInfo.InvariantCulture);
+                presses += int.Parse(m.Groups[9].Value, CultureInfo.InvariantCulture);
+                clicks += int.Parse(m.Groups[10].Value, CultureInfo.InvariantCulture);
+            }
+            Expect(connected >= 0 && lost > connected && again > lost && gone > again,
+                   $"a made-up controller: connected, tracking lost, tracked again, gone, in that order: lines {connected}, {lost}, {again}, {gone}");
+            Expect(hbInput == hb && hbTracked >= 1, $"controllers in every heartbeat: {hbInput} of {hb}, with the made-up one tracked and no right one: {hbTracked} ({sample})");
+            Expect(trig == 2 && grip == 1, $"presses counted in the heartbeats: trigger {trig} (pressed 2), grip {grip} (pressed 1)");
+            Expect(press >= 0 && click > press && presses == 1 && clicks == 1,
+                   $"a press and a click on a made-up button, named by the button and its text: press line {press}, click line {click}, heartbeat counts {presses} and {clicks}");
+            Expect(watching >= 1, $"the game's UI module is watched (or said to have no pointer events): {watching} line(s): {watchLine}");
         }
 
         void CheckShotsAndXr(string[] lines)
