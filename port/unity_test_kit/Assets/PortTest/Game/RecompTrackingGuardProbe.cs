@@ -41,6 +41,8 @@ namespace PortTest
         Vector3 realPosition = new Vector3(0.1f, 1.3f, 0.2f);
         Quaternion realRotation = Quaternion.Euler(0f, 30f, 0f);
         int rebuildCalls, uprightFromFrame = -1;
+        bool alternate;          // every second reading is a headset turned over on a desk
+        int alternateCalls;
         bool watching;
         int badFrames, watchedFrames;
         float worstUpY = 1f;
@@ -60,6 +62,11 @@ namespace PortTest
                 Rotation = spaceInverted ? Flip * realRotation : realRotation,
             };
             if (zeroQuaternion) s.Rotation = new Quaternion(0f, 0f, 0f, 0f);
+            if (alternate && (alternateCalls++ & 1) == 1)
+            {
+                s.Rotation = Quaternion.Euler(10f, 30f, 170f);
+                s.Position = new Vector3(0.3f, 0.75f, 0.2f);
+            }
             return s;
         }
 
@@ -214,6 +221,19 @@ namespace PortTest
             Check("turned-over headset above the floor: no turn, no rebuild, said once",
                 heldOff && notes == 1 && !RecompTrackingGuard.Correcting,
                 $"turns {RecompTrackingGuard.Corrections - corr2}, rebuild calls {rebuildCalls}, notes {notes}, play space off by {Quaternion.Angle(rig.localRotation, original):0.00} degrees");
+
+            // the headset is off and the session has no focus: every other reading is the live pose (upright), the ones
+            // between are the pose it had when the focus went (turned over). Seen in a player's log; said once, not every frame.
+            yield return Seconds(RecompTrackingGuard.UprightAgainSeconds + 0.2f);   // upright long enough: a new turn-over is said again
+            int notes1 = RecompTrackingGuard.TurnedOverNotes, corr3 = RecompTrackingGuard.Corrections;
+            alternate = true;
+            yield return Seconds(0.8f);
+            alternate = false;
+            int alternating = RecompTrackingGuard.TurnedOverNotes - notes1;
+            yield return Frames(3);
+            Check("two readings alternating (upright, turned over): said once, no turn",
+                alternating == 1 && RecompTrackingGuard.Corrections == corr3 && !RecompTrackingGuard.Correcting,
+                $"notes {alternating}, turns {RecompTrackingGuard.Corrections - corr3}");
             watching = true;
 
             // a level: the game's menu centering is never called there (it would teleport the player)

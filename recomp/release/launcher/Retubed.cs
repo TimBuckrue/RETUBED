@@ -20,7 +20,9 @@
 //   Mods              every mod, BepInEx plugins and Quest mods, in one list (ModsView.cs; gui.py mods ...): install,
 //                     turn on and off, uninstall, and the master switch (off by default: gui.py mods on|off; on
 //                     downloads BepInEx once into <data>\mods). Files dropped there are installed. Before Play, Quest
-//                     mods that changed are prepared (gui.py mods prepare) with the progress page
+//                     mods that changed are prepared (gui.py mods prepare) with the progress page. Mod browser opens
+//                     the mod list of the project's RETUBED-Mods repository (gui.py mods browse): search, install
+//                     with a click
 // The window shows and asks; the work is recomp/release/gui.py, run hidden with the release's own Python, one command
 // per run, whose JSON lines it reads (see there). A command that is running is ended, with everything it started,
 // when Stop is pressed or the window is closed (a Windows job object); a build continues the next time.
@@ -55,7 +57,8 @@
 //          (a plugin's Settings view, and on it: set=KEY=VALUE or set=SECTION/KEY=VALUE, defaults, save, cancel),
 //          prepare (the Quest mods prepared as before Play, then
 //          back to the page), updates (waits for the background look for mod updates and the list it changes),
-//          update=ID, updateall, undo=ID, notes=ID (a mod update from its GitHub repository), back;
+//          update=ID, updateall, undo=ID, notes=ID (a mod update from its GitHub repository), search=TEXT, back,
+//          browse (the mod list, and on it: search=TEXT, select=ID, install or install=ID, refresh, back);
 //          drop=PATH[|PATH...] there installs too); in Options, modsauto=on|off (Update mods automatically);
 //          --shots DIR (a PNG of every page), --saves-dest DIR and
 //          --saves-adb EXE (the Saves page works on that saves folder / with that adb); Play (Debug): --test-shift
@@ -390,6 +393,7 @@ internal sealed class Launcher : Form
     LinkLabel lnkAnyway;              // "I DON'T CARE, DO IT ANYWAY!": build from another build of the game
     readonly ModsView modsView;       // the Mods page (ModsView.cs)
     readonly SettingsView settingsView;   // a BepInEx plugin's settings, in place of the Mods page (ModsView.cs)
+    readonly BrowseView browseView;   // the mod list (Mod browser on the Mods page), in place of the Mods page (ModsView.cs)
     LinkLabel lnkModsPage;            // the main page: "Mods", beside Saves and Options
     LinkLabel lnkModsOpt;             // Options: "Manage mods...", to the Mods page
     Action modsAfter;                 // what to do once the Mods page has its list (install the files dropped on the main page)
@@ -471,6 +475,14 @@ internal sealed class Launcher : Form
         settingsView.SaveChanges = SettingsSave;
         settingsView.Cancel = SettingsCancel;
         Controls.Add(settingsView);
+        browseView = new BrowseView(scale) { Visible = false, Bounds = new Rectangle(0, 0, S(W), S(ModsView.H)) };
+        browseView.InstallMod = BrowseInstall;
+        browseView.RefreshList = BrowseOpen;
+        browseView.Back = LeaveBrowse;
+        browseView.OpenHome = url => { if (BrowseView.SafeHome(url)) Open(url); };
+        browseView.Selected = () => { if (page == "modbrowse" && automated) Shot("modbrowse_select"); };
+        Controls.Add(browseView);
+        modsView.BrowseList = BrowseOpen;
         KeyPreview = true;
         KeyDown += (s, e) => { if (page == "saves") saves.Key(e.KeyCode); };
 
@@ -490,7 +502,7 @@ internal sealed class Launcher : Form
         chkDlc = Check(LauncherText.CheckDlc, 238);
         chkOpt = Check(LauncherText.UpdatesAuto, 150);
         chkKeep = Check(ModsText.KeepSettings, 142);
-        chkOpt.CheckedChanged += (s, e) => { if (!settingOpt) { SetUpdates(chkOpt.Checked); chkModsAuto.Enabled = chkOpt.Checked; } };
+        chkOpt.CheckedChanged += (s, e) => { if (!settingOpt) SetUpdates(chkOpt.Checked); };
         chkModsAuto = Check(ModsText.AutoUpdate, 184);
         chkModsAuto.Font = new Font("Segoe UI", 9.5f);
         chkModsAuto.CheckedChanged += (s, e) => { if (!settingOpt) SetModsAuto(chkModsAuto.Checked); };
@@ -641,7 +653,7 @@ internal sealed class Launcher : Form
     // one page: a headline, a few lines, up to three buttons. Everything else is hidden until a page shows it.
     void Page(string name, string headline, string text, params Act[] actions)
     {
-        if (modsView.Visible) ShowMain();                // a page of the main panel, also when asked from the Mods page
+        if (modsView.Visible || browseView.Visible) ShowMain();     // a page of the main panel, also when asked from the Mods page or the mod list
         head.Text = headline;
         body.Text = text;
         body.Height = S(138);
@@ -733,6 +745,11 @@ internal sealed class Launcher : Form
                 if (settingsView.IsBusy || task != null) return;
                 if (SettingsAuto(t)) return;
             }
+            if (page == "modbrowse")
+            {
+                if (browseView.IsBusy || task != null) return;
+                if (BrowseAuto(t)) return;
+            }
             if (t == "saves" && canOptions) { auto.Dequeue(); Saves(); return; }
             if (t == "modspage" && (canOptions || page == "options")) { auto.Dequeue(); ModsPage(); return; }
             if (t == "nosaves" || t == "noupdates" || t == "nodlc")
@@ -749,7 +766,7 @@ internal sealed class Launcher : Form
             {
                 if (task != null || playing) return;             // when what is running has come to an end
                 auto.Dequeue();
-                ExitCode = page == "ready" || page == "mods" || page == "modsettings" ? 0 : page == "message" ? 1 : 2;
+                ExitCode = page == "ready" || page == "mods" || page == "modsettings" || page == "modbrowse" ? 0 : page == "message" ? 1 : 2;
                 Close();
                 return;
             }
@@ -1319,7 +1336,7 @@ internal sealed class Launcher : Form
         chkModsAuto.Checked = Get(Sub(Sub(st, "mods"), "updates"), "auto", false);
         settingOpt = false;
         chkModsAuto.Left = lnkModsOpt.Left - S(2);
-        chkModsAuto.Enabled = chkOpt.Checked;
+        chkModsAuto.Enabled = true;                          // by itself: it does not need Check for updates automatically
         tip.SetToolTip(chkModsAuto, ModsText.AutoUpdateTip);
         chkModsAuto.Visible = true;
         Entered();
@@ -1354,6 +1371,7 @@ internal sealed class Launcher : Form
     {
         modsView.Visible = false;
         settingsView.Visible = false;
+        browseView.Visible = false;
         main.Visible = true;
         ClientSize = new Size(S(W), S(details ? H + LogH : H));
     }
@@ -1369,6 +1387,7 @@ internal sealed class Launcher : Form
             Location = new Point(Math.Max(area.Left, Math.Min(Left, area.Right - Width)), Math.Max(area.Top, Math.Min(Top, area.Bottom - Height)));
         }
         settingsView.Visible = false;
+        browseView.Visible = false;
         modsView.Visible = true;
         acts.Clear();
         AcceptButton = null;
@@ -1698,6 +1717,111 @@ internal sealed class Launcher : Form
         });
     }
 
+    // ---- the mod list (Mod browser on the Mods page; BrowseView in ModsView.cs; gui.py mods browse): in place of the Mods
+    // page, at its size. Opening it and Refresh read the list (that is the player asking to look); Install runs on the
+    // progress page and comes back to the list, with what was said in the line under its buttons
+    void BrowseShown()
+    {
+        main.Visible = false;
+        ClientSize = new Size(S(W), S(ModsView.H));
+        browseView.Bounds = new Rectangle(0, 0, S(W), S(ModsView.H));
+        if (!automated)
+        {
+            Rectangle area = Screen.FromControl(this).WorkingArea;
+            Location = new Point(Math.Max(area.Left, Math.Min(Left, area.Right - Width)), Math.Max(area.Top, Math.Min(Top, area.Bottom - Height)));
+        }
+        modsView.Visible = false;
+        settingsView.Visible = false;
+        browseView.Visible = true;
+        acts.Clear();
+        AcceptButton = null;
+        canOptions = false;
+        page = "modbrowse";
+    }
+
+    void BrowseOpen()
+    {
+        if (task != null || playing || st == null) return;
+        BrowseShown();
+        browseView.Busy(true, ModsText.Loading);
+        Run("mods browse", false, null, (code, res) => ShowBrowseWith(res, null, null));
+    }
+
+    // back on the list with a command's result: the list, a mod selected, what was said in the line at the bottom (null:
+    // what the list itself says, such as the game running)
+    void ShowBrowseWith(IDictionary res, string select, string said, string summary = null)
+    {
+        if (res != null && st != null && res.Contains("mods") && res["mods"] != null) st["mods"] = res["mods"];
+        BrowseShown();
+        browseView.Fill(res, select);
+        browseView.Busy(false);
+        if (said == null) said = res != null && res.Contains("browse") ? browseView.Note : Join(Lines(res), ModsText.Failed);
+        browseView.Say(said, summary);
+        Shot("modbrowse");
+        if (auto.Count > 0) Post(AutoStep);
+    }
+
+    void BrowseInstall(string id)
+    {
+        if (task != null) return;
+        BrowseItem it = browseView.Find(id);
+        ShowMain();
+        Work("modsinstall", it != null && it.Action == "update" ? ModsText.UpdatingOne : ModsText.InstallingOne, "");
+        Run("mods browse install " + Retubed.Quote(id), false, OnEvent, (code, res) =>
+        {
+            if (stopping || res == null) { BrowseOpen(); return; }
+            List<string> lines = Lines(res), ids = Lines(res, "installed");
+            ShowBrowseWith(res, id, Join(lines, ""), InstallSummary(res, ids, lines));
+        });
+    }
+
+    // Back: the Mods page, its list read again (it shows what was installed)
+    void LeaveBrowse()
+    {
+        if (task != null) return;
+        ModsPage();
+    }
+
+    // tests, on the mod list: true when the step was taken (or is under way)
+    bool BrowseAuto(string t)
+    {
+        if (t == "back") { auto.Dequeue(); LeaveBrowse(); return true; }
+        if (t == "refresh") { auto.Dequeue(); BrowseOpen(); return true; }
+        if (t.StartsWith("search="))
+        {
+            auto.Dequeue();
+            browseView.SearchFor(t.Substring(7).Replace("%3B", ";"));
+            Shot("modbrowse_search");
+            Post(AutoStep);
+            return true;
+        }
+        if (t.StartsWith("select=") || t == "install" || t.StartsWith("install="))
+        {
+            auto.Dequeue();
+            string id = t.IndexOf('=') >= 0 ? t.Substring(t.IndexOf('=') + 1) : null;
+            if (id != null && !browseView.Select(id))
+            {
+                Log("No mod with the id " + id + " in the mod list.");
+                browseView.Say(string.Format(ModsText.NoSuchMod, id));
+                Shot("modbrowse_missing");
+                Post(AutoStep);
+                return true;
+            }
+            if (t.StartsWith("select=")) { Post(AutoStep); return true; }
+            BrowseItem it = browseView.Current;
+            if (it == null || it.Action.Length == 0 || browseView.Note.Length > 0)
+            {
+                Log("Nothing to install in the mod list: " + t);
+                Shot("modbrowse_cannot_install");
+                Post(AutoStep);
+                return true;
+            }
+            BrowseInstall(it.Id);
+            return true;
+        }
+        return false;
+    }
+
     // Uninstall: asked first, on a page of its own
     void AskUninstall(string id)
     {
@@ -1805,6 +1929,14 @@ internal sealed class Launcher : Form
             return true;
         }
         if (t.StartsWith("install=")) { auto.Dequeue(); ModsInstall(t.Substring(8).Split('|')); return true; }
+        if (t.StartsWith("search="))
+        {
+            auto.Dequeue();
+            modsView.SearchFor(t.Substring(7).Replace("%3B", ";"));
+            Shot("mods_search");
+            Post(AutoStep);
+            return true;
+        }
         if (t.StartsWith("toggle=") || t.StartsWith("select=") || t.StartsWith("uninstall="))
         {
             auto.Dequeue();
@@ -1852,6 +1984,7 @@ internal sealed class Launcher : Form
         // said (who wins, warnings) shows on the rows
         if (t == "prepare") { auto.Dequeue(); PrepareMods(() => ModsPage()); return true; }
         if (t == "back") { auto.Dequeue(); LeaveMods(); return true; }
+        if (t == "browse") { auto.Dequeue(); BrowseOpen(); return true; }           // the mod list (its steps: BrowseAuto)
         // updates: wait until the background look for mod updates has ended and the page shows what it found (a
         // minute at most), then a picture
         if (t == "updates")

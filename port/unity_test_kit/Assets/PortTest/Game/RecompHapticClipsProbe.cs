@@ -53,6 +53,10 @@ namespace PortTest
     //   default     no -pcvr-haptic-render: simulated controllers through the game's input (ControllerProfiles.TestSource)
     //               and a made-up OpenXR system (RecompSenseThumb.SetTestSystem): Touch and Touch Plus render frequency,
     //               Index amplitude, a PS VR2 Sense presented as Touch amplitude; a given value forces every controller
+    //   wine        (#579) this desktop is not Wine, the switch's three readings and the decision table, then Wine made up
+    //               (RecompWine.SetTest) with the simulated controllers: a PS VR2 Sense under Wine gets the old fixed
+    //               pulse with the hooks unset, -pcvr-haptic-clips on keeps the clips, Index and Touch under Wine and a
+    //               Sense on Windows keep the clips, and the hooks are set again afterwards
     // Each firearm's hammer is cocked after the grab (SetHammerCocked, as ItemConfigSpawner does; set at spawn it was
     // found uncocked at the trigger on the exposed-hammer guns) and checked before the trigger is pulled; the trigger
     // is held until the shot (1.5 s at most). The let-go run comes last, with the first firearm that fired.
@@ -1120,6 +1124,7 @@ namespace PortTest
 
             Variants(haptic, shotFootlong, oracle, hammerClip, hammerOracle, playClip);
             yield return DefaultChoice(haptic, shotFootlong, oracle);
+            yield return WineDefault(haptic, shotFootlong);
             Finish(prevTrace, onShot);
         }
 
@@ -1178,6 +1183,72 @@ namespace PortTest
             RecompHapticClips.StopAll();
             Check("default: without -pcvr-haptic-render, Quest Touch controllers render frequency, others amplitude (a PS VR2 Sense seen as Touch too); a given value forces every controller",
                 ok, string.Join("; ", notes));
+        }
+
+        // ---- under Wine or Proton (#579): Wine made up (RecompWine.SetTest), the controllers and the OpenXR system as in
+        // DefaultChoice, then a shot through the game on real time: the fixed pulse in the Haptic trace with nothing from
+        // the clip player and the hooks unset, or the clip's impulses with the hooks set
+        IEnumerator WineDefault(Haptic haptic, FootlongHapticClip shotFootlong)
+        {
+            const RecompHapticClips.ClipsChoice Default = RecompHapticClips.ClipsChoice.Default, On = RecompHapticClips.ClipsChoice.On, Off = RecompHapticClips.ClipsChoice.Off;
+            string here = RecompWine.Version;
+            Check("wine: this desktop is not Wine (ntdll has no wine_get_version)", here == null && !RecompWine.Running, here == null ? "not Wine" : "Wine " + here);
+            Check("wine: -pcvr-haptic-clips: none Default, off Off, on or any other value On; the fixed pulse only for off, or for none under Wine with a PS VR2 Sense",
+                RecompHapticClips.ParseClips(new[] { "x.exe" }) == Default && RecompHapticClips.ParseClips(null) == Default
+                && RecompHapticClips.ParseClips(new[] { "x.exe", "-pcvr-haptic-clips" }) == Default
+                && RecompHapticClips.ParseClips(new[] { "-PCVR-HAPTIC-CLIPS", "OFF" }) == Off
+                && RecompHapticClips.ParseClips(new[] { "-pcvr-haptic-clips", "on" }) == On && RecompHapticClips.ParseClips(new[] { "-pcvr-haptic-clips", "loud" }) == On
+                && RecompHapticClips.FixedPulseFor(Default, true, true) && !RecompHapticClips.FixedPulseFor(Default, false, true)
+                && !RecompHapticClips.FixedPulseFor(Default, true, false) && !RecompHapticClips.FixedPulseFor(On, true, true)
+                && RecompHapticClips.FixedPulseFor(Off, false, false) && RecompHapticClips.FixedPulseFor(Off, true, true),
+                "none, null, no value, OFF, on, loud; Default under Wine with Sense, Windows with Sense, Wine with others, On, Off");
+
+            var prevRequested = RecompHapticClips.Requested;
+            var cases = new[]
+            {
+                // name, controller, maker, OpenXR system, Wine's version (null: Windows), the switch, the fixed pulse expected
+                ("Sense under Wine", "Oculus Touch Controller OpenXR", "Oculus", "SteamVR/OpenXR : playstation_vr2", "11.0", Default, true),
+                ("Sense under Wine, -pcvr-haptic-clips on", "Oculus Touch Controller OpenXR", "Oculus", "SteamVR/OpenXR : playstation_vr2", "11.0", On, false),
+                ("Index under Wine", "Index Controller OpenXR", "Valve", "SteamVR/OpenXR : lighthouse", "11.0", Default, false),
+                ("Touch under Wine", "Oculus Touch Controller OpenXR", "Oculus", "SteamVR/OpenXR : oculus", "11.0", Default, false),
+                ("Sense under Wine again", "Oculus Touch Controller OpenXR", "Oculus", "SteamVR/OpenXR : playstation_vr2", "11.0", Default, true),
+                ("Sense on Windows", "Oculus Touch Controller OpenXR", "Oculus", "SteamVR/OpenXR : playstation_vr2", null, Default, false),
+                ("Touch on Windows", "Oculus Touch Controller OpenXR", "Oculus", "SteamVR/OpenXR : oculus", null, Default, false),
+            };
+            var notes = new List<string>();
+            bool ok = true;
+            foreach (var c in cases)
+            {
+                var fake = new FakeController(c.Item2, c.Item3);
+                ControllerProfiles.TestSource = h => fake;
+                RecompSenseThumb.SetTestSystem(c.Item4);
+                RecompWine.SetTest(c.Item5);
+                RecompHapticClips.Requested = c.Item6;
+                yield return Wait(0.3f);   // the game's input reads the controller
+                RecompHapticClips.DecideWine();
+                int tc = trace.Count, rc = recs.Count;
+                PlayClip(haptic, shotFootlong, Player.Handedness.Right);
+                yield return Wait(0.7f);   // the shot clip runs 0.56 s
+                var lines = trace.Skip(tc).Select(kv => kv.Value).ToList();
+                bool pulse = lines.Any(l => Regex.IsMatch(l, @"^impulse amplitude 0[.,]5 duration 0[.,]05 hand Right"));
+                int clipRecs = recs.Skip(rc).Count(r => r.hand == 1 && r.t >= 0f);
+                bool k = c.Item7 ? pulse && clipRecs == 0 && !RecompHapticClips.Hooked && RecompHapticClips.WineFixedPulse
+                    : !pulse && clipRecs > 0 && RecompHapticClips.Hooked && !RecompHapticClips.WineFixedPulse;
+                ok &= k;
+                notes.Add($"{c.Item1}: profile {ControllerProfiles.Key(ControllerProfiles.RightProfile)}, hooks {(RecompHapticClips.Hooked ? "set" : "unset")}, fixed pulse {(pulse ? "sent" : "not sent")}, clip impulses {clipRecs}{(k ? "" : " FAIL")}");
+                RecompHapticClips.StopAll();
+            }
+            // back as on this desktop: Windows, no switch, the hooks set
+            RecompWine.SetTest(null);
+            RecompHapticClips.Requested = prevRequested;
+            RecompHapticClips.DecideWine();
+            RecompWine.ClearTest();
+            ControllerProfiles.TestSource = null;
+            RecompSenseThumb.SetTestSystem(null);
+            RecompHapticClips.StopAll();
+            bool back = RecompHapticClips.Hooked && !RecompHapticClips.WineFixedPulse && !RecompWine.Running;
+            Check("wine: under Wine a PS VR2 Sense gets the old fixed pulse (0.5 for 50 ms) with the hooks unset, -pcvr-haptic-clips on keeps the clips, other controllers and Windows keep the clips",
+                ok && back, string.Join("; ", notes) + $"; afterwards hooks {(RecompHapticClips.Hooked ? "set" : "unset")}, Wine {(RecompWine.Running ? "made up still" : "not made up")}");
         }
 
         // ---- the made-up clock: settle 40 frames, then frames of dt for span seconds; each event (seconds after the

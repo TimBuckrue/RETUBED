@@ -91,6 +91,39 @@ class VrLogsTest(unittest.TestCase):
                            ('Quest Link', '%LOCALAPPDATA%\\Oculus')):
             self.assertIn(f'{app}: not found ({where})', listing)
 
+    def test_steamvr_logs_of_the_linux_host(self):
+        # under Wine or Proton SteamVR writes to the host's Steam folder: found through Steam's own variable, the
+        # host's root standing in as a folder, and the Linux user's name taken out the way the Windows one is
+        tux = 'tuxplayer'
+        host = os.path.join(self.tmp, 'host')
+        logs = os.path.join(host, 'home', tux, '.local', 'share', 'Steam', 'logs')
+        self.put(logs, 'vrserver.txt', f'driver loaded from /home/{tux}/.local/share/Steam/steamapps\n'
+                                       f'config Z:{BS}home{BS}{tux}{BS}cfg read for {tux}\n')
+        self.put(self.steam, 'vrserver.txt', 'the prefix has its own, empty of VR\n')
+        env = dict(self.env, RETUBED_HOST_ROOT=host, STEAM_COMPAT_CLIENT_INSTALL_PATH=f'/home/{tux}/.local/share/Steam')
+        self.assertEqual(VL.host_steam_logs(env), logs)
+        files, listing = VL.collect(None, now=NOW, env=env)
+        got = dict(files)
+        self.assertEqual(list(got), ['vr apps/steamvr/vrserver.txt'])
+        text = got['vr apps/steamvr/vrserver.txt'].decode('utf-8')
+        self.assertEqual(text, 'driver loaded from /home/<user>/.local/share/Steam/steamapps\n'
+                               f'config Z:{BS}home{BS}<user>{BS}cfg read for <user>\n')
+        self.assertIn('SteamVR: 1 taken from Steam/logs on the Linux host', listing)
+        self.assertNotIn(tux, listing)
+        # without Steam's variable: the usual places below HOME, here the .steam/steam link's target as a folder
+        shutil.rmtree(os.path.join(host, 'home', tux, '.local'))
+        logs = os.path.join(host, 'home', tux, '.steam', 'steam', 'logs')
+        self.put(logs, 'vrcompositor.txt', 'compositor up\n')
+        env = dict(self.env, RETUBED_HOST_ROOT=host, HOME=f'/home/{tux}')
+        self.assertEqual(VL.host_steam_logs(env), logs)
+        self.assertEqual([z for z, _ in VL.collect(None, now=NOW, env=env)[0]], ['vr apps/steamvr/vrcompositor.txt'])
+        # on Windows nothing changes: no host variables, or values that are no host paths
+        self.assertIsNone(VL.host_steam_logs(self.env))
+        for bad in ('', 'relative/Steam', '//server/share', f'C:{BS}Steam', '/home/x/../../etc', None):
+            self.assertIsNone(VL.host_path(bad, env), bad)
+        self.assertIsNone(VL.host_steam_logs(dict(self.env, RETUBED_HOST_ROOT=host, HOME=HOME)))
+        self.assertEqual(VL.scrub(f'/home/{tux}/x and {tux}', self.env), f'/home/{tux}/x and {tux}')
+
     def test_no_steam_on_this_pc(self):
         with mock.patch.object(VL, 'steam_dir', lambda: None):
             src = VL.sources({'ProgramData': self.root, 'LOCALAPPDATA': self.root})

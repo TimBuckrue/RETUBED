@@ -49,6 +49,10 @@ With --saves, quest, venture and pick also bring over the saves the Venture emul
   mods prepare            compile and place the enabled Quest mods now (the window does it before Play when "pending")
   mods console on|off     BepInEx's console window: [Logging.Console] Enabled in BepInEx.cfg, changed in place
                           ("mods" says "console": true, false, or null without BepInEx)
+  mods browse             the mod list (modbrowse.py), read from the network now: "browse" (the player opened the
+                          list or pressed Refresh; nothing else reads it)
+  mods browse install ID  that mod of the list, what it needs first, through the same install as mods install;
+                          refused while the game runs. "browse" again, from the copy read last
   mods settings ID [CHANGES]
                           a BepInEx plugin's settings (BepInEx\\config\\<GUID>.cfg): "settings" (modman.settings); with
                           CHANGES (base64 of [[ref, value], ...] JSON, or @FILE with it) the changed values are written
@@ -83,6 +87,7 @@ sys.path.insert(0, RECOMP)
 import first_run as FR  # noqa: E402
 import headset as H  # noqa: E402
 import mods as M  # noqa: E402
+import modbrowse as MB  # noqa: E402
 import modman as MM  # noqa: E402
 import modupdate as MU  # noqa: E402
 import rl_build as RB  # noqa: E402
@@ -708,6 +713,59 @@ def driver_errors_about(files):
     return None
 
 
+PATCH_LOG_KEEP = 4000        # lines of the repair log's summary kept for the zip
+
+
+def patch_log_summary(path):
+    """The repair log (<work>/patch/patch.log) for the logs zip: each repair's header, its own lines and a failure
+    mark. Indented lines are left out (the listings under a repair quote lines of the game's code, which stays on the
+    player's PC) and a line said many times over (an anchor a repair looked for in every file) is written once with
+    its count. None when there is no log."""
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return None
+    out, counts, order = [], {}, []
+
+    def flush():
+        for ln in order:
+            out.append(ln if counts[ln] == 1 else f'{ln}  (x{counts[ln]})')
+        counts.clear(); order.clear()
+
+    for ln in lines:
+        if not ln.strip() or ln[0] in ' \t':
+            continue
+        if ln.startswith(('== ', '!! ')):
+            flush()
+            out.append(ln)
+        elif ln in counts:
+            counts[ln] += 1
+        else:
+            counts[ln] = 1; order.append(ln)
+    flush()
+    if len(out) > PATCH_LOG_KEEP:
+        out = [f'(the first {len(out) - PATCH_LOG_KEEP} lines are left out)'] + out[-PATCH_LOG_KEEP:]
+    return ('\n'.join(out) + '\n').encode('utf-8')
+
+
+def conversion_files(data):
+    """What the logs zip takes of the conversion's own records in <data>/cache/work, for a setup that stops: the stage
+    record, the decompiler's own log of its runs and the methods it left as stubs (names and reasons), and the listing
+    convert.py writes when the code recovered on this PC differs from the reference (names, sizes and hashes).
+    Returns [(path, name in the zip)]."""
+    work = os.path.join(data, 'cache', 'work')
+    found = [(os.path.join(work, 'manifest.json'), 'setup/conversion/manifest.json'),
+             (os.path.join(work, 'recover', 'files.tsv'), 'setup/conversion/recovered_files.tsv')]
+    runs = os.path.join(work, 'recover', 'runs')
+    try:
+        found += [(os.path.join(runs, n), 'setup/conversion/recover_' + n) for n in sorted(os.listdir(runs))
+                  if re.match(r'^g\d+(\.first)?(\.log|\.unemitted\.tsv)$', n)]
+    except OSError:
+        pass
+    return [(p, z) for p, z in found if os.path.isfile(p)]
+
+
 def cmd_logs(a):
     """"Zip my logs": the last LOGS_SESSIONS play sessions and the newest setup log as one zip at --out, to send with
     a report. The zip stays under LOGS_MAX_BYTES: when it would not, the oldest sessions are left out one by one (and
@@ -729,6 +787,8 @@ def cmd_logs(a):
         if os.path.isfile(p):
             always.append((p, z))
     always += M.log_files(a.data)                                  # BepInEx's LogOutput.log, when mods were used
+    always += conversion_files(a.data)                             # how the conversion went (issue 8)
+    repairs = patch_log_summary(os.path.join(a.data, 'cache', 'work', 'patch', 'patch.log'))
     rel = release_here()
     limit = a.max_bytes or LOGS_MAX_BYTES
     gpu_mem = {id(s): graphics_memory_about(s['files']) for s in sessions}     # read once, not per zip attempt
@@ -762,6 +822,8 @@ def cmd_logs(a):
                     z.write(p, name)
                 except OSError:
                     pass
+            if repairs:
+                z.writestr('setup/conversion/patch_summary.log', repairs)
             if vr:
                 z.writestr(VL.ZIP_DIR + 'list.txt', vr_list)
                 for name, blob in vr_files:
@@ -1204,6 +1266,8 @@ def cmd_mods(a):
         return mods_result(True, data, id=got['id'], lines=[got['line']])
     if a.state in ('update', 'undo', 'notes', 'auto', 'autoupdate', 'check'):
         return cmd_mod_updates(a, data, args)
+    if a.state == 'browse':
+        return cmd_mod_browse(data, args)
     if a.state == 'prepare':
         progress(MM.T('progress_preparing'))
         got = MM.prepare(data, progress=lambda pct, text: progress(text, pct), log=line)
@@ -1289,6 +1353,36 @@ def cmd_mod_updates(a, data, args):
     return mods_result(got['ok'], data, updated=done_names, lines=lines)
 
 
+def cmd_mod_browse(data, args):
+    """The mod list (modbrowse.py):
+      browse              the list, read from the network now (the window runs it when the player opens the list or
+                          presses Refresh): "browse" {state, line, running, items}
+      browse install ID   that mod, with what it needs first, installed as mods install installs a file; refused while
+                          the game runs. "installed": the row ids, "browse": the list again (from the copy read last)"""
+    running = bool(H.game_running())
+    here = str(release_here().get('version') or '').strip() or None
+    build = H.SUPPORTED.get('build') or None
+    if not args:
+        rows = MM.list_mods(data)
+        v = MB.view(data, rows, fetch_now=True, here=here, build=build, running=running, say=line)
+        return result(True, browse=v, mods=MM.view(data, rows))
+    if len(args) != 2 or args[0] != 'install':
+        return result(False, lines=['mods browse takes nothing, or install ID.'])
+
+    def step(n, total, name):
+        what = MM.T('progress_installing_n', file=name, n=n, total=total) if total > 1 else \
+            MM.T('progress_installing', file=name)
+        progress(what + '...')
+        return lambda done, size: progress(what, int(min(done, size) * 100 / size) if size else None)
+
+    got = MB.install(data, args[1], progress=step, here=here, build=build, running=running, say=line)
+    line(*got['lines'])
+    rows = MM.list_mods(data)
+    v = MB.view(data, rows, fetch_now=False, here=here, build=build, running=running, say=line)
+    return result(got['ok'], mods=MM.view(data, rows), items=rows, browse=v, installed=got['ids'],
+                  lines=got['lines'], outcome=got['code'])
+
+
 # ------------------------------------------------------------------------------------------------- main
 def parser():
     ap = argparse.ArgumentParser(prog='gui.py', description=__doc__.split('\n')[0])
@@ -1329,9 +1423,10 @@ def parser():
     p = add('mods', cmd_mods)
     p.add_argument('state', choices=('on', 'off', 'list', 'install', 'uninstall', 'enable', 'disable', 'move', 'option', 'kind',
                                      'prepare', 'console', 'settings', 'update', 'undo', 'notes', 'auto', 'autoupdate',
-                                     'check'))
+                                     'check', 'browse'))
     p.add_argument('args', nargs='*', help='install, kind: files; uninstall, enable, disable: a mod id; move: ID up|down; '
-                                           'option: ID OPTION on|off; console: on|off; settings: ID [CHANGES]')
+                                           'option: ID OPTION on|off; console: on|off; settings: ID [CHANGES]; '
+                                           'browse: nothing, or install ID')
     p.add_argument('--source', help='tests: another address or a local file for the BepInEx zip')
     p.add_argument('--drop-settings', action='store_true', help="uninstall: the plugin's settings file goes too")
     p.add_argument('--force', action='store_true', help='check: every mod now')

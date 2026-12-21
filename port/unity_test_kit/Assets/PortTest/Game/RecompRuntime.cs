@@ -11,7 +11,8 @@ namespace PortTest
     //  * At boot (BeforeSceneLoad, before the first scene): loads recomp_settings.json, applies the window settings
     //    (only if the file exists, and only under the rule below), starts the spectator camera if it is on (not in an
     //    automated run: -porttest-auto or a Unity screen argument; there it stays off unless turned on in the run), and
-    //    decides whether the OpenXR eye gaze input is in this session (RecompEyeGaze).
+    //    decides whether the OpenXR eye gaze input is in this session (RecompEyeGaze), and keeps URP's post-processing
+    //    off the runtime's lens mesh (RecompVisibilityMesh).
     //  * Graphics levers (RecompGraphics): the build's values are read at boot (BeforeSceneLoad: the project's
     //    RenderParity values are in force from start-up), then the saved levers are applied (automated runs: defaults).
     //  * Every frame (one DontDestroyOnLoad object "Recomp (port)"): keeps the spectator camera present or absent,
@@ -102,6 +103,8 @@ namespace PortTest
             RecompCursorHide.Boot();
             // a VR session lost in a frozen OpenXR shutdown ends the game with its reason on record
             RecompXrLossGuard.Boot();
+            // URP's post-processing covers each eye's whole picture, not the runtime's lens mesh (before the first XR frame)
+            RecompVisibilityMesh.Boot();
             // how full the graphics card is: its size at start, one line if it fills up
             RecompGpuMemory.Boot();
             frameLimitsOff = AutomatedRun();
@@ -500,6 +503,7 @@ namespace PortTest
         {
             RecompXrLossGuard.Tick();
             RecompGpuMemory.Tick();
+            RecompVisibilityMesh.Tick();
             if (bootWindowPending) TryBootWindow();
             RecompEyeGaze.Tick();
             RecompCursorHide.Tick();

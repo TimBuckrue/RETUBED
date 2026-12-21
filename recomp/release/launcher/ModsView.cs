@@ -5,9 +5,13 @@
 //              the box turns the mod on or off; the state says what stands in its way ("made for another game
 //              version", "missing dependency X", ...), in amber when it is a problem
 //   below      the selected mod: what it is, who made it, its size and install date, its problems or description
-//   buttons    Install... (several files at once), Uninstall (the selected mod, asked first), Open the mods folder, Back
+//   buttons    Mod browser (the mod list: BrowseView, at the end, in place of the Mods page), Install from PC
+//              (several files at once), Open the mods folder, Back. Uninstall (asked first) is a small button
+//              beside the selected mod, with its Settings, Update, and order buttons
 //   at the top the master switch, "Mods on": off starts the game without any mod and keeps them all installed; while
 //              mods are on, the "Console window" box left of it (BepInEx's console, BepInEx.cfg; on by default)
+//              beside the title a search box: the list shows the mods whose name, author, or description holds
+//              every word typed
 //   Settings   a small button beside the selected BepInEx plugin: its settings file in a view of its own
 // It changes nothing itself: it says what was asked (the Action fields) and Retubed.cs runs gui.py, then calls Fill
 // with the result. While a command runs, Busy(true) greys it out; anything long happens on the window's progress page.
@@ -18,6 +22,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
@@ -39,7 +44,7 @@ internal static class ModsText
     public const string ConsoleTip = "Shows the BepInEx log in its own window while the game runs.";  // its tooltip
     public const string Settings = "Settings";                               // small button beside the selected BepInEx plugin
     public const string SettingsTip = "Change this mod's settings.";         // its tooltip
-    public const string Empty = "No mods installed. Press Install... or drop BepInEx plugins and Quest mods here.\n\nMods are unsupported. Turn mods off and check again before you report a problem.";  // the empty list
+    public const string Empty = "No mods installed. Press Install from PC or drop BepInEx plugins and Quest mods here.\n\nMods are unsupported. Turn mods off and check again before you report a problem.";  // the empty list
     public const string TagBepInEx = "BepInEx";                              // the small label at the right of a BepInEx row
     public const string TagQuest = "Quest";                                  // the small label at the right of a Quest row
     public const string Version = "v{0}";                                    // a row's version; {0}: the version
@@ -56,7 +61,7 @@ internal static class ModsText
     public const string MoveUp = "Up";                                       // small button beside the selected Quest mod
     public const string MoveDown = "Down";                                   // small button beside it
     public const string MoveTip = "Change the load order. Ctrl+Up and Ctrl+Down work too.";  // their tooltip
-    public const string Install = "Install...";                              // button
+    public const string Install = "Install from PC";                         // button, bottom row: mod files chosen on this PC
     public const string Uninstall = "Uninstall";                             // button
     public const string OpenFolder = "Open mods folder";                     // button
     public const string Back = "Back";                                       // button
@@ -84,8 +89,23 @@ internal static class ModsText
     public const string UpdatingOne = "Updating a mod";                      // progress page headline, one mod
     public const string UpdatingMany = "Updating mods";                      // the same, Update all and the automatic updates
     public const string AutoUpdate = "Update mods automatically";            // Options, a box under Mods...
-    public const string AutoUpdateTip = "Installs mod updates when RETUBED starts. Needs Check for updates automatically.";  // its tooltip
+    public const string AutoUpdateTip = "Installs mod updates when RETUBED starts.";  // its tooltip
     public const string AutoUpdated = "Updated {0}.";                        // "Ready to play" page, first line after the automatic updates; {0}: "F45-Redux v4.3.1" or "A v1 and B v2"
+
+    // ---- the mod list (BrowseView, below; its sentences, like "The mod list could not be reached...", are in modman.py
+    // TEXT, browse_*). Its rows use Version, By, TagBepInEx, TagQuest above, and its Update button is Update above
+    public const string BrowseMods = "Mod browser";                          // the first button on the Mods page: opens the mod list
+    public const string ListTitle = "Mod browser";                           // title of the view, the same as the button that opens it
+    public const string Search = "Search";                                   // the grey hint in a search box while it is empty (the Mods page and the mod list)
+    public const string ListEmpty = "No mods are listed yet.";               // in the list, when the mod list has none
+    public const string ListNoMatch = "No mod matches your search.";         // in the list, when the search leaves none (both pages)
+    public const string InstallMod = "Install";                              // button: the selected mod, and the mods it needs first
+    public const string Refresh = "Refresh";                                 // button: the list is read again
+    public const string HomePage = "Home page";                              // small button beside the selected mod: its page on GitHub, in the browser
+    public const string InstalledVersion = "Version {0} is installed.";      // below the list, a mod that is installed; {0}: its version
+    public const string Needs = "Needs {0}.";                                // below the list; {0}: the mods it needs, "A" or "A and B" (And, ListComma, ListLast)
+    public const string License = "License: {0}";                            // below the list; {0}: the mod's license, as its author gives it
+    public const string Tags = "Tags: {0}";                                  // below the list; {0}: its tags, "weapons, tools"
 
     // ---- a plugin's settings (the Settings view; its sentences, like "Start the game once...", are in modman.py TEXT)
     public const string SettingsTitle = "Settings";                          // the view's title, top left
@@ -145,6 +165,7 @@ internal static class ModsText
 
 internal sealed class ModItem
 {
+    public string Haystack = "";                 // what the search looks in: name, author, description, lower case
     public string Group = "";                                // the unit it is turned on, off, and updated with (gui.py "group")
     public string Id = "", Kind = "", Type = "", Name = "", Version = "", Author = "", Description = "", State = "", Note = "", Installed = "";
     public bool Enabled, Problem;
@@ -207,20 +228,27 @@ internal sealed class ModsView : Panel
     readonly CheckBox master, consoleBox;
     readonly Panel frame;
     readonly ListBox list;
-    readonly Button install, uninstall, open, back, up, down, settingsButton, updateButton, undoButton, notesButton, updateAll;
+    readonly Button install, browse, uninstall, open, back, up, down, settingsButton, updateButton, undoButton, notesButton, updateAll;
     bool showNotes;                              // the box below the list shows the selected mod's release notes
     readonly Label orderLine;
     readonly FlowLayoutPanel optionsPanel;
     readonly Font nameFont, smallFont, tagFont;
-    readonly List<ModItem> items = new List<ModItem>();
+    readonly List<ModItem> items = new List<ModItem>();      // every installed mod
+    readonly List<ModItem> shown = new List<ModItem>();      // the rows of the list: those the search leaves
+    readonly TextBox search;                                 // beside the title: a mod whose name, author, or description holds every word typed
     readonly ToolTip tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 30000 };
     bool settling, busy, on, questAvailable = true, consoleKnown, consoleOn;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+    const int EM_SETCUEBANNER = 0x1501;
 
     public Action<string, bool> Toggle;          // a row's box: the mod's id, on or off
     public Action<bool> Switch;                  // the master switch
     public Action<bool> ConsoleWindow;           // the Console window box (BepInEx.cfg, [Logging.Console] Enabled)
     public Action<string> Settings;              // a BepInEx plugin's id: its Settings view
     public Action InstallFiles, OpenFolder, Back;
+    public Action BrowseList;                    // Mod browser: the mod list (BrowseView)
     public Action<string> Uninstall;             // the selected mod's id (Retubed.cs asks first)
     public Action Selected;                      // tests: a picture of what selecting shows
     public Action<string, string> MoveMod;          // a Quest mod's id, "up" or "down"
@@ -239,7 +267,22 @@ internal sealed class ModsView : Panel
         smallFont = new Font("Segoe UI", 8.5f);
         tagFont = new Font("Segoe UI", 7.5f);
 
-        title = Text_(ModsText.Title, new Font("Segoe UI Semibold", 20f), Ink, Left_, 14, 200, 42);
+        title = Text_(ModsText.Title, new Font("Segoe UI Semibold", 20f), Ink, Left_, 14, 92, 42);
+        search = new TextBox
+        {
+            Font = new Font("Segoe UI", 9.5f), BorderStyle = BorderStyle.FixedSingle, BackColor = Panel_, ForeColor = Ink,
+            MaxLength = 100, Left = S(Left_ + 98), Width = S(170), Top = S(28),
+        };
+        search.HandleCreated += (s, e) => { try { SendMessage(search.Handle, EM_SETCUEBANNER, (IntPtr)1, ModsText.Search); } catch (Exception) { } };
+        search.TextChanged += (s, e) => { if (!settling) Show_(Current != null ? Current.Id : null); };
+        search.KeyDown += (s, e) =>
+        {
+            if (e.KeyCode != Keys.Down || shown.Count == 0) return;
+            e.SuppressKeyPress = e.Handled = true;              // down into the list
+            list.Focus();
+            if (list.SelectedIndex < 0) list.SelectedIndex = 0;
+        };
+        Controls.Add(search);
         master = new CheckBox
         {
             Text = ModsText.Switch, Font = new Font("Segoe UI", 10f), ForeColor = Soft, BackColor = Bg, AutoSize = true,
@@ -275,7 +318,7 @@ internal sealed class ModsView : Panel
         list.MouseDown += (s, e) =>
         {
             int i = list.IndexFromPoint(e.Location);
-            if (i >= 0 && i < items.Count && e.Button == MouseButtons.Left && e.X < S(30)) Flip(items[i]);
+            if (i >= 0 && i < shown.Count && e.Button == MouseButtons.Left && e.X < S(30)) Flip(shown[i]);
         };
         list.SelectedIndexChanged += (s, e) => { ShowDetails(); if (Selected != null && !settling) Selected(); };
         list.KeyDown += (s, e) =>
@@ -314,15 +357,17 @@ internal sealed class ModsView : Panel
         settingsButton.Width = Math.Max(S(54), TextRenderer.MeasureText(ModsText.Settings, smallFont).Width + S(18));
         settingsButton.Left = S(Left_ + Wide) - settingsButton.Width;
         // "Settings" has a letter that hangs below the line, which the arrows' height cuts off
-        settingsButton.Top = S(222); settingsButton.Height = S(25); settingsButton.Padding = new Padding(0, 0, 0, S(2));
+        settingsButton.Top = S(222); settingsButton.Height = S(24);
         // an update: Update or Undo update, and Notes, left of Settings (placed in ShowDetails)
         updateButton = SmallButton(ModsText.Update, Left_ + Wide - 56, "", () => { ModItem it = Current; if (it != null && UpdateMod != null) UpdateMod(it.Id); });
         undoButton = SmallButton(ModsText.UndoUpdate, Left_ + Wide - 56, "", () => { ModItem it = Current; if (it != null && UndoUpdate != null) UndoUpdate(it.Id); });
         notesButton = SmallButton(ModsText.Notes, Left_ + Wide - 56, "", ToggleNotes);
-        foreach (Button b in new[] { updateButton, undoButton, notesButton })
+        // Uninstall: at the right end of that row, for any selected mod
+        uninstall = SmallButton(ModsText.Uninstall, Left_ + Wide - 56, "", () => { ModItem it = Current; if (it != null && Uninstall != null) Uninstall(it.Id); });
+        foreach (Button b in new[] { updateButton, undoButton, notesButton, uninstall, up, down })
         {
             b.Width = Math.Max(S(54), TextRenderer.MeasureText(b.Text, smallFont).Width + S(18));
-            b.Top = S(222); b.Height = S(25); b.Padding = new Padding(0, 0, 0, S(2));
+            b.Top = S(222); b.Height = S(24);
         }
         // Update all: at the top, beside the title, when two or more mods have an update
         updateAll = SmallButton(ModsText.UpdateAll, Left_ + 96, ModsText.UpdateAllTip, () => { if (UpdateEvery != null) UpdateEvery(); });
@@ -345,10 +390,13 @@ internal sealed class ModsView : Panel
         Controls.Add(optionsPanel);
 
         int x = S(Left_);
-        install = MakeButton(ModsText.Install, true, ref x, () => { if (InstallFiles != null) InstallFiles(); });
-        uninstall = MakeButton(ModsText.Uninstall, false, ref x, () => { ModItem it = Current; if (it != null && Uninstall != null) Uninstall(it.Id); });
+        // the bottom row is for the page: where mods come from, the folder, back. What acts on the selected mod is
+        // beside it (Uninstall, Settings, Update, the order buttons)
+        browse = MakeButton(ModsText.BrowseMods, true, ref x, () => { if (BrowseList != null) BrowseList(); });
+        install = MakeButton(ModsText.Install, false, ref x, () => { if (InstallFiles != null) InstallFiles(); });
         open = MakeButton(ModsText.OpenFolder, false, ref x, () => { if (OpenFolder != null) OpenFolder(); });
         back = MakeButton(ModsText.Back, false, ref x, () => { if (Back != null) Back(); });
+        FitButtons(new[] { browse, install, open, back });
         status = Text_("", new Font("Segoe UI", 9f), Dim, Left_ + 1, 402, Wide, 20);
         status.AutoEllipsis = true;
         Show_();
@@ -402,6 +450,23 @@ internal sealed class ModsView : Panel
         return b;
     }
 
+    // the row of buttons in the page's width: as they are when they fit, else closer together and narrower (a large
+    // font, a longer word)
+    void FitButtons(Button[] row)
+    {
+        int gap = S(8);
+        foreach (int[] step in new[] { new[] { 76, 18, 8 }, new[] { 64, 14, 5 } })        // least width, padding, gap
+        {
+            int total = -gap;
+            foreach (Button b in row) total += b.Width + gap;
+            if (total <= S(Wide)) break;
+            gap = S(step[2]);
+            foreach (Button b in row) b.Width = Math.Max(S(step[0]), TextRenderer.MeasureText(b.Text, b.Font).Width + S(step[1]));
+        }
+        int x = S(Left_);
+        foreach (Button b in row) { b.Left = x; x += b.Width + gap; }
+    }
+
     // ------------------------------------------------------------------------------------------------ what it shows
     static T Get<T>(IDictionary d, string key, T fallback)
     {
@@ -417,7 +482,7 @@ internal sealed class ModsView : Panel
         return list;
     }
 
-    public ModItem Current { get { int i = list.SelectedIndex; return i >= 0 && i < items.Count ? items[i] : null; } }
+    public ModItem Current { get { int i = list.SelectedIndex; return i >= 0 && i < shown.Count ? shown[i] : null; } }
     public bool IsBusy { get { return busy; } }
     public int Count { get { return items.Count; } }
 
@@ -479,9 +544,21 @@ internal sealed class ModsView : Panel
                         Why = Get(od, "why", ""), On = Get(od, "on", false), Available = Get(od, "available", true),
                     });
                 }
+            it.Haystack = (it.Name + " " + it.Author + " " + it.Description).ToLowerInvariant();
             items.Add(it);
         }
+        if (select != null && search.Text.Length > 0)
+        {
+            ModItem want = items.Find(i => i.Id == select);
+            if (want != null && !Matches(want)) { settling = true; search.Text = ""; settling = false; }   // the search would hide what was just installed
+        }
         Show_(keep);
+    }
+
+    bool Matches(ModItem it)
+    {
+        string[] words = search.Text.ToLowerInvariant().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+        return Array.TrueForAll(words, w => it.Haystack.Contains(w));
     }
 
     void Show_(string keep = null)
@@ -493,13 +570,19 @@ internal sealed class ModsView : Panel
         consoleBox.Visible = on && consoleKnown;
         consoleBox.Left = master.Left - S(18) - consoleBox.PreferredSize.Width;
         consoleBox.Top = master.Top + (master.PreferredSize.Height - consoleBox.PreferredSize.Height) / 2;
+        // the search box takes the room between the title and the boxes at the right
+        int limit = (on && consoleKnown ? consoleBox.Left : master.Left) - S(14);
+        search.Width = Math.Max(S(80), Math.Min(S(170), limit - search.Left));
+        shown.Clear();
+        foreach (ModItem it in items) if (Matches(it)) shown.Add(it);
         list.BeginUpdate();
         list.Items.Clear();
-        foreach (ModItem it in items) list.Items.Add(it.Name);
+        foreach (ModItem it in shown) list.Items.Add(it.Name);
         list.EndUpdate();
-        int at = keep == null ? -1 : items.FindIndex(i => i.Id == keep);
+        int at = keep == null ? -1 : shown.FindIndex(i => i.Id == keep);
         list.SelectedIndex = at;
-        empty.Visible = items.Count == 0;
+        empty.Text = items.Count == 0 ? ModsText.Empty : ModsText.ListNoMatch;
+        empty.Visible = shown.Count == 0;
         settling = false;
         ShowDetails();
         Enable();
@@ -507,12 +590,17 @@ internal sealed class ModsView : Panel
 
     public bool Select(string id)
     {
-        int at = items.FindIndex(i => i.Id == id);
-        if (at < 0) at = items.FindIndex(i => i.Id.EndsWith(":" + id, StringComparison.OrdinalIgnoreCase));
+        ModItem it = Find(id);
+        if (it == null) return false;
+        if (!shown.Contains(it)) search.Text = "";            // the search hid it
+        int at = shown.IndexOf(it);
         if (at < 0) return false;
         list.SelectedIndex = at;
         return true;
     }
+
+    // tests: text typed into the search box
+    public void SearchFor(string text) { search.Text = text ?? ""; }
 
     public ModItem Find(string id)
     {
@@ -540,7 +628,7 @@ internal sealed class ModsView : Panel
 
     void Enable()
     {
-        list.Enabled = master.Enabled = consoleBox.Enabled = install.Enabled = open.Enabled = back.Enabled = !busy;
+        list.Enabled = search.Enabled = master.Enabled = consoleBox.Enabled = install.Enabled = browse.Enabled = open.Enabled = back.Enabled = !busy;
         uninstall.Enabled = !busy && Current != null;
         ModItem it = Current;
         up.Enabled = !busy && it != null && it.CanUp;
@@ -587,14 +675,18 @@ internal sealed class ModsView : Panel
         bool plugin = it != null && it.Kind == "bepinex" && it.Type == "plugin";
         orderLine.Visible = up.Visible = down.Visible = quest;
         settingsButton.Visible = plugin;
-        // from the right: Settings, then Update or Undo update, then Notes
+        uninstall.Visible = it != null;
+        // from the right: Uninstall, the order buttons or Settings, then Update or Undo update, then Notes
         bool canUpdate = it != null && it.CanUpdate && it.UpdateVersion.Length > 0;
         bool canUndo = it != null && !canUpdate && it.UndoVersion.Length > 0;
         bool hasNotes = it != null && it.UpdateVersion.Length > 0;
         updateButton.Visible = canUpdate;
         undoButton.Visible = canUndo;
         notesButton.Visible = hasNotes;
-        int right = plugin ? settingsButton.Left - S(6) : S(Left_ + Wide);
+        int right = S(Left_ + Wide);
+        if (it != null) { uninstall.Left = right - uninstall.Width; right = uninstall.Left - S(6); }
+        if (quest) { down.Left = right - down.Width; up.Left = down.Left - S(4) - up.Width; right = up.Left - S(6); }
+        if (plugin) { settingsButton.Left = right - settingsButton.Width; right = settingsButton.Left - S(6); }
         foreach (Button b in new[] { canUpdate ? updateButton : canUndo ? undoButton : null, hasNotes ? notesButton : null })
         {
             if (b == null) continue;
@@ -608,7 +700,7 @@ internal sealed class ModsView : Panel
             tip.SetToolTip(notesButton, string.Format(ModsText.NotesTip, it.UpdateVersion));
         }
         if (!hasNotes) showNotes = false;
-        detailHead.Width = quest ? S(Wide - 124) : right - S(Left_ + 1) - S(4);
+        detailHead.Width = Math.Max(S(40), right - S(Left_ + 1) - S(4));
         int top = quest ? 282 : 248, bottom = opts ? 320 : 350;
         details.Bounds = new Rectangle(S(Left_ + 1), S(top), S(Wide - 1), S(bottom - top));
         optionsPanel.Visible = opts;
@@ -698,8 +790,8 @@ internal sealed class ModsView : Panel
     // ------------------------------------------------------------------------------------------------ one row
     void DrawRow(object sender, DrawItemEventArgs e)
     {
-        if (e.Index < 0 || e.Index >= items.Count) return;
-        ModItem it = items[e.Index];
+        if (e.Index < 0 || e.Index >= shown.Count) return;
+        ModItem it = shown[e.Index];
         Graphics g = e.Graphics;
         Rectangle r = e.Bounds;
         bool sel = (e.State & DrawItemState.Selected) != 0;
@@ -1149,5 +1241,405 @@ internal sealed class SettingsView : Panel
         p.Editor.Focus();
         body.ScrollControlIntoView(p.Editor);
         return true;
+    }
+}
+
+// one mod of the mod list, as gui.py `mods browse` gives it ("browse", "items"; recomp/release/modbrowse.py item)
+internal sealed class BrowseItem
+{
+    public string Id = "", Kind = "", Name = "", Author = "", Description = "", License = "", Home = "", Version = "";
+    public string Installed = "";                // the installed version ("" when it is not installed, or has none)
+    public string Action = "";                   // "install", "update", or "" (installed and current, or it cannot be)
+    public string State = "", Why = "", Tested = "";
+    public bool IsInstalled, Problem, Untested;
+    public List<string> Tags = new List<string>(), Needs = new List<string>();
+    public string Haystack = "";                 // what the search looks in: name, author, description, tags, lower case
+}
+
+// The mod list (Mod browser on the Mods page; gui.py mods browse, modbrowse.py): every mod of the project's list
+//   a row      Name  v1.1.0  by author                      state   [BepInEx]
+//              its one-line description
+//   top right  a search box: a mod whose name, author, description, or tags hold every word typed
+//   below      the selected mod: why it cannot be installed (amber), its description, the version installed, what it
+//              needs, the game build it was tested on, its license and tags; Home page opens its GitHub page
+//   buttons    Install (Update for a newer version of an installed mod; Enter too), Refresh, Back (Esc too)
+// Everything it shows is plain text from the list, never read as a page or a link. It changes nothing itself:
+// Retubed.cs runs gui.py (the Action fields) and calls Fill with the result, in place of the Mods page, at its size.
+internal sealed class BrowseView : Panel
+{
+    static readonly Color Bg = Color.FromArgb(43, 43, 43), Panel_ = Color.FromArgb(60, 60, 60), Edge = Color.FromArgb(98, 98, 98);
+    static readonly Color Ink = Color.FromArgb(236, 236, 236), Soft = Color.FromArgb(206, 206, 206), Dim = Color.FromArgb(150, 150, 150);
+    static readonly Color ListBg = Color.FromArgb(34, 34, 34), RowOn = Color.FromArgb(62, 62, 62), Amber = Color.FromArgb(240, 180, 70);
+    static readonly Color Accent = Color.FromArgb(228, 228, 228), AccentOver = Color.White, OnAccent = Color.FromArgb(30, 30, 30);
+    const int Left_ = 32, Wide = 560 - 2 * Left_, RowH = 40, Rows = 4;
+
+    readonly float scale;
+    readonly Label title, message, detailHead, status;
+    readonly TextBox search;
+    readonly Panel frame;
+    readonly ListBox list;
+    readonly RichTextBox details;
+    readonly Button install, refresh, back, home;
+    readonly Font nameFont, smallFont, tagFont;
+    readonly List<BrowseItem> all = new List<BrowseItem>(), shown = new List<BrowseItem>();
+    readonly ToolTip tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 30000 };
+    bool busy, running, settling;
+    string state = "", line = "";
+
+    public Action<string> InstallMod;            // a mod's id: it, and what it needs first, installed
+    public Action<string> OpenHome;              // the selected mod's home page (an https address on github.com)
+    public Action RefreshList, Back;
+    public Action Selected;                      // tests: a picture of what selecting shows
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+    const int EM_SETCUEBANNER = 0x1501;
+
+    public BrowseView(float scale)
+    {
+        this.scale = scale;
+        BackColor = Bg;
+        ForeColor = Ink;
+        nameFont = new Font("Segoe UI", 9.5f);
+        smallFont = new Font("Segoe UI", 8.5f);
+        tagFont = new Font("Segoe UI", 7.5f);
+
+        title = Text_(ModsText.ListTitle, new Font("Segoe UI Semibold", 20f), Ink, Left_, 14, 240, 42);
+        search = new TextBox
+        {
+            Font = new Font("Segoe UI", 9.5f), BorderStyle = BorderStyle.FixedSingle, BackColor = Panel_, ForeColor = Ink,
+            MaxLength = 100, Width = S(200), Top = S(28),
+        };
+        search.Left = S(Left_ + Wide) - search.Width;
+        search.HandleCreated += (s, e) => { try { SendMessage(search.Handle, EM_SETCUEBANNER, (IntPtr)1, ModsText.Search); } catch (Exception) { } };
+        search.TextChanged += (s, e) => { if (!settling) Show_(CurrentId); };
+        search.KeyDown += (s, e) =>
+        {
+            if (e.KeyCode != Keys.Down || shown.Count == 0) return;
+            e.SuppressKeyPress = e.Handled = true;              // down into the list
+            list.Focus();
+            if (list.SelectedIndex < 0) list.SelectedIndex = 0;
+        };
+        Controls.Add(search);
+
+        // the list: rows of two lines in a thin frame; a message in its place when there is nothing to list
+        frame = new Panel { BackColor = Edge, Bounds = new Rectangle(S(Left_), S(62), S(Wide), S(RowH * Rows + 2)), Padding = new Padding(1) };
+        list = new ListBox
+        {
+            Font = nameFont, DrawMode = DrawMode.OwnerDrawFixed, BorderStyle = BorderStyle.None, BackColor = ListBg,
+            ForeColor = Ink, Dock = DockStyle.Fill, IntegralHeight = false,
+        };
+        list.ItemHeight = Math.Min(255, S(RowH));
+        list.DrawItem += DrawRow;
+        list.SelectedIndexChanged += (s, e) => { ShowDetails(); if (!settling && Selected != null) Selected(); };
+        frame.Controls.Add(list);
+        message = new Label
+        {
+            Font = new Font("Segoe UI", 9.5f), ForeColor = Dim, BackColor = ListBg, TextAlign = ContentAlignment.MiddleCenter,
+            Dock = DockStyle.Fill, UseMnemonic = false, Visible = false, Padding = new Padding(S(24), 0, S(24), 0),
+        };
+        frame.Controls.Add(message);
+        message.BringToFront();
+        Controls.Add(frame);
+
+        // below the list: who made the selected mod (Home page at the right), then everything about it, scrolling
+        detailHead = Text_("", smallFont, Dim, Left_ + 1, 232, Wide, 18);
+        detailHead.AutoEllipsis = true;
+        home = new Button
+        {
+            Text = ModsText.HomePage, FlatStyle = FlatStyle.Flat, Font = smallFont, Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
+            BackColor = Panel_, ForeColor = Ink, Visible = false, Top = S(228), Height = S(24),
+        };
+        home.Width = Math.Max(S(54), TextRenderer.MeasureText(ModsText.HomePage, smallFont).Width + S(18));
+        home.Left = S(Left_ + Wide) - home.Width;
+        home.FlatAppearance.BorderColor = Edge;
+        home.FlatAppearance.MouseOverBackColor = Color.FromArgb(76, 76, 76);
+        home.FlatAppearance.MouseDownBackColor = Color.FromArgb(50, 50, 50);
+        home.Click += (s, e) => { BrowseItem it = Current; if (!busy && it != null && SafeHome(it.Home) && OpenHome != null) OpenHome(it.Home); };
+        Controls.Add(home);
+        details = new RichTextBox
+        {
+            ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Bg, ForeColor = Soft, Font = new Font("Segoe UI", 9f),
+            ScrollBars = RichTextBoxScrollBars.Vertical, DetectUrls = false, TabStop = false, WordWrap = true,
+            Bounds = new Rectangle(S(Left_ + 1), S(256), S(Wide - 1), S(94)), Cursor = Cursors.Default,
+        };
+        Controls.Add(details);
+
+        int x = S(Left_);
+        install = MakeButton(ModsText.InstallMod, true, ref x, DoInstall);
+        int w = Math.Max(install.Width, TextRenderer.MeasureText(ModsText.Update, install.Font).Width + S(22));   // Install or Update
+        x += w - install.Width;
+        install.Width = w;
+        refresh = MakeButton(ModsText.Refresh, false, ref x, () => { if (RefreshList != null) RefreshList(); });
+        back = MakeButton(ModsText.Back, false, ref x, () => { if (Back != null) Back(); });
+        status = Text_("", new Font("Segoe UI", 9f), Dim, Left_ + 1, 402, Wide, 20);
+        status.AutoEllipsis = true;
+        Show_(null);
+    }
+
+    int S(float v) { return (int)Math.Round(v * scale); }
+
+    Label Text_(string text, Font font, Color color, int x, int y, int w, int h)
+    {
+        var l = new Label
+        {
+            Text = text, Font = font, ForeColor = color, BackColor = Bg, AutoSize = false, UseMnemonic = false,
+            Bounds = new Rectangle(S(x), S(y), S(w), S(h)),
+        };
+        Controls.Add(l);
+        return l;
+    }
+
+    Button MakeButton(string text, bool primary, ref int x, Action act)
+    {
+        var b = new Button
+        {
+            Text = text, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI Semibold", 10f), Height = S(38), Top = S(356),
+            Cursor = Cursors.Hand, UseVisualStyleBackColor = false, BackColor = primary ? Accent : Panel_, ForeColor = primary ? OnAccent : Ink,
+        };
+        b.Width = Math.Max(S(84), TextRenderer.MeasureText(text, b.Font).Width + S(22));
+        b.Left = x;
+        x += b.Width + S(8);
+        b.FlatAppearance.BorderSize = primary ? 0 : 1;
+        b.FlatAppearance.BorderColor = Edge;
+        b.FlatAppearance.MouseOverBackColor = primary ? AccentOver : Color.FromArgb(76, 76, 76);
+        b.FlatAppearance.MouseDownBackColor = primary ? Accent : Color.FromArgb(50, 50, 50);
+        b.Click += (s, e) => { if (!busy) act(); };
+        Controls.Add(b);
+        return b;
+    }
+
+    static T Get<T>(IDictionary d, string key, T fallback)
+    {
+        if (d == null || !d.Contains(key) || d[key] == null) return fallback;
+        try { return (T)Convert.ChangeType(d[key], typeof(T)); } catch (Exception) { return fallback; }
+    }
+
+    static List<string> Strings(IDictionary d, string key)
+    {
+        var list = new List<string>();
+        var e = d != null && d.Contains(key) ? d[key] as IEnumerable : null;
+        if (e != null && !(d[key] is string)) foreach (object o in e) if (o != null) list.Add(o.ToString());
+        return list;
+    }
+
+    // a home page opened only when it is an https address on github.com (gui.py sends no other; checked again here)
+    public static bool SafeHome(string url)
+    {
+        Uri u;
+        return !string.IsNullOrEmpty(url) && Uri.TryCreate(url, UriKind.Absolute, out u) && u.Scheme == Uri.UriSchemeHttps
+               && string.Equals(u.Host, "github.com", StringComparison.OrdinalIgnoreCase) && u.UserInfo.Length == 0 && u.IsDefaultPort;
+    }
+
+    public BrowseItem Current { get { int i = list.SelectedIndex; return i >= 0 && i < shown.Count ? shown[i] : null; } }
+    string CurrentId { get { BrowseItem it = Current; return it != null ? it.Id : null; } }
+    public bool IsBusy { get { return busy; } }
+    public int Count { get { return all.Count; } }
+
+    // what the line under the buttons says about the list itself: the game is running (Install is refused then)
+    public string Note { get { return running && (state == "ok" || state == "empty") ? line : ""; } }
+
+    public BrowseItem Find(string id)
+    {
+        return all.Find(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // the result of gui.py mods browse (or mods browse install): its "browse" block. The selection stays on the same
+    // mod; select: another mod's id to select instead. Without a "browse" block the list stays as it was.
+    public void Fill(IDictionary res, string select = null)
+    {
+        string keep = select ?? CurrentId;
+        IDictionary b = res != null && res.Contains("browse") ? res["browse"] as IDictionary : null;
+        if (b == null) { Show_(keep); return; }
+        state = Get(b, "state", "");
+        line = Get(b, "line", "");
+        running = Get(b, "running", false);
+        all.Clear();
+        var items = b.Contains("items") ? b["items"] as IEnumerable : null;
+        if (items != null)
+            foreach (object o in items)
+            {
+                var d = o as IDictionary;
+                if (d == null) continue;
+                var it = new BrowseItem
+                {
+                    Id = Get(d, "id", ""), Kind = Get(d, "kind", ""), Name = Get(d, "name", ""), Author = Get(d, "author", ""),
+                    Description = Get(d, "description", ""), License = Get(d, "license", ""), Home = Get(d, "home", ""),
+                    Version = Get(d, "version", ""), Installed = Get(d, "installed", ""), Action = Get(d, "action", ""),
+                    State = Get(d, "state", ""), Why = Get(d, "why", ""), Tested = Get(d, "tested", ""),
+                    Problem = Get(d, "problem", false), Untested = Get(d, "untested", false),
+                    IsInstalled = d.Contains("row") && d["row"] != null, Tags = Strings(d, "tags"), Needs = Strings(d, "needs"),
+                };
+                it.Haystack = (it.Name + "\n" + it.Author + "\n" + it.Description + "\n" + string.Join(" ", it.Tags.ToArray())).ToLowerInvariant();
+                all.Add(it);
+            }
+        Show_(keep);
+    }
+
+    void Show_(string keep)
+    {
+        settling = true;
+        shown.Clear();
+        string[] words = search.Text.ToLowerInvariant().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+        foreach (BrowseItem it in all)
+            if (Array.TrueForAll(words, w => it.Haystack.Contains(w))) shown.Add(it);
+        list.BeginUpdate();
+        list.Items.Clear();
+        foreach (BrowseItem it in shown) list.Items.Add(it.Name);
+        list.EndUpdate();
+        list.SelectedIndex = keep == null ? -1 : shown.FindIndex(i => i.Id == keep);
+        // in the list's place: why there is no list, or that the search left none
+        string msg = state.Length > 0 && state != "ok" && state != "empty" ? (line.Length > 0 ? line : ModsText.Failed)
+                   : state.Length > 0 && all.Count == 0 ? ModsText.ListEmpty
+                   : all.Count > 0 && shown.Count == 0 ? ModsText.ListNoMatch : "";
+        message.Text = msg;
+        message.Visible = msg.Length > 0;
+        settling = false;
+        ShowDetails();
+    }
+
+    public bool Select(string id)
+    {
+        int at = shown.FindIndex(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (at < 0 && Find(id) != null && search.Text.Length > 0)
+        {
+            search.Text = "";                    // the search hid it
+            at = shown.FindIndex(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
+        }
+        if (at < 0) return false;
+        list.SelectedIndex = at;
+        return true;
+    }
+
+    // tests: text typed into the search box
+    public void SearchFor(string text) { search.Text = text ?? ""; }
+
+    public void Busy(bool now, string text = null)
+    {
+        busy = now;
+        if (text != null) Say(text);
+        Enable();
+        list.Invalidate();
+    }
+
+    // the line under the buttons: always one line (several: the first, and how many more, all of them in its tooltip)
+    public void Say(string text, string summary = null)
+    {
+        var lines = new List<string>();
+        foreach (string l in (text ?? "").Split('\n')) if (l.Trim().Length > 0) lines.Add(l.Trim());
+        status.Text = summary ?? (lines.Count == 0 ? "" : lines.Count == 1 ? lines[0] : string.Format(ModsText.StatusMore, lines[0], lines.Count - 1));
+        tip.SetToolTip(status, lines.Count > 1 || summary != null ? string.Join("\n", lines.ToArray()) : "");
+    }
+
+    void Enable()
+    {
+        BrowseItem it = Current;
+        bool can = !busy && !running && it != null && it.Action.Length > 0;
+        install.Text = it != null && it.Action == "update" ? ModsText.Update : ModsText.InstallMod;
+        install.Enabled = can;
+        install.BackColor = can ? Accent : Panel_;           // an Install that cannot be pressed does not look like one
+        list.Enabled = search.Enabled = refresh.Enabled = back.Enabled = home.Enabled = !busy;
+    }
+
+    void DoInstall()
+    {
+        BrowseItem it = Current;
+        if (busy || running || it == null || it.Action.Length == 0 || InstallMod == null) return;
+        InstallMod(it.Id);
+    }
+
+    // Enter installs the selected mod (from the list or the search box), Esc goes back
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (Visible && keyData == Keys.Escape)
+        {
+            if (!busy && Back != null) Back();
+            return true;
+        }
+        if (Visible && keyData == Keys.Enter && (list.Focused || search.Focused))
+        {
+            DoInstall();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    static string Names(List<string> names)
+    {
+        if (names.Count <= 2) return string.Join(ModsText.And, names.ToArray());
+        return string.Join(ModsText.ListComma, names.GetRange(0, names.Count - 1).ToArray()) + ModsText.ListLast + names[names.Count - 1];
+    }
+
+    void ShowDetails()
+    {
+        BrowseItem it = Current;
+        home.Visible = it != null && SafeHome(it.Home);
+        tip.SetToolTip(home, it != null ? it.Home : "");
+        detailHead.Width = (home.Visible ? home.Left - S(6) : S(Left_ + Wide)) - S(Left_ + 1);
+        details.Clear();
+        Enable();
+        if (it == null)
+        {
+            detailHead.Text = "";
+            return;
+        }
+        detailHead.Text = it.Author.Length > 0 ? string.Format(ModsText.By, it.Author) : "";
+        // a line each, nothing cut off (the box scrolls): why it cannot be installed, what it is, the version here,
+        // what it needs, the game build it was tested on, its license and tags
+        if (it.Why.Length > 0) Write(it.Why, Amber);
+        if (it.Description.Length > 0) Write(it.Description, Soft);
+        if (it.IsInstalled && it.Installed.Length > 0) Write(string.Format(ModsText.InstalledVersion, it.Installed), Ink);
+        if (it.Needs.Count > 0) Write(string.Format(ModsText.Needs, Names(it.Needs)), Soft);
+        if (it.Tested.Length > 0) Write(it.Tested, it.Untested ? Amber : Dim);
+        if (it.License.Length > 0) Write(string.Format(ModsText.License, it.License), Dim);
+        if (it.Tags.Count > 0) Write(string.Format(ModsText.Tags, string.Join(ModsText.ListComma, it.Tags.ToArray())), Dim);
+        details.SelectionStart = 0;
+        details.ScrollToCaret();
+    }
+
+    void Write(string text, Color color)
+    {
+        if (details.TextLength > 0) details.AppendText("\n");
+        details.SelectionStart = details.TextLength;
+        details.SelectionLength = 0;
+        details.SelectionColor = color;
+        details.AppendText(text);
+        details.SelectionColor = details.ForeColor;
+    }
+
+    // ------------------------------------------------------------------------------------------------ one row
+    void DrawRow(object sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= shown.Count) return;
+        BrowseItem it = shown[e.Index];
+        Graphics g = e.Graphics;
+        Rectangle r = e.Bounds;
+        bool sel = (e.State & DrawItemState.Selected) != 0;
+        using (var b = new SolidBrush(sel ? RowOn : ListBg)) g.FillRectangle(b, r);
+        var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
+        int half = r.Height / 2;
+        var top = new Rectangle(r.X, r.Y + S(2), r.Width, half - S(1));
+        var low = new Rectangle(r.X, r.Y + half - S(1), r.Width, half - S(2));
+        // the kind, a small label at the right of the first line
+        string kind = it.Kind == "h3mod" ? ModsText.TagQuest : ModsText.TagBepInEx;
+        Size ks = TextRenderer.MeasureText(kind, tagFont);
+        var tag = new Rectangle(r.Right - S(8) - ks.Width - S(6), top.Y + (top.Height - S(16)) / 2, ks.Width + S(6), S(16));
+        using (var p = new Pen(Edge, 1f)) g.DrawRectangle(p, tag);
+        TextRenderer.DrawText(g, kind, tagFont, tag, Dim, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+        // the state before it: installed, an update, or why it cannot be installed (amber)
+        int stateRight = tag.Left - S(10), stateW = 0;
+        if (it.State.Length > 0)
+        {
+            stateW = Math.Min(S(190), TextRenderer.MeasureText(it.State, smallFont).Width + S(2));
+            Color c = it.Problem ? Amber : it.Action == "update" ? Soft : Dim;
+            TextRenderer.DrawText(g, it.State, smallFont, new Rectangle(stateRight - stateW, top.Y, stateW, top.Height), c, flags | TextFormatFlags.Right);
+        }
+        // the name, its version and author; the description below, the row's whole width
+        int x = r.X + S(12), right = stateRight - stateW - S(10);
+        string ver = string.Format(ModsText.Version, it.Version) + (it.Author.Length > 0 ? "  " + string.Format(ModsText.By, it.Author) : "");
+        int nw = Math.Min(TextRenderer.MeasureText(it.Name, nameFont).Width, Math.Max(S(40), right - x));   // the name first: version and author take what is left
+        TextRenderer.DrawText(g, it.Name, nameFont, new Rectangle(x, top.Y, nw, top.Height), Ink, flags);
+        TextRenderer.DrawText(g, ver, smallFont, new Rectangle(x + nw + S(4), top.Y, Math.Max(0, right - x - nw - S(4)), top.Height), Dim, flags);
+        TextRenderer.DrawText(g, it.Description, smallFont, new Rectangle(x, low.Y, Math.Max(0, r.Right - S(8) - x), low.Height), Dim, flags);
     }
 }

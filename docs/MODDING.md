@@ -145,7 +145,7 @@ dotnet build -c Release
 
 ### Installing and testing it
 
-1. Open the Mods page. Drop `HubHello.dll` on it, or press **Install...**.
+1. Open the Mods page. Drop `HubHello.dll` on it, or press **Install from PC**.
 2. Press **Play** and go to the Hub.
 3. Look for `Hub Hello loaded.` and `The Hub is loaded:` in `recompdata\mods\BepInEx\LogOutput.log`. The second
    line ends with the Hub scene's name, a long ID.
@@ -677,6 +677,13 @@ with `ok`, `problems`, and `warnings`, and the clashes between mods under `confl
 ```text
 The inventory icon of Mod_MyItem stays blank. The mod names a picture it does not have. This happens on the Quest too.
 ```
+
+## Getting on the mod list
+
+The Mods page's **Mod browser** lists the mods in [RETUBED-Mods](https://github.com/TimBuckrue/RETUBED-Mods), and
+players install them from there with a click. To get yours on it, release it on your own GitHub repository, then add an
+entry by pull request or with the repository's Submit a mod form. The entry pins your file by size and SHA-256. To
+update, add the new version to your entry. The repository's README has the format and the checks.
 
 ## Not supported
 

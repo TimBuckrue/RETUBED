@@ -62,6 +62,13 @@ namespace PortTest
     // Stopped (impulses cleared, the controllers' haptics stopped): StopHaptics, the application paused, quitting, and a
     // headset menu taking the input (RecompFocusPause holds the game: the runtime ignores haptics then anyway).
     //   -pcvr-haptic-clips off   the old fixed pulse per clip
+    //   -pcvr-haptic-clips on    the clips played from their envelopes, also where the default is the fixed pulse
+    // Under Wine or Proton (#579, RecompWine) a PlayStation VR2 Sense controller (the Touch profile on a PlayStation VR2
+    // system, as RenderFor names it) gets the old fixed pulse by default. On a player's PSVR2 under Proton the held gun
+    // and hands drifted after each shot's vibration (the shot clip: full strength for 0.32 s) and then came back. The
+    // fixed pulse cured it, the same vibration with fewer impulses did not. Decided every half second from the hands'
+    // controllers (DecideWine): while it holds the game's hooks are unset, exactly as with -pcvr-haptic-clips off.
+    // Windows, and other controllers under Wine, are unchanged.
     public sealed class RecompHapticClips : MonoBehaviour
     {
         public const string Switch = "-pcvr-haptic-clips", RenderSwitch = "-pcvr-haptic-render", UpdateSwitch = "-pcvr-haptic-update";
@@ -159,10 +166,58 @@ namespace PortTest
         public static int FramesSent { get; private set; }
 
         /// <summary>-pcvr-haptic-clips off (case-insensitive) turns it off; anything else or nothing: on.</summary>
-        public static bool ParseSwitch(string[] args)
+        public static bool ParseSwitch(string[] args) => ParseClips(args) != ClipsChoice.Off;
+
+        public enum ClipsChoice { Default, On, Off }
+
+        /// <summary>What -pcvr-haptic-clips asks for (the probe sets it).</summary>
+        public static ClipsChoice Requested { get; set; } = ClipsChoice.Default;
+
+        /// <summary>-pcvr-haptic-clips off: Off, any other value: On (as ParseSwitch reads it), no value or no switch: Default.</summary>
+        public static ClipsChoice ParseClips(string[] args)
         {
             string v = ArgValue(args, Switch);
-            return v == null || !string.Equals(v, "off", StringComparison.OrdinalIgnoreCase);
+            if (v == null) return ClipsChoice.Default;
+            return string.Equals(v, "off", StringComparison.OrdinalIgnoreCase) ? ClipsChoice.Off : ClipsChoice.On;
+        }
+
+        // ---- under Wine or Proton (#579): a PlayStation VR2 Sense controller gets the fixed pulse unless a value is given
+
+        /// <summary>Whether the fixed pulse is used: off asked for, or nothing asked for under Wine with a Sense controller.</summary>
+        public static bool FixedPulseFor(ClipsChoice requested, bool wine, bool senseController) =>
+            requested == ClipsChoice.Off || (requested == ClipsChoice.Default && wine && senseController);
+
+        /// <summary>The Wine default holds now: the game's hooks are unset, the game sends its fixed pulse.</summary>
+        public static bool WineFixedPulse { get; private set; }
+
+        static bool hookable;
+        static float nextWinePoll;
+
+        /// <summary>A hand's controller is a PlayStation VR2 Sense (the Touch profile on a PlayStation VR2 system).</summary>
+        public static bool SenseController(int h)
+        {
+            var p = h == 0 ? ControllerProfiles.LeftProfile : ControllerProfiles.RightProfile;
+            return IsTouchFamily(p) && (RecompSenseThumb.SenseSystem || RecompSenseThumb.SwitchMode == RecompSenseThumb.Mode.On);
+        }
+
+        /// <summary>Under Wine with no -pcvr-haptic-clips value: the hooks unset while a hand holds a Sense controller, set
+        /// again when none does. Hands not seen yet change nothing. Elsewhere the hooks stay as Install set them. Public for
+        /// the probe.</summary>
+        public static void DecideWine()
+        {
+            if (!hookable) return;
+            bool want = false;
+            if (Enabled && Requested == ClipsChoice.Default && RecompWine.Running)
+            {
+                if (ControllerProfiles.LeftProfile == ControllerProfiles.Profile.Unknown && ControllerProfiles.RightProfile == ControllerProfiles.Profile.Unknown) return;
+                want = FixedPulseFor(Requested, true, SenseController(0) || SenseController(1));
+            }
+            if (want == WineFixedPulse) return;
+            WineFixedPulse = want;
+            if (want && PlayingHands > 0) StopAll();
+            Hook(!want);
+            Debug.Log(want ? $"[Recomp] haptic clips: PlayStation VR2 Sense under Wine {RecompWine.Version}: a fixed pulse per clip ({Switch} on: from their envelopes)"
+                : "[Recomp] haptic clips: played from their envelopes again (no PlayStation VR2 Sense controller under Wine)");
         }
 
         /// <summary>-pcvr-haptic-render amplitude|frequency|pcm; anything else or nothing: Auto (per controller).</summary>
@@ -238,15 +293,20 @@ namespace PortTest
             if (instance != null) return;
             var args = Environment.GetCommandLineArgs();
             Enabled = ParseSwitch(args);
+            Requested = ParseClips(args);
             Mode = ParseRender(args);
             Updates = ParseUpdate(args);
             var go = new GameObject("Recomp.HapticClips");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<RecompHapticClips>();
             if (Enabled) Hook(true);
+            hookable = Hooked;
             Debug.Log(!Enabled ? $"[Recomp] haptic clips: off ({Switch} off): a fixed pulse per clip"
                 : Hooked ? $"[Recomp] haptic clips: played from their envelopes; render {(Mode == RenderMode.Auto ? "per controller (frequency on Quest Touch controllers, amplitude on others; each hand's choice logged when its controller is seen)" : Mode.ToString().ToLowerInvariant() + " (" + RenderSwitch + ")")}, updates {Updates.ToString().ToLowerInvariant()} ({Switch} off: a fixed pulse)"
                 : "[Recomp] haptic clips: this game build has no clip hook (#571); a fixed pulse per clip");
+            if (Enabled && Hooked && RecompWine.Running)
+                Debug.Log(Requested == ClipsChoice.On ? $"[Recomp] haptic clips: under Wine {RecompWine.Version}: from their envelopes on every controller ({Switch} on)"
+                    : $"[Recomp] haptic clips: under Wine {RecompWine.Version}: a fixed pulse per clip on PlayStation VR2 Sense controllers, from their envelopes on others ({Switch} on: on every controller)");
             Debug.Log("[Recomp] haptic clips: " + RuntimeReport());
         }
 
@@ -561,6 +621,12 @@ namespace PortTest
                 nextChoicePoll = Time.unscaledTime + 0.5f;
                 RenderFor(0);
                 RenderFor(1);
+            }
+            // under Wine only (#579): the fixed pulse while a hand holds a PlayStation VR2 Sense controller
+            if (hookable && RecompWine.Running && Time.unscaledTime >= nextWinePoll)
+            {
+                nextWinePoll = Time.unscaledTime + 0.5f;
+                DecideWine();
             }
             if (TestClock == null) Step(Now, Time.unscaledDeltaTime);
         }

@@ -269,7 +269,7 @@ def recover_jobs(c, n_groups, free_bytes):
     return max(1, min(n_groups, by_mem, by_cpu))
 
 
-def recover_run(c):
+def recover_once(c):
     r = SUPPORTED['rewind']
     exe = rewind_exe(c)
     runs, src, asm_dir, stubs = c.p('recover', 'runs'), c.p('recover', 'src'), c.p('recover', 'assemblies'), c.p('recover', 'stubs')
@@ -343,9 +343,96 @@ def recover_run(c):
         if i == 0:
             for n in r['stubs']:
                 shutil.copy2(os.path.join(out, 'assemblies', n + '.dll'), stubs)
+        keep_unemitted(out)
         if not c.a.keep_runs:
             shutil.rmtree(out)
     return {'rewind': r['version'], 'jobs': jobs, 'runs': metrics, 'output': recover_out(c)}
+
+
+UNEMITTED = '.unemitted.tsv'     # <work>/recover/runs/gNN.unemitted.tsv, beside gNN.log
+
+
+def keep_unemitted(out):
+    """The rows of Rewind's recovery-report.tsv for the methods it left as stubs ('not emitted': method name and
+    reason, no code), kept beside the run's log when the run folder goes. Issue 8: a PC whose run log said 3 stubs
+    where every PC of ours says 1, and which methods they were and why is in this report alone. Returns the count."""
+    rows = []
+    try:
+        with open(os.path.join(out, 'recovery-report.tsv'), encoding='utf-8', errors='replace') as f:
+            rows = [ln.rstrip('\r\n') for ln in f if 'not emitted' in ln.split('\t', 1)[0]]
+    except OSError:
+        return 0
+    with open(out + UNEMITTED, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(''.join(ln + '\n' for ln in rows))
+    return len(rows)
+
+
+RECOVER_FILES = 'files.tsv'      # in <work>/recover, beside src/: what a PC whose result differs recovered
+
+
+def recover_reference(c):
+    """What the recover stage writes for the supported build (supported.json game.recover_output), or None: no
+    reference is pinned, or the APK is another build."""
+    if (c.m.stage('verify') or {}).get('build') == 'unsupported':
+        return None
+    return SUPPORTED['game'].get('recover_output') or None
+
+
+def recover_listing(c):
+    """Names, sizes and hashes of what this PC recovered (no code): which files differ from the reference is read
+    from it. The logs zip takes it."""
+    rows = ['path\tbytes\tsha256']
+    for d in ('src', 'assemblies', 'stubs'):
+        root = c.p('recover', d)
+        for dp, dns, fns in os.walk(root):
+            dns.sort()
+            for fn in sorted(fns):
+                p = os.path.join(dp, fn)
+                rel = os.path.relpath(p, root).replace(os.sep, '/')
+                rows.append(f'{d}/{rel}\t{os.path.getsize(p)}\t{file_sha256(p)[:16]}')
+    with open(c.p('recover', RECOVER_FILES), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(rows) + '\n')
+    return len(rows) - 1
+
+
+def recover_run(c):
+    """Rewind's source for one APK is the same on every PC we have seen it made on, and the repairs are written for
+    exactly that text. A PC that recovers something else (issue 8: one constructor call more, and the repair stage
+    stopped at patch 099 on every retry because the stage was up to date) gets a second run. When that differs too
+    the conversion goes on (the difference may be in a file no repair touches) with the listing written."""
+    rec = recover_once(c)
+    ref = recover_reference(c)
+    listing = c.p('recover', RECOVER_FILES)
+    if not ref:
+        return rec
+    if rec['output'] != ref:
+        first = rec['output']
+        log('recover: this is not the code this game build gives on other PCs. Running it once more')
+        for n in os.listdir(c.p('recover', 'runs')):       # the first run's own words are kept for the report
+            m = re.fullmatch(r'(g\d+)(\.log|\.unemitted\.tsv)', n)
+            if m:
+                shutil.copyfile(c.p('recover', 'runs', n), c.p('recover', 'runs', m[1] + '.first' + m[2]))
+        rec = recover_once(c)
+        rec['first_output'] = first
+    rec['reference'] = 'same' if rec['output'] == ref else 'differs'
+    if rec['reference'] == 'differs':
+        n = recover_listing(c)
+        again = 'the same result twice' if rec.get('first_output') == rec['output'] else 'two different results'
+        log(f'recover: DIFFERS from the reference ({again}). The repairs are made for the reference, so a later stage '
+            f'may stop. {n} files listed in {listing}')
+    else:
+        if rec.get('first_output'):
+            log('recover: the second run gave the reference')
+        if os.path.isfile(listing):
+            os.remove(listing)
+    return rec
+
+
+def recover_again(c, rec):
+    """An up-to-date recover stage that is run again all the same: its result is not the reference and no second run
+    has been made for it yet (a record from before the check, or from before the reference was pinned)."""
+    ref = recover_reference(c)
+    return bool(ref) and rec.get('output') != ref and rec.get('reference') != 'differs'
 
 
 def recover_out(c):
@@ -503,17 +590,28 @@ def patch_run(c):
                 lf.write(f'!! {name} exit {rc}\n'); lf.flush()
                 failed.append(name)
                 if not c.a.keep_going:
-                    raise SystemExit(f'patch {name} failed (exit {rc}); see {c.p("patch", "patch.log")}')
+                    raise SystemExit(f'patch {name} failed (exit {rc}); see {c.p("patch", "patch.log")}' + recover_differs_note(c))
     if effects:
         # before the failures stop the stage: a build move is exactly when patches fail and the record is wanted
         effects.save(c.p('patch', 'effects.json'), SUPPORTED['game']['build'])
         log(f'patch: what each patch changed is in {c.p("patch", "effects.json")}')
     if failed:
-        raise SystemExit(f'{len(failed)} patches failed: {", ".join(failed)}; see {c.p("patch", "patch.log")}')
+        raise SystemExit(f'{len(failed)} patches failed: {", ".join(failed)}; see {c.p("patch", "patch.log")}' + recover_differs_note(c))
     slow = sorted(times.items(), key=lambda kv: -kv[1])[:8]
     d, n, size = tree_digest(tree)
     log(f'patch: done, {n} files; slowest: ' + ', '.join(f'{k} {v}s' for k, v in slow))
     return {'patches': len(plist), 'patch_seconds': times, 'files': n, 'output': d}
+
+
+def recover_differs_note(c):
+    """the end of a failed patch's message when the code this PC recovered is not the reference (RECOVER_DIFFERS is
+    what rl_build.py looks for)"""
+    if (c.m.stage('recover') or {}).get('reference') != 'differs':
+        return ''
+    return f'. {RECOVER_DIFFERS} (see {c.p("recover", RECOVER_FILES)})'
+
+
+RECOVER_DIFFERS = 'The game code recovered on this PC differs from the reference'
 
 
 def patch_out(c):
@@ -1199,13 +1297,17 @@ def main():
                     same = content_current(c, rec) if s == 'content' else out_f(c) == rec['output']
                 except (OSError, KeyError, TypeError):
                     same = False
+                if same and s == 'recover' and recover_again(c, rec):
+                    same = False
+                    log('recover: the code recovered earlier is not what this game build gives on other PCs')
                 if same:
-                    log(f'{s}: up to date')
+                    log(f'{s}: up to date' + (' (differs from the reference)' if s == 'recover' and rec.get('reference') == 'differs' else ''))
                     if s == BESIDE_AFTER and content_beside_wanted(c, wanted, force):
                         log('content: started beside the code stages')
                         beside = ContentBeside(c)
                     continue
-                log(f'{s}: output changed on disk, running again')
+                if not (s == 'recover' and recover_again(c, rec)):
+                    log(f'{s}: output changed on disk, running again')
             c.m.drop_from(STAGES[STAGES.index(s):])
             t0 = time.time()
             log(f'{s}: running')

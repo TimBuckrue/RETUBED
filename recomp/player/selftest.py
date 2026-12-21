@@ -128,6 +128,10 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
              with each (pictures and porttest_lightlimits_table.txt in the report)  "lightlimits: 5 passed, 0 failed"
   lightlimitsoff  the same with -pc-light-limits: the desktop limits at start, the same pictures and table
                                                                              "lightlimits: 5 passed, 0 failed"
+  vismesh    Hub: URP's post-processing kept off the runtime's lens mesh (port/REPAIRS.md #578): the switch, URP's
+             gate where the code expects it, the flag off from boot, a set and read round trip, the lens mesh passes
+             of the uber post and final post shaders in the build, no eye line without a headset
+                                                                             "vismesh: 6 passed, 0 failed"
   mods       on request only (--only mods): BepInEx as RETUBED starts it with mods on (winhttp.dll beside the game
              program of a test copy of its own, <folder>_selftest_mods; BepInEx outside it, <report>/mods/BepInEx, with
              core from --mods and the test plugin --mod-plugin, recomp/player/modtest/ModTest.cs built by
@@ -236,6 +240,7 @@ PROBES = {   # name: (scene ref or None, extra flags, seconds, timeout, summary 
                                     '-porttest-muzzlelight-picture', PICTURES], 300, 600, r'\[PortTest\] muzzlelight: (\d+) passed, (\d+) failed'),
     'lightlimits': (HUB, ['-porttest-lightlimits'], 60, 240, r'\[PortTest\] lightlimits: (\d+) passed, (\d+) failed'),
     'lightlimitsoff': (HUB, ['-porttest-lightlimits', '-pc-light-limits'], 60, 240, r'\[PortTest\] lightlimits: (\d+) passed, (\d+) failed'),
+    'vismesh': (HUB, ['-porttest-vismesh'], 45, 200, r'\[PortTest\] vismesh: (\d+) passed, (\d+) failed'),
     'facility': (HUB, ['-porttest-facility'], 150, 300, r'\[PortTest\] hubmode: (\d+) passed, (\d+) failed'),
     'patrol': (HUB, ['-porttest-facility', '-porttest-facility-mode', 'free', '-porttest-patrol'], 900, 1200,
                r'\[PortTest\] patrol: (\d+) passed, (\d+) failed'),

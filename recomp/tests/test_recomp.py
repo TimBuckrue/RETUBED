@@ -157,7 +157,89 @@ class ConvertTests(TempDir):
             convert.verify_run(c)
         self.assertIn('not the supported build', str(e.exception))
 
+    def recover_ctx(self, verify='v200599'):
+        """a context whose recover stage is a fake: each run writes the next of self.trees into <work>/recover"""
+        work = os.path.join(self.t, 'work')
+        stages = {'verify': {'build': verify}}
+        c = types.SimpleNamespace(p=lambda *parts: os.path.join(work, *parts),
+                                  m=types.SimpleNamespace(stage=lambda s: stages.get(s)))
+        self.runs = 0
+
+        def once(_c):
+            text = self.trees[min(self.runs, len(self.trees) - 1)]
+            self.runs += 1
+            write(c.p('recover', 'src', 'Game', 'A.cs'), text)
+            write(c.p('recover', 'assemblies', 'Game.dll'), 'dll')
+            write(c.p('recover', 'stubs', 'Stub.dll'), 'stub')
+            write(c.p('recover', 'runs', 'g00.log'), f'run {self.runs}')
+            write(c.p('recover', 'runs', 'g00' + convert.UNEMITTED), f'not emitted\tA::M{self.runs}\twhy\n')
+            return {'rewind': 'x', 'output': convert.recover_out(c)}
+        return c, stages, once
+
+    def test_recover_is_checked_against_the_reference(self):
+        from unittest import mock
+        self.trees = ['class A {}']
+        c, stages, once = self.recover_ctx()
+        ref = once(c)['output']
+        game = dict(convert.SUPPORTED['game'], recover_output=ref)
+        with mock.patch.dict(convert.SUPPORTED, {'game': game}), mock.patch.object(convert, 'recover_once', once), \
+                mock.patch.object(convert, 'log', lambda *a: None):
+            # the reference at once: one run, nothing listed
+            self.runs = 0
+            rec = convert.recover_run(c)
+            self.assertEqual((self.runs, rec['reference'], rec.get('first_output')), (1, 'same', None))
+            self.assertFalse(os.path.exists(c.p('recover', 'files.tsv')))
+            self.assertFalse(convert.recover_again(c, rec))
+            # another result first, the reference on the second run
+            self.trees, self.runs = ['class A { int extra; }', 'class A {}'], 0
+            rec = convert.recover_run(c)
+            self.assertEqual((self.runs, rec['reference'], rec['output']), (2, 'same', ref))
+            self.assertNotEqual(rec['first_output'], ref)
+            self.assertEqual(open(c.p('recover', 'runs', 'g00.first.log')).read(), 'run 1')
+            self.assertEqual(open(c.p('recover', 'runs', 'g00.first.unemitted.tsv')).read(), 'not emitted\tA::M1\twhy\n')
+            self.assertFalse(os.path.exists(c.p('recover', 'files.tsv')))
+            # another result twice: the conversion goes on, the files are listed (names, sizes, hashes), and a failed
+            # repair says so
+            self.trees, self.runs = ['class A { int extra; }'], 0
+            rec = convert.recover_run(c)
+            self.assertEqual((self.runs, rec['reference']), (2, 'differs'))
+            rows = open(c.p('recover', 'files.tsv'), encoding='utf-8').read().splitlines()
+            self.assertEqual(rows[0], 'path\tbytes\tsha256')
+            self.assertEqual([r.split('\t')[0] for r in rows[1:]], ['src/Game/A.cs', 'assemblies/Game.dll', 'stubs/Stub.dll'])
+            self.assertNotIn('extra', '\n'.join(rows))
+            self.assertEqual(convert.recover_differs_note(c), '')
+            stages['recover'] = rec
+            self.assertIn(convert.RECOVER_DIFFERS, convert.recover_differs_note(c))
+            self.assertFalse(convert.recover_again(c, rec), 'a second run was made: the next setup does not make a third')
+            # a record from before the check (no 'reference') that is not the reference: run again once
+            self.assertTrue(convert.recover_again(c, {'output': rec['output']}))
+            self.assertFalse(convert.recover_again(c, {'output': ref}))
+            # another build (the check bypassed by the player), or no reference pinned: no check
+            stages['verify'] = {'build': 'unsupported'}
+            self.assertFalse(convert.recover_again(c, {'output': 'other'}))
+            self.runs = 0
+            self.assertNotIn('reference', convert.recover_run(c))
+            self.assertEqual(self.runs, 1)
+        stages['verify'] = {'build': 'v200599'}
+        with mock.patch.dict(convert.SUPPORTED, {'game': {k: v for k, v in game.items() if k != 'recover_output'}}):
+            self.assertFalse(convert.recover_again(c, {'output': 'other'}))
+
+    def test_recover_keeps_the_methods_left_as_stubs(self):
+        out = os.path.join(self.t, 'runs', 'g00')
+        self.assertEqual(convert.keep_unemitted(out), 0)            # no report: nothing written
+        self.assertFalse(os.path.exists(out + convert.UNEMITTED))
+        write(os.path.join(out, 'recovery-report.tsv'),
+              'gaps\tA::B\tlift: not modelled\n'
+              'generic, gaps\tA`1::C\ta reference used as a number\n'
+              'not emitted\tA/<D>d__1::MoveNext\ttry regions could not be laid out\r\n'
+              'generic, not emitted\tA`1::E\twhy\n')
+        self.assertEqual(convert.keep_unemitted(out), 2)
+        self.assertEqual(open(out + convert.UNEMITTED, encoding='utf-8').read(),
+                         'not emitted\tA/<D>d__1::MoveNext\ttry regions could not be laid out\n'
+                         'generic, not emitted\tA`1::E\twhy\n')
+
     def test_supported_pins(self):
+        self.assertEqual(len(convert.SUPPORTED['game']['recover_output']), 64)
         s = convert.SUPPORTED
         self.assertEqual(len(s['game']['apk_sha256']), 64)
         self.assertEqual(len(s['patch']['guided_order']), 16)

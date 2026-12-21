@@ -8,8 +8,18 @@ Back to the [front page](../README.md). Want to make mods? See [Making mods](MOD
 
 - **Open the Mods page.** Press **Mods** at the bottom of the RETUBED window. It lists every mod with its version and anything that stops it from working.
 - **Turn mods on.** Check **Mods on** at the top of the page. The first time, RETUBED downloads BepInEx 5.4.23.6 from its GitHub release page and checks the file. BepInEx is not part of the RETUBED download.
-- **Install mods.** Press **Install...** or drop the files on the Mods page. BepInEx mods come as `.dll` or `.zip` files, Thunderstore packages included. Quest mods come as `.h3mod` or `.hdog` files. A file with the same ID as an installed mod replaces it, whatever its version.
+- **Install mods.** Press **Install from PC** or drop the files on the Mods page. BepInEx mods come as `.dll` or `.zip` files, Thunderstore packages included. Quest mods come as `.h3mod` or `.hdog` files. A file with the same ID as an installed mod replaces it, whatever its version.
 - **Turn mods off.** Uncheck **Mods on**. Every mod stays installed.
+
+## The mod list
+
+**Mod browser** on the Mods page opens the list of mods at [RETUBED-Mods](https://github.com/TimBuckrue/RETUBED-Mods). RETUBED reads it only when you open it or press **Refresh**.
+
+- **Install.** Select a mod and press **Install**, or press Enter. Mods it needs are installed first. A mod you have in an older version shows **Update**.
+- **Search.** Type in the box at the top. It looks in names, authors, descriptions, and tags.
+- **What RETUBED checks.** Each file comes from its author's own GitHub release and must match the size and checksum the list gives. Then it goes through the same checks as **Install from PC**. A mod that needs a newer RETUBED, or a mod that is not on the list, is not installed, and the list says why.
+- **Game builds.** A mod not tested on your game build can still be installed. The list says so.
+- **A person reviews every entry.** A review is not a security audit. Install only mods you trust.
 
 ## Managing mods
 
@@ -27,7 +37,7 @@ Back to the [front page](../README.md). Want to make mods? See [Making mods](MOD
 
 Some BepInEx mods name the GitHub repository they come from. RETUBED looks there for a newer release of them.
 
-- **When it looks.** Only when **Check for updates automatically** is on and mods are on. It looks at most once a day per mod, in the background, and never holds up Play. Offline is fine.
+- **When it looks.** Only when **Check for updates automatically** or **Update mods automatically** is on, and mods are on. It looks at most once a day per mod, in the background, and never holds up Play. Offline is fine.
 - **A newer version.** Its row says so, like `4.3.1 available`. Select the mod and press **Update**. **Notes** shows what is new. **Update all** at the top updates every mod that has one.
 - **Undo.** After an update, **Undo update** puts the version before it back. That version is then not installed by itself again.
 - **Update mods automatically.** A box in **Options**, off by default. With it on, mod updates are installed when RETUBED starts, before you press Play, and the main page lists them. Never while the game runs.

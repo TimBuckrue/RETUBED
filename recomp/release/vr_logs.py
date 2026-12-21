@@ -20,8 +20,14 @@ addresses, account and device numbers (15 to 20 digits, Steam's [U:1:n]), sign-i
 IP addresses (the home network's own addresses stay: they say which device is which). list.txt says what was taken,
 what was left out, and which folders were not found.
 
+Under Wine or Proton (Linux, Steam Deck) SteamVR is the Linux host's own program and writes to the host's Steam folder,
+not to the prefix this program sees as Windows: <Steam>/logs, Steam's folder from STEAM_COMPAT_CLIENT_INSTALL_PATH (set
+for a game started through Steam), else the usual places below HOME (LINUX_STEAM). The host's root is drive Z: there
+(host_path). When such a folder is there it is the SteamVR source, and the Linux user's name goes the way the Windows
+one does (scrub).
+
 RETUBED_VR_LOGS (tests): a folder that stands in for this PC: <it>\\Steam\\logs, <it>\\ProgramData\\Virtual Desktop and
-<it>\\LocalAppData\\Oculus.
+<it>\\LocalAppData\\Oculus. RETUBED_HOST_ROOT (tests): a folder that stands in for drive Z:, the Linux host's root.
 """
 import os
 import re
@@ -65,6 +71,48 @@ def steam_dir():
     return None
 
 
+# Steam's folder below the Linux user's home: the usual one, its two links, and Flatpak's
+LINUX_STEAM = ('.local/share/Steam', '.steam/steam', '.steam/root', '.var/app/com.valvesoftware.Steam/.local/share/Steam')
+HOST_WHERE = 'Steam/logs on the Linux host'
+
+
+def host_path(unix, env=None):
+    """an absolute path of the Linux host as this program sees it under Wine or Proton (the host's root is drive Z:),
+    or None for anything else"""
+    env = os.environ if env is None else env
+    if not isinstance(unix, str) or not unix.startswith('/') or unix.startswith('//') or '\\' in unix:
+        return None
+    parts = [x for x in unix.split('/') if x]
+    if not parts or any(x in ('.', '..') for x in parts):
+        return None
+    return os.path.join(env.get('RETUBED_HOST_ROOT') or 'Z:\\', *parts)
+
+
+def host_home(env=None):
+    """the Linux user's home folder as the host names it (/home/name), or None: HOME, else what Steam's own variables
+    say (their paths start with it)"""
+    env = os.environ if env is None else env
+    for n in ('HOME', 'STEAM_COMPAT_CLIENT_INSTALL_PATH', 'STEAM_COMPAT_DATA_PATH', 'WINEPREFIX'):
+        m = re.match(r'^(/home/[^/\\]+)(/|$)', env.get(n) or '')
+        if m:
+            return m.group(1)
+    return None
+
+
+def host_steam_logs(env=None):
+    """under Wine or Proton: the logs folder of the Linux host's Steam, where SteamVR writes, or None"""
+    env = os.environ if env is None else env
+    places = [env.get('STEAM_COMPAT_CLIENT_INSTALL_PATH')]
+    home = env.get('HOME') if (env.get('HOME') or '').startswith('/') else host_home(env)
+    if home:
+        places += [home.rstrip('/') + '/' + x for x in LINUX_STEAM]
+    for unix in places:
+        p = host_path(unix, env)
+        if p and os.path.isdir(os.path.join(p, 'logs')):
+            return os.path.join(p, 'logs')
+    return None
+
+
 def sources(env=None):
     """[(app name, folder in the zip, folder on this PC or None, name rule, what the folder is)]"""
     env = os.environ if env is None else env
@@ -77,8 +125,10 @@ def sources(env=None):
         steam = steam_dir()
         program_data = env.get('ProgramData') or env.get('PROGRAMDATA')
         local = env.get('LOCALAPPDATA')
+    host = host_steam_logs(env)
     return [
-        ('SteamVR', 'steamvr', os.path.join(steam, 'logs') if steam else None, STEAM_NAMES, r'Steam\logs'),
+        ('SteamVR', 'steamvr', host or (os.path.join(steam, 'logs') if steam else None), STEAM_NAMES,
+         HOST_WHERE if host else r'Steam\logs'),
         ('Virtual Desktop', 'virtual desktop', os.path.join(program_data, 'Virtual Desktop') if program_data else None,
          VD_NAMES, r'%ProgramData%\Virtual Desktop'),
         ('Quest Link', 'quest link', os.path.join(local, 'Oculus') if local else None, OCULUS_NAMES,
@@ -171,6 +221,12 @@ def scrub(text, env=None):
     user = env.get('USERNAME') or ''
     if len(user) >= 3:
         text = re.sub(r'(?<![A-Za-z0-9])' + re.escape(user) + r'(?![A-Za-z0-9])', lambda m: '<user>', text, flags=re.I)
+    linux = host_home(env)                           # under Wine or Proton: /home/name, also as Z:\home\name
+    if linux:
+        text = re.sub(r'([\\/]home[\\/])[^\\/\s"\'<>|*?:]+', lambda m: m.group(1) + '<user>', text)
+        name = linux.rsplit('/', 1)[-1]
+        if len(name) >= 3:
+            text = re.sub(r'(?<![A-Za-z0-9])' + re.escape(name) + r'(?![A-Za-z0-9])', lambda m: '<user>', text, flags=re.I)
     pc = env.get('COMPUTERNAME') or ''
     if len(pc) >= 3:
         text = re.sub(r'(?<![A-Za-z0-9])' + re.escape(pc) + r'(?![A-Za-z0-9])', lambda m: '<PC>', text, flags=re.I)

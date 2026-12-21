@@ -388,6 +388,41 @@ class GuiTest(TF.FirstRunTest):
         finally:
             os.environ.pop('RECOMP_ADDONS_OFF', None)
 
+    def test_logs_zip_takes_the_conversion_records(self):
+        import zipfile
+        work = os.path.join(self.data, 'cache', 'work')
+        TH.put(os.path.join(self.data, 'logs', 'build_20261203_090000.log'), b'newest setup')
+        out = os.path.join(self.tmp, 'sent', 'logs.zip')
+        with mock.patch.object(H, 'locallow_dir', lambda: os.path.join(self.tmp, 'LocalLow')):
+            r = self.run_cmd('logs', '--out', out)                 # no conversion yet: nothing of it
+            self.assertTrue(r['ok'], self.events)
+            self.assertFalse([n for n in zipfile.ZipFile(out).namelist() if n.startswith('setup/conversion/')])
+            TH.put(os.path.join(work, 'manifest.json'), b'{"stages": {}}')
+            TH.put(os.path.join(work, 'recover', 'files.tsv'), b'path\tbytes\tsha256\n')
+            TH.put(os.path.join(work, 'recover', 'runs', 'g00.log'), b'second run')
+            TH.put(os.path.join(work, 'recover', 'runs', 'g00.first.log'), b'first run')
+            TH.put(os.path.join(work, 'recover', 'runs', 'g00.unemitted.tsv'), b'not emitted\tA::B\twhy\n')
+            TH.put(os.path.join(work, 'recover', 'runs', 'g00.first.unemitted.tsv'), b'not emitted\tA::C\twhy\n')
+            TH.put(os.path.join(work, 'recover', 'runs', 'other.txt'), b'not taken')
+            TH.put(os.path.join(work, 'recover', 'src', 'Game', 'A.cs'), b'class Secret {}')
+            log = ['== 005_a.py', '005: removed 95', '    Game\\A.cs:44  secretCall();', '== 046_b.py'] \
+                + ['anchor A1:1: no block'] * 300 + ['046: done', '== 099_c.py', '069: Game/A.cs: OLD occurs 0 times:',
+                                                     '!! 099_c.py exit 1']
+            TH.put(os.path.join(work, 'patch', 'patch.log'), '\n'.join(log).encode())
+            r = self.run_cmd('logs', '--out', out)
+            self.assertTrue(r['ok'], self.events)
+            z = zipfile.ZipFile(out)
+            self.assertEqual(sorted(n for n in z.namelist() if n.startswith('setup/conversion/')),
+                             ['setup/conversion/manifest.json', 'setup/conversion/patch_summary.log',
+                              'setup/conversion/recover_g00.first.log', 'setup/conversion/recover_g00.first.unemitted.tsv',
+                              'setup/conversion/recover_g00.log', 'setup/conversion/recover_g00.unemitted.tsv',
+                              'setup/conversion/recovered_files.tsv'])
+            self.assertEqual(z.read('setup/conversion/recover_g00.first.log'), b'first run')
+            said = z.read('setup/conversion/patch_summary.log').decode().splitlines()
+            self.assertEqual(said, ['== 005_a.py', '005: removed 95', '== 046_b.py', 'anchor A1:1: no block  (x300)',
+                                    '046: done', '== 099_c.py', '069: Game/A.cs: OLD occurs 0 times:', '!! 099_c.py exit 1'])
+            self.assertFalse(any(b'Secret' in z.read(n) or b'secretCall' in z.read(n) for n in z.namelist()))
+
     def test_logs_zip_takes_the_crash_reports_of_a_session(self):
         import zipfile
         logs = os.path.join(self.data, 'logs')

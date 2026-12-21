@@ -188,6 +188,21 @@ class JobCountTests(unittest.TestCase):
         self.assertIsNone(runs[0][1].get('min_commit_gb'))
         self.assertEqual(err.split('(')[1].split(')')[0], 'exit 1, low memory: free memory fell below 1.5 GB')
 
+    def test_the_reason_shown_is_the_line_that_stopped_it(self):
+        # the content side logged its memory line after the failed repair: the repair is the reason (issue 8)
+        tail = ['04:14:15 patch: 316 patches, compiler-guided ones via the shim gate',
+                'patch 099_x.py failed (exit 1); see W\\patch\\patch.log',
+                '04:14:16 content: least free memory 14.08 GB']
+        code, lines = RB.Build.convert_failure(types.SimpleNamespace(log_path='x.log'), 1, tail)
+        self.assertEqual(code, RB.EXIT['convert'])
+        self.assertEqual(lines[0], 'The conversion stopped: patch 099_x.py failed (exit 1); see W\\patch\\patch.log')
+        # an exception: its last line. Only lines with a time: the last of them
+        code, lines = RB.Build.convert_failure(types.SimpleNamespace(log_path='x.log'), 1, [
+            '04:00:00 compile: running', 'Traceback (most recent call last):', '  File "x.py", line 1', 'ValueError: bad'])
+        self.assertEqual(lines[0], 'The conversion stopped: ValueError: bad')
+        code, lines = RB.Build.convert_failure(types.SimpleNamespace(log_path='x.log'), 1, ['04:00:00 a', '04:00:01 b'])
+        self.assertEqual(lines[0], 'The conversion stopped: 04:00:01 b')
+
     def test_rewinds_message_names_the_rule(self):
         for watch, gb in (({'min_free_gb': 1.5}, '1.5 GB.'), ({'min_free_gb': None, 'min_commit_gb': 1.0},
                                                               '1 GB, page file included.')):

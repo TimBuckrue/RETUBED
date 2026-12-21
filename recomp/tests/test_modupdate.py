@@ -387,6 +387,20 @@ class ModUpdateTest(TMM.ModmanTest):
             self.assertEqual(self.run_cmd('mods', 'autoupdate')['updated'], [])
         self.assertEqual(self.row()['version'], '4.3.0')
 
+    def test_update_mods_automatically_works_without_the_retubed_update_check(self):
+        self.run_cmd('set', '--updates', 'off')
+        self.publish('v4.3.1')
+        self.assertFalse(MU.looking(self.data))
+        self.check()
+        self.assertEqual(self.net.calls, [])                    # nobody said yes: nothing is contacted
+        self.run_cmd('mods', 'auto', 'on')                      # asking for mod updates is asking to look for them
+        self.assertTrue(MU.looking(self.data))
+        self.check()
+        r = self.run_cmd('mods', 'autoupdate')
+        self.assertEqual((r['ok'], r['updated']), (True, ['F45-Redux v4.3.1']))
+        self.run_cmd('mods', 'auto', 'off')
+        self.assertFalse(MU.looking(self.data))
+
     def test_the_automatic_mode(self):
         self.publish('v4.3.1')
         self.check()

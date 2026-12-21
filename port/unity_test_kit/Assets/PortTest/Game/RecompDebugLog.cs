@@ -718,6 +718,7 @@ namespace PortTest
             sb.Append("mods: ").Append(Try(() => Mods(gameDir), "?")).Append('\n');
             sb.Append("muzzle flash light: ").Append(Try(() => Footlong.PortCompat.PortMuzzleLight.Off ? "OFF for this start (-no-muzzle-flash)" : "on, as in the game", "?")).Append('\n');
             sb.Append("light limits: ").Append(Try(() => RecompLightLimits.HeaderText(), "?")).Append('\n');
+            sb.Append("XR visibility mesh: ").Append(Try(() => RecompVisibilityMesh.HeaderText(), "?")).Append('\n');
             Raw(sb.ToString().TrimEnd('\n'));
         }
 
@@ -780,7 +781,8 @@ namespace PortTest
             return $"runtime {XrRuntime()}; headset '{(head.isValid ? head.name : "?")}' by '{(head.isValid ? head.manufacturer : "?")}'; " +
                    $"refresh {Try(() => { var d = RecompRuntime.ActiveDisplay(); return d != null && d.TryGetDisplayRefreshRate(out float r) ? r : 0f; }, 0f):0.##} Hz; eye texture {XRSettings.eyeTextureWidth}x{XRSettings.eyeTextureHeight} " +
                    $"(resolution scale {XRSettings.eyeTextureResolutionScale:0.##}, viewport scale {XRSettings.renderViewportScale:0.##}), stereo {XRSettings.stereoRenderingMode}; " +
-                   $"URP renderScale {(urp != null ? urp.renderScale.ToString("0.##", CultureInfo.InvariantCulture) : "?")}, MSAA {(urp != null ? urp.msaaSampleCount : 0)}";
+                   $"URP renderScale {(urp != null ? urp.renderScale.ToString("0.##", CultureInfo.InvariantCulture) : "?")}, MSAA {(urp != null ? urp.msaaSampleCount : 0)}, " +
+                   $"eyes {RecompVisibilityMesh.EyesText() ?? "no passes yet (an \"XR eyes\" line follows)"}, lens mesh in post-processing {(RecompVisibilityMesh.Applied ? "off" : "on")}";
         }
 
         // ============================================================================================ memory (any thread)

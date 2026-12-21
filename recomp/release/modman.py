@@ -347,6 +347,25 @@ TEXT = {
     'auto_on': ('Details only (the box shows it): after Update mods automatically was checked', 'Mods update automatically when RETUBED starts.'),
     'auto_off': ('Details only (the box shows it): after it was unchecked', 'Mods no longer update automatically.'),
 
+    # ---- the mod list (modbrowse.py; the Mods page's Mod browser view): the list's own state, a mod's reason, its
+    # tested game build, the line under the buttons after Install (the install's own lines are those above)
+    'browse_offline': ('Mod list view, in the list and the line under the buttons: the list could not be read (offline, not found)', 'The mod list could not be reached. Check your internet connection and press Refresh.'),
+    'browse_damaged': ('the same: what came back is not a list (too large, not JSON)', 'The mod list could not be read. Try again later.'),
+    'browse_format': ('the same: the list is in a newer format', 'The mod list needs a newer RETUBED. Update RETUBED to see it.'),
+    'browse_running': ('Mod list view, the line under the buttons while the game runs (Install is refused then)', 'Close the game to install mods.'),
+    'browse_state_installed': ('Mod list view, a row: the mod is installed, and the list has no newer version', 'installed'),
+    'browse_needs_retubed': ('Mod list view, below the list (amber; its row shows it shortened): every version needs a newer RETUBED; {version}: the lowest it needs', 'Needs RETUBED {version} or newer.'),
+    'browse_dep_missing': ('the same: a mod it needs is not in the list; {id}: that mod\'s ID', 'Needs {id}, which is not in the mod list.'),
+    'browse_dep_blocked': ('the same: a mod it needs cannot be installed (that mod\'s row says why); {name}: it', 'Needs {name}, which cannot be installed.'),
+    'browse_dep_old': ('the same: it needs a newer version of a mod than the list has; {name}: that mod, {version}: the version it needs', 'Needs {name} {version} or newer, which is not in the mod list.'),
+    'browse_tested': ('Mod list view, below the list; {build}: the game build ("v200599")', 'Tested on game build {build}.'),
+    'browse_untested': ('the same (amber), not tested on this RETUBED\'s game build; {build}: the newest it was tested on, {here}: this one', 'Tested on game build {build}, not on {here}.'),
+    'browse_damaged_file': ('the line under the buttons after Install: a download that is not the file the list pins; {name}: the mod', 'The download of {name} did not match the mod list. Nothing was installed.'),
+    'browse_bad_address': ('the same: the download left GitHub; {name}: the mod', 'The download of {name} left GitHub. Nothing was installed.'),
+    'browse_no_download': ('the same: the download did not work; {name}: the mod', 'Could not download {name}. Try again later.'),
+    'browse_unknown': ('the same (scripted tests, or a list that changed): no mod with that ID; {id}: it', 'The mod list has no mod {id}.'),
+    'browse_have': ('the same (scripted tests): Install for a mod that is installed and current; {name}: the mod', '{name} is installed already.'),
+
     # ---- after the game: the window's message when the game ended with an error while mods were on (rl_play.py)
     'play_hint': ('the "The game did not start" / "The game stopped" message, its last line, when mods are on', 'Mods are on. If the game will not start, turn mods off and try again.'),
 }

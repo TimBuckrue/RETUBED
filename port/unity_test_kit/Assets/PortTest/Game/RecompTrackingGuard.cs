@@ -132,8 +132,12 @@ namespace PortTest
         int rebuildStep, rebuildsInEpisode;
         bool extraRebuild, gaveUpLogged, pendingFloor;
 
-        // a headset turned over above the floor: said once until it is upright again
+        // a headset turned over above the floor: said once until it has been upright again for a second. Without focus
+        // (the headset is off) two readings can alternate in one frame, a live one and one stopped at the last focused
+        // pose, so one upright reading is not "upright again" (a player's log had the line 815 times in 9 s)
         bool turnedOverSaid;
+        float uprightSince = -1f;
+        public const float UprightAgainSeconds = 1f;
 
         // menu scenes: the game's own centering, once more
         int recenterAtFrame = -1;
@@ -340,8 +344,10 @@ namespace PortTest
             {
                 episodeStart = -1f;
                 extraRebuild = false;
-                turnedOverSaid = false;
+                if (uprightSince < 0f) uprightSince = Time.realtimeSinceStartup;
+                else if (Time.realtimeSinceStartup - uprightSince >= UprightAgainSeconds) turnedOverSaid = false;
             }
+            if (up.y < InvertedUpY) uprightSince = -1f;
 
             // the tilt line (Play (Debug) only): the head's up more than 60 degrees from the tracking space's up for over a second
             float angle = Vector3.Angle(up, Vector3.up);
@@ -458,6 +464,7 @@ namespace PortTest
             g.tiltSince = -1f;
             g.tiltLogged = false;
             g.turnedOverSaid = false;
+            g.uprightSince = -1f;
         }
 
         /// <summary>Self-test: as if the runtime had sent a tracking origin event.</summary>

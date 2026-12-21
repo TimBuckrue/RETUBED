@@ -34,8 +34,8 @@ installed from, and nothing else. What is looked at and what is refused:
   * the version it replaced is kept in <data>\\mods\\updates\\undo\\<key>: Undo update puts it back (and that version is
     then never installed by itself again)
 
-Manners: nothing is contacted unless the player said yes to "Check for updates automatically" (update.py's setting:
-one answer for RETUBED and its mods), never under RecompLauncher, at most one look per mod every CHECK_EVERY seconds,
+Manners: nothing is contacted unless the player said yes to "Check for updates automatically" (update.py's setting,
+for RETUBED and its mods) or to "Update mods automatically" (for the mods alone), never under RecompLauncher, at most one look per mod every CHECK_EVERY seconds,
 from a background process started when the window opens (start_check), never waiting for the network. GitHub's
 unauthenticated limit is 60 requests an hour per address: at most MAX_LOOKS looks a run, none once fewer than SPARE
 remain, ETag sent so an unchanged release is not sent again (GitHub still counts that request when it is not signed
@@ -395,8 +395,9 @@ def save_prefs(data, **kw):
 
 
 def consent(data):
-    """the player said yes to "Check for updates automatically" (one answer for RETUBED and its mods)"""
-    return U.wanted(U.settings(data))
+    """the player said yes to looking for mod updates: "Check for updates automatically" (RETUBED and its mods), or
+    "Update mods automatically" by itself (asking for mod updates to be installed is asking to look for them)"""
+    return U.wanted(U.settings(data)) or auto_on(data)
 
 
 def looking(data):

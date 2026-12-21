@@ -520,6 +520,9 @@ class Stop(Exception):
         self.code, self.lines = code, list(lines)
 
 
+STAMPED = re.compile(r'^\d\d:\d\d:\d\d ')      # a line convert.py logged (HH:MM:SS first)
+
+
 class Build:
     def __init__(self, a, proto):
         self.a, self.p = a, proto
@@ -904,7 +907,11 @@ class Build:
     def convert_failure(self, rc, tail):
         text = '\n'.join(tail)
         meaningful = [ln for ln in tail if ln.strip() and not ln.startswith('Traceback') and not ln.startswith('  ')]
-        last = meaningful[-1] if meaningful else f'convert.py exit code {rc}'
+        # convert.py's own lines start with the time, what stopped it (its exit message, an exception's last line) does
+        # not: that line is the reason, even when a line with a time follows it (issue 8: the content side's 'least
+        # free memory' line came after the failed patch and was shown as the reason)
+        said = [ln for ln in meaningful if not STAMPED.match(ln)]
+        last = said[-1] if said else meaningful[-1] if meaningful else f'convert.py exit code {rc}'
         if 'free memory fell below' in text or 'low memory' in text:
             return EXIT['memory'], ['The build ran out of memory: close other programs (browsers, games) and press '
                                     'Set Up again. It continues where it stopped.', last]

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.20, 2026-12-21
+
+For game build v200599 ("Update 2 - Patch 3").
+
+- New **Mod browser** on the Mods page to install mods from the mod list.
+- New search box on the Mods page.
+- **Update mods automatically** no longer needs **Check for updates automatically**.
+- Possibly fixed the right eye being black on PlayStation VR2 with some SteamVR setups.
+- Possibly fixed hands and guns swaying after shots with PlayStation VR2 Sense controllers on Linux.
+- Setup now retries by itself when the game code recovered on your PC is wrong.
+- Setup's stop message now shows the real reason it stopped.
+- **Zip my logs...** now includes the setup records.
+- **Zip my logs...** now finds SteamVR's logs on Linux.
+- Debug mode now records each eye's picture size and lens meshes.
+- Fixed one log line repeating hundreds of times while the headset is off.
+
 ## 0.2.19, 2026-12-18
 
 For game build v200599 ("Update 2 - Patch 3").
