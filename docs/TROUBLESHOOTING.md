@@ -121,6 +121,9 @@ RETUBED is a Windows program. Under Proton it is untested by me, but players rep
 - Under Wine or Proton the RETUBED window never says that no headset was found. Play always lets the game try.
 - If no picture comes in the headset, press **Zip my logs...** and send the zip. The launcher's log says which Wine
   version it ran under and what it found of Proton's OpenXR bridge.
+- PlayStation VR2 Sense controllers on Linux get a shorter vibration, because long vibrations upset their tracking
+  over Linux's Bluetooth. If you have the Bluetooth patch from the PSVR2 Toolkit's Linux guide, start with
+  `RETUBED.exe --play -- -pcvr-haptic-clips on` for the full vibration.
 
 ## "The VR session was lost"
 
