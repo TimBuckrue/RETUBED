@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.21, 2026-12-22
+
+For game build v200599 ("Update 2 - Patch 3").
+
+- Fixed debug mode misrepresenting GPU frametimes.
+- Fixed debug mode adding small hitches every second in the Facility.
+- Debug mode now records how long each part of a frame takes.
+
 ## 0.2.20, 2026-12-21
 
 For game build v200599 ("Update 2 - Patch 3").

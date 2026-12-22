@@ -162,8 +162,11 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
              others (made-up shooters through the game's own paths: a Sosig gun's shot event with its muzzle light, a
              turret through EventTracker, two projectiles one line, 25 in a frame: 20 lines and a "more" line); the
              engine log's VR lines: a made-up OpenXR error mirrored as XR once, harmless lines not, and a warning
-             through Unity's own log not repeated
-                                                                                    "debuglog: 24 passed, 0 failed"
+             through Unity's own log not repeated; the heartbeat's parts of the frame (they add up to the frame time,
+             and the mark at the start of the player loop splits the time after rendering into the end of the frame
+             and the start of the next), the log's own cost in every heartbeat with the Sosig count under 1 ms, and
+             the Sosig count from the game's own list against a search of the scene
+                                                                                    "debuglog: 28 passed, 0 failed"
              (its file: <report>/debug_selftest_debuglog.log; with the debug start's engine switches, -timestamps
              and -log-memory-performance-stats, so its engine log lines begin with a time: its exceptions count 0)
 Each probe passes when its summary line says 0 failed (lodrender: p == t), the player exits without "Crash!!!", and
