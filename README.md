@@ -82,6 +82,8 @@ Please issue a bug report if you notice any inconsistencies or weirdness with yo
 
 The **Mod browser** in RETUBED installs mods from [RETUBED-Mods](https://github.com/TimBuckrue/RETUBED-Mods) with one click. Made a mod? Submit it there.
 
+Want to make a mod? Start with [TubeKit](https://github.com/TimBuckrue/TubeKit).
+
 ## Guides
 
 | Page | Description |
@@ -104,6 +106,12 @@ The **Mod browser** in RETUBED installs mods from [RETUBED-Mods](https://github.
 - Vibrations play at the wrong frequency (160 Hz) over Virtual Desktop, which is an issue with VD itself. The Quest version plays a gunshot at about 77 Hz, so it feels more rumbly. Playing over Meta Horizon Link should play vibrations correctly inside RETUBED, but I have not tested it.
 
 For a freeze or a crash, hold Shift and press **Play (Debug)**. Please re-create the bug and then send the zip to the issue tracker using the **Zip my logs...** button with your report.
+
+## For mod makers
+
+[TubeKit](https://github.com/TimBuckrue/TubeKit) is the modding library for RETUBED. Make items, attachments, guns, levels, and Facility campaigns in the Unity editor with no code, or write a plugin in C#.
+
+New to modding? [TubeKit 4 Weenies](https://github.com/TimBuckrue/TubeKit/blob/main/docs/weenies/README.md) has step by step guides with pictures.
 
 ## For developers
 
