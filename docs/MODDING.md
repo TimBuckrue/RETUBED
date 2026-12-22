@@ -4,6 +4,9 @@ RETUBED runs two kinds of mods. [BepInEx](https://github.com/BepInEx/BepInEx) 5 
 Quest mods are `.h3mod` files made for the Quest version of the game, and ready-made `.hdog` content packs. Players
 install and manage both on the Mods page. See [Mods](MODS.md).
 
+Making items, guns, or levels, or new to modding? Start with [TubeKit](https://github.com/TimBuckrue/TubeKit), the
+modding library for RETUBED. This page is the reference for plain plugins, Quest mods, and the mod manifest.
+
 Mods are unsupported. A mod's problems go to its author, not to RETUBED. Never share the game's files with a mod.
 That includes its DLLs, its content files, and anything taken out of them. Every player has their own copy.
 
