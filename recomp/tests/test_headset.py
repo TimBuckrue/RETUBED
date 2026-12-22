@@ -364,6 +364,48 @@ class ExtractTests(HeadsetTest):
         self.assertEqual(self.text.count('supported build'), 1)   # the APK in this fixture still matches
         self.assertTrue(os.path.isfile(os.path.join(self.out, 'com.rustltd.h3vr2', 'footlong.base.hdog')))
 
+    def test_addon_of_another_version_is_left_out(self):
+        # the pre-order pack on the headset is not the one this release converts: the game is copied without it
+        name = 'footlong.preorder_meta.hdog'
+        dev = os.path.join(self.fs, *HDOG_DEV.strip('/').split('/')[:-1], name)
+        local = os.path.join(self.out, 'com.rustltd.h3vr2', name)
+        put(dev, b'HDOG pre-order pack of another version')
+        self.assertEqual(self.run_tool('extract', '--out', self.out), H.EXIT_OK)
+        self.assertIn('the pre-order pack: left out', self.text)
+        self.assertIn('different version (this RETUBED release cannot convert it)', self.text)
+        self.assertEqual(self.text.count('supported build'), 2)
+        self.assertFalse(os.path.exists(local))
+        self.assertFalse(os.path.exists(local + '.part'))
+        self.assertTrue(H.game_files_ready(self.out))
+        self.assertEqual(H.addons_beside(os.path.join(self.out, 'com.rustltd.h3vr2', 'footlong.base.hdog')), {})
+        self.assertTrue(os.path.isfile(dev))            # nothing on the headset changes
+        self.assert_read_only()
+        # the pack this release converts comes along as before
+        good = b'HDOG pre-order pack'
+        put(dev, good)
+        with mock.patch.dict(H.ADDONS, {name: dict(H.ADDONS[name], sha256=hashlib.sha256(good).hexdigest())}):
+            self.assertEqual(self.run_tool('extract', '--out', self.out), H.EXIT_OK)
+            self.assertEqual(self.text.count('supported build'), 3)
+            self.assertEqual(rd(local), good)
+        # and so does the pack of an earlier build
+        older = b'HDOG pre-order pack of an earlier build'
+        put(dev, older)
+        with mock.patch.dict(H.ADDONS, {name: dict(H.ADDONS[name], also=(hashlib.sha256(older).hexdigest(),))}):
+            self.assertEqual(self.run_tool('extract', '--out', self.out), H.EXIT_OK)
+            self.assertEqual(self.text.count('supported build'), 3)
+            self.assertEqual(rd(local), older)
+
+    def test_addon_known(self):
+        # the pack of this build and the one of the builds before it (test_gui.py checks the conversion's table)
+        name = 'footlong.preorder_meta.hdog'
+        meta = H.ADDONS[name]
+        self.assertEqual(len(meta['also']), 1)
+        self.assertNotEqual(meta['sha256'], meta['also'][0])
+        self.assertTrue(H.addon_known(name, meta['sha256']))
+        self.assertTrue(H.addon_known(name, meta['also'][0]))
+        self.assertFalse(H.addon_known(name, '0' * 64))
+        self.assertFalse(H.addon_known('other.hdog', meta['sha256']))
+
     def test_no_content_on_headset(self):
         os.remove(os.path.join(self.fs, *HDOG_DEV.strip('/').split('/')))
         self.assertEqual(self.run_tool('extract', '--out', self.out), H.EXIT_NOT_INSTALLED)

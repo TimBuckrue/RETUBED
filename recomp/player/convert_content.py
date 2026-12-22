@@ -48,8 +48,11 @@ SUPPORTED = {
     'footlong.base.hdog': 'c15b57720a058792d884653d720f96e682aac8ef5c1180baaacaa2d698529ee0',
 }
 # add-on modules of that build, by file name (the pre-order pack: IAP "PreposterousPreorderPackage")
+# The first is the pack of this build, the others are packs of earlier builds that a game set up before the update
+# still has beside its content file (headset.py ADDONS pins the same).
 ADDONS = {
-    'footlong.preorder_meta.hdog': '3a15ae902d5c9018d5875cfc71161c4d8bb64daf6a66c190d03c1168004f0874',
+    'footlong.preorder_meta.hdog': ('6deafa3eba338aa1f01ff962930f48474c4aa3072bba7b1c61bc79dfda948918',
+                                    '3a15ae902d5c9018d5875cfc71161c4d8bb64daf6a66c190d03c1168004f0874'),
 }
 DATA_UNITY3D = 'assets/bin/Data/data.unity3d'
 
@@ -229,7 +232,7 @@ def convert_addons(a, out, man, mpath, env, container):
         if not os.path.isfile(p):
             print(f'[addons] {p}: not found, left out'); continue
         h = sha256(p)
-        if name not in ADDONS or (ADDONS[name] != h and not a.allow_unknown):
+        if name not in ADDONS or (h not in ADDONS[name] and not a.allow_unknown):
             print(f'[addons] {name}: {h} is not an add-on of the supported build, left out'); continue
         wanted[name] = (p, h)
     for name in sorted(set(ADDONS) - set(wanted)):

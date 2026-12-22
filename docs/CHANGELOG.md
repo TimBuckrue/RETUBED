@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.22, 2026-12-22
+
+For game build v200599 ("Update 2 - Patch 3").
+
+- Fixed setup from a Quest stopping when you own the pre-order DLC.
+
 ## 0.2.21, 2026-12-22
 
 For game build v200599 ("Update 2 - Patch 3").

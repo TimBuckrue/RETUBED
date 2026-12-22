@@ -583,8 +583,12 @@ class GuiTest(TF.FirstRunTest):
         import importlib.util
         spec = importlib.util.spec_from_file_location('cc_pins', os.path.join(os.path.dirname(H.__file__), 'player', 'convert_content.py'))
         src = open(spec.origin, encoding='utf-8').read()
+        # convert_content.py is read as text (importing it here would start its tools): every pack headset.py knows, the
+        # one of this build first and the ones of earlier builds after it, is in its table under the same file name
         for name, meta in H.ADDONS.items():
-            self.assertIn(f"'{name}': '{meta['sha256']}'", src, 'headset.ADDONS and convert_content.ADDONS name the same file')
+            self.assertIn(f"'{name}': ('{meta['sha256']}'", src, 'headset.ADDONS and convert_content.ADDONS name the same file')
+            for older in meta.get('also', ()):
+                self.assertIn(f"'{older}'", src, 'convert_content.ADDONS knows the pack of an earlier build too')
 
     def test_venture_look_says_what_venture_has(self):
         # no Venture on this PC
