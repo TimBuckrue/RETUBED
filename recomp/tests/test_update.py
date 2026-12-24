@@ -92,6 +92,40 @@ class UpdateTest(unittest.TestCase):
         self.assertTrue(U.newer({'version': '0.1.0', 'build_id': 'bbb', 'built': '2026-12-10'}, have), 'the same version built again')
         self.assertFalse(U.newer({'version': '0.1.0', 'build_id': 'bbb', 'built': '2026-12-01'}, have))
 
+    def test_the_first_middle_number_change(self):
+        # 0.3.0 is the first release whose middle number moved (a new game build): it must read as newer than every
+        # 0.2.x, the two-digit last numbers included, wherever versions are compared
+        import modman as MM
+        import modupdate as MU
+        self.assertGreater(U.version_key('0.3.0'), U.version_key('0.2.22'))
+        self.assertGreater(U.version_key('0.3.0'), U.version_key('0.2.9'))
+        self.assertGreater(U.version_key('0.2.22'), U.version_key('0.2.9'))
+        for old in ('0.2.22', '0.2.9'):
+            have = {'version': old, 'build_id': 'aaa', 'game_build': 'v200599', 'built': '2026-12-22'}
+            offer = {'version': '0.3.0', 'build_id': 'bbb', 'game_build': 'v200609', 'built': '2026-12-01'}
+            self.assertTrue(U.newer(offer, have), old)
+            self.assertFalse(U.newer(have, dict(offer, built='2026-12-24')), old)
+            view = U.offer_view(offer, have)
+            self.assertEqual((view['version'], view['have'], view['needs_quest']), ('0.3.0', old, True))
+        # a mod's "retubed" / "retubed_min" of 0.3.0 waits for 0.3.0, and one of 0.2.9 or 0.2.22 is met by it
+        self.assertGreater(MM.version_tuple('0.3.0'), MM.version_tuple('0.2.22'))
+        self.assertLessEqual(MM.version_tuple('0.2.22'), MM.version_tuple('0.3.0'))
+        self.assertLessEqual(MM.version_tuple('0.2.9'), MM.version_tuple('0.3.0'))
+        self.assertTrue(MU.newer('0.3.0', '0.2.22'))
+        self.assertFalse(MU.newer('0.2.22', '0.3.0'))
+
+    def test_0_3_0_is_offered_over_0_2_22_from_the_release_page(self):
+        with open(os.path.join(self.app, 'release.json'), 'w', encoding='utf-8') as f:
+            json.dump({'name': 'RETUBED', 'version': '0.2.22', 'build_id': 'aaa', 'game_build': 'v200599',
+                       'built': '2026-12-22'}, f)
+        feed = self.page([('0.2.9', 'nnn', 'v200596', False, True), ('0.3.0', 'ddd', 'v200609', False, True),
+                          ('0.2.22', 'aaa', 'v200599', False, True), ('0.2.10', 'ttt', 'v200596', False, True)])
+        self.assertEqual(U.find_offer(feed)['version'], '0.3.0')
+        self.assertEqual(self.run_update('--feed', feed, '--yes'), U.EXIT_STAGED, self.text)
+        self.assertEqual(self.ready()['version'], '0.3.0')
+        self.assertIn('Available: RETUBED 0.3.0 (for game build v200609)', self.text)
+        self.assertIn('another version of the game', self.text)
+
     def test_a_zip_on_this_pc_is_staged(self):
         zp = make_zip(os.path.join(self.tmp, 'dl', 'RETUBED-v0.2.0.zip'), '0.2.0', 'bbb')
         self.assertEqual(self.run_update(zp, '--yes'), U.EXIT_STAGED, self.text)

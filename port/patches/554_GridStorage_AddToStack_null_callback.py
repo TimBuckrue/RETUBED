@@ -4,6 +4,8 @@
 (6 times in the 2026-12-09 headset session, from InteractionHand.Update): onStoreOrRemove and UpdateStoredMass after
 it were skipped and the rest of that hand's Update was aborted. The sibling path of the same class has
 `onPlayerStoreOrRemove?.Invoke()`. Fix: the same null-conditional call. Not compared with the machine code.
+RETIRED in game build v200609: the game calls `onPlayerStoreOrRemove?.Invoke()` there itself. The patch checks that and
+stops on a build that has the old two-statement call without its repair.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -19,8 +21,8 @@ if TAG in s:
     print(f'{N}: already applied'); sys.exit(0)
 OLD = ('\t\t\t\tAction action = onPlayerStoreOrRemove;\n'
        '\t\t\t\taction();\n')
-NEW = (f'\t\t\t\tonPlayerStoreOrRemove?.Invoke(); {TAG}\n')
-if s.count(OLD) != 1:
-    raise SystemExit(f'{N}: anchor x{s.count(OLD)}')
-write(REL, s.replace(OLD, NEW))
-print(f'{N}: GridStorage.AddToStack null-conditional callback')
+if s.count(OLD):
+    raise SystemExit(f'{N}: the unguarded call is back (the v200599 repair, in git history, has to be re-applied)')
+if s.count('onPlayerStoreOrRemove?.Invoke();') < 2:
+    raise SystemExit(f'{N}: expected the game\'s own null-conditional call in AddToStack (v200609)')
+print(f'{N}: retired - the game guards the callback itself since v200609 (nothing to repair)')

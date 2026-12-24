@@ -57,11 +57,25 @@ tl('(uint)(rectSize.x + vector2Int.x + -1))', {'t0': 'vector2Int'}, 'rectMax')
 tl('- (__Rewind.Opaque<long>("__struct_bits(t4)") & -4294967296L)) >> 32;', {'t4': 'one'}, 'overlap checks', count=2)
 tl(_anchor('A1:599:1:257:27:a4c65bca9eb51235:a4c65bca9eb51235dabd403a:22110c1735ff0d83445f5c53'), {'t12': 'rectSize', 't11': 'rectMin', 't13': 'one2'}, 'saved-state overlap')  # anchor: 1 line(s) of GridStorage.cs, SavedItem.CheckOverlap
 tl(_anchor('A1:937:1:3:95:c4aa7268587237ec:c4aa7268587237ecf0401210:2a64c09b3ef2e7e3cd8fe1a3'), {'t2': 'vector2Int'}, 'Expand')  # anchor: 1 line(s)
-tl(_anchor('A1:1411:1:31:43:93728a79d0cd3a31:93728a79d0cd3a316898d648:b7942014a44ed6ecb4d16b2b'), {'t23': 'vector2Int'}, 'TryCloseFitInGrid rotation')  # anchor: 1 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.TryCloseFitInGrid
-tl(_anchor('A1:1423:1:11:44:efb6baf7066c0e94:efb6baf7066c0e94825156c0:8a4e7eaf172979378794ebb4'), {'t23': 'vector2Int'}, 'TryCloseFitInGrid size')  # anchor: 1 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.TryCloseFitInGrid
+# TryCloseFitInGrid: the item's grid size (a packed Vector2Int temporary) on the rotated line and the unrotated one;
+# found by shape inside the method (the temporary is t23 in v200599, t22 in v200609)
+_m = re.search(r'private bool TryCloseFitInGrid\(', s)
+if not _m: raise SystemExit('115: TryCloseFitInGrid not found')
+_body = s[_m.start():s.index('\n\t\t}\n', _m.start())]
+_ts = sorted(set(re.findall(r'__struct_bits\((t\d+)\)', _body)))
+if len(_ts) != 1 or _body.count(f'__struct_bits({_ts[0]})') != 2 or 'Vector2Int vector2Int = (size = storable.GetGridSize());' not in _body:
+    raise SystemExit(f'115: TryCloseFitInGrid: expected one packed temporary of the grid size twice, found {_ts}')
+tl(f'(ulong)(__Rewind.Opaque<long>("__struct_bits({_ts[0]})") << 32);', {_ts[0]: 'vector2Int'}, 'TryCloseFitInGrid rotation')
+tl(f'= __Rewind.Opaque<ulong>("__struct_bits({_ts[0]})");', {_ts[0]: 'vector2Int'}, 'TryCloseFitInGrid size')
 tl(_anchor('A1:1858:1:5:30:8e1c8da32ca7c71e:8e1c8da32ca7c71e52f632c4:2584465bc63c76e287f28549'), {'t13': 'max', 't12': 'min'}, 'GetHoveringStored center')  # anchor: 1 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.Remove
 tl(_anchor('A1:2378:1:35:65:e6870973f5ca2864:e6870973f5ca2864a0e8d13c:9eb341ceba3ce43d14394131'), {'t10': 'max', 't9': 'min'}, 'UpdateAnimations center')  # anchor: 1 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.GetHoveringStored
-tl(_anchor('A1:2608:1:52:31:5f593e7286763f98:5f593e7286763f98f726ad2e:8172d6d02830ebd3422d828d'), {'t7': 'rectMin'}, 'RestoreState non-negative')  # anchor: 1 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.RestoreState
+_m = re.search(r'public void RestoreState\(SavedState state\)', s)
+if not _m: raise SystemExit('115: RestoreState not found')
+_body = s[_m.start():s.index('\n\t\t}\n', _m.start())]
+_ts = re.findall(r'__Rewind\.Opaque<long>\("__struct_bits\((t\d+)\)"\) & -9223372034707292160L\)', _body)
+if len(_ts) != 1: raise SystemExit(f'115: RestoreState: expected one sign test of a packed rectMin, found {_ts}')
+# the sign test of both coordinates (t7 in v200599; t6 in v200609, inside the per-item try the game added)
+tl(f'if ((__Rewind.Opaque<long>("__struct_bits({_ts[0]})") & -9223372034707292160L)', {_ts[0]: 'rectMin'}, 'RestoreState non-negative')
 tl(_anchor('A1:2826:1:7:84:4910fd9ccba58327:4910fd9ccba583276c9db787:2e0eadf6cbc1b6ab2c26d286'), {'t8': 'cell'}, 'GetNearbyGridStored')  # anchor: 1 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.GetNearbyGridStored
 
 # SpringDamp[,] grids

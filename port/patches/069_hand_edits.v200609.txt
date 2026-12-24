@@ -258,27 +258,6 @@
 						ContentLoadRequestAwaiter<GameObject> awaiter2 = ((IContentLoadRequest<GameObject>)CG__7__wrap1.Current).GetAwaiter<GameObject>(); // REPAIRED (port/REPAIRS.md #069): shared-generic instantiation
 >>>>>>> NEW
 
-### FILE: Footlong/Footlong/ActionLock.cs
-<<<<<<< OLD-ANCHOR A1:42:2:0:90:e254fed6dc0baef7:b65cd85a1d09777d1ab88a59:4a0ddf5b7b73ca64c4406cf9
-# anchor: 2 line(s) of ActionLock.cs, ActionLockCyclicEvent.Check
-=======
-				_actionLock.UpdateCyclic(bolt, boltPosNrmCur, boltPosNrmPrev); // REPAIRED (port/REPAIRS.md #069): was (CyclicBolt)firearm (wrong argument register; the parameter is unused)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/ActionLock.cs
-<<<<<<< OLD-ANCHOR A1:113:2:0:113:148af1665d4a1473:24bec80f23622dc263513a41:857090531478c84ddaf4c0b3
-# anchor: 2 line(s) of ActionLock.cs, ActionLockCyclicEvent.Awake
-=======
-			ActionLockCyclicEvent actionLockCyclicEvent = new ActionLockCyclicEvent(this, boltPosNrm); // REPAIRED (port/REPAIRS.md #052; #069: constructor arguments from the stores below)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/ActionLock.cs
-<<<<<<< OLD-ANCHOR A1:149:2:0:114:f601540afeefbbd9:8e222ed2fde52f915743737a:29f7e15e3a9979dd21114fb5
-# anchor: 2 line(s) of ActionLock.cs, ActionLockCyclicEvent.Update
-=======
-			UpdateCyclic(bolt, boltPosNrmCur, boltPosNrmPrev); // REPAIRED (port/REPAIRS.md #069): the argument register still held a code address; UpdateCyclic ignores its bolt
->>>>>>> NEW
-
 ### FILE: Footlong/Footlong/AttachmentMount.cs
 <<<<<<< OLD-ANCHOR A1:271:2:0:101:149504a6749398e8:0ba7f53d50d4b2abf1b75a00:4b4af5dad384b437e9521fd2
 # anchor: 2 line(s) of AttachmentMount.cs, Mount.GetRailPos
@@ -1205,115 +1184,6 @@
 					num5 = holdPoseOffset2; // REPAIRED (port/REPAIRS.md #069, v200584): the sub-poses' accumulated hold offset (frame slot)
 >>>>>>> NEW
 
-### FILE: Footlong/Footlong/GridStorage.cs
-<<<<<<< OLD-ANCHOR A1:610:256:0:7374:d8f2a76bdd5f6c7c:f1247d9b794b1f9992309d48:f1247d9b794b1f9992309d48
-# anchor: 256 line(s) of GridStorage.cs, SavedItem.CheckOverlap
-=======
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/GridStorage.cs
-<<<<<<< OLD-ANCHOR A1:1196:2:0:364:3b42dfdf95c98c60:7075409d23ce94b2443c5a62:3e537d5cf38151355f23e284
-# anchor: 2 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.ClampToGrid
-=======
-			return new Vector2Int(((gridPos.x >= 0) ? ((gridPos.x >= x) ? x : gridPos.x) : 0), ((gridPos.y >= 0) ? ((gridPos.y >= y) ? y : gridPos.y) : 0)); // REPAIRED (port/REPAIRS.md #061): packed-Vector2Int clamp (y >= 0 tested on the 64-bit value)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/GridStorage.cs
-<<<<<<< OLD-ANCHOR A1:1214:2:0:336:f3a31df1b37a0cae:3a58fd6c829399f5a957f1cd:9b4c99525fed9e2372701c70
-# anchor: 2 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.ClampRectToGrid
-=======
-			return new Vector2Int(((min.x >= 0) ? ((min.x >= num) ? num : min.x) : 0), ((min.y >= 0) ? ((min.y >= num2) ? num2 : min.y) : 0)); // REPAIRED (port/REPAIRS.md #061): packed-Vector2Int clamp (y >= 0 tested on the 64-bit value)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/GridStorage.cs
-<<<<<<< OLD-ANCHOR A1:1435:3:0:277:806d7d57a114316c:6fa595e2286c32aacf6987c5:ce9727962ee32ea565255414
-# anchor: 3 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.TryCloseFitInGrid
-=======
-			Vector2Int pos2 = new Vector2Int(((vector2Int3.x >= 0) ? ((vector2Int3.x >= num6) ? num6 : vector2Int3.x) : 0), ((vector2Int3.y >= 0) ? ((vector2Int3.y >= num7) ? num7 : vector2Int3.y) : 0)); // REPAIRED (port/REPAIRS.md #061): packed-Vector2Int clamp (y >= 0 tested on the 64-bit value)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/GridStorage.cs
-<<<<<<< OLD-ANCHOR A1:1438:2:0:68:e1ddebddc76f40f5:fa06372cb85bcfe2e4939eba:34171de659e0f001cfec33f3
-# anchor: 2 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.TryCloseFitInGrid
-=======
-				Vector2Int pos3 = pos2;
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/GridStorage.cs
-<<<<<<< OLD-ANCHOR A1:1447:2:0:75:640dc8f1a1baa347:bdf14077df87807a521a62a1:07f29f769462f24bab5962d3
-# anchor: 2 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.TryCloseFitInGrid
-=======
-				Vector2Int vector2Int4 = pos2;
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/GridStorage.cs
-<<<<<<< OLD-ANCHOR A1:2663:3:0:114:1ccb7e41c6031881:583e4afc8380c1cef7e9ba44:769e5f9ba55d58fc9f414c2c
-# anchor: 3 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.RestoreState
-=======
-		public async Awaitable RestoreStateAsync(SavedState state)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/GridStorage.cs
-<<<<<<< OLD-ANCHOR A1:2665:8:0:338:dd150d0083c85891:aab2a6361e4a2004ced4be17:075988e74b80a703c36b0104
-# anchor: 8 line(s) of GridStorage.cs, CG_UpdateAnimsDelayed_d__65.RestoreStateAsync
-=======
-			// REBUILT (port/REPAIRS.md #061): the awaiter of the shared Awaitable<T> was copied through its private _coroutine
-			if (state == null)
-			{
-				return;
-			}
-			if (deserializing)
-			{
-				Debug.LogError("Called RestoreStateAsync while already deserializing");
-				return;
-			}
-			deserializing = true;
-			ClearAllStored();
-			if (state.items != null)
-			{
-				for (int i = 0; i < state.items.Count; i++)
-				{
-					SavedState.SavedItem item = state.items[i];
-					if (item == null)
-					{
-						continue;
-					}
-					if (!IsRectInGrid(item.rectMin, item.rectSize))
-					{
-						Debug.LogWarning($"Could not restore saved item {i} in grid storage, rect is outside grid size.", this);
-						continue;
-					}
-					if (CheckOverlap(item.rectMin, item.rectSize))
-					{
-						Debug.LogWarning($"Could not restore saved item {i} in grid storage, it would overlap another restored item.", this);
-						continue;
-					}
-					if (item.contents == null)
-					{
-						continue;
-					}
-					try
-					{
-						Vector3 rootPosition = transform.TransformPoint(item.position);
-						Quaternion rootRotation = transform.rotation * item.rotation;
-						GameObject[] objects = await ObjectSerialization.RestoreObjectsAsync(item.contents, rootPosition, rootRotation);
-						Storable deserializedStorable = IStorage.GetDeserializedStorable(objects);
-						if (deserializedStorable != null)
-						{
-							deserializedStorable.ForceMultiGrabToInventoryPose();
-							StoreInGrid(deserializedStorable, item.rectMin, item.rectSize, isPlayerInput: false);
-						}
-					}
-					catch (Exception message)
-					{
-						Debug.LogError("Error when deserializing item into grid storage. See next error for details.", this);
-						Debug.LogError(message, this);
-					}
-				}
-			}
-			deserializing = false;
->>>>>>> NEW
-
 ### FILE: Footlong/Footlong/HandAnimator.cs
 <<<<<<< OLD-ANCHOR A1:369:47:0:6113:6600dde24ca4debe:c87c40064b116dd5af5603ef:86d792a423ecd61270309ced
 # anchor: 47 line(s) of HandAnimator.cs, HandAnimator.MakePoseMatchTransform
@@ -1622,35 +1492,6 @@
 				bits = num; // REPAIRED (port/REPAIRS.md #069, v200584): a dead register value (a class pointer), never read; threw every held frame
 >>>>>>> NEW
 
-### FILE: Footlong/Footlong/InteractionHand.cs
-<<<<<<< OLD-ANCHOR A1:236:2:0:38:efb1aabfc97d91d2:4646a5d6c40533eb7bf8f5d3:17dad58d45fd26c3e3d647c9
-# anchor: 2 line(s) of InteractionHand.cs, CG_PlayHapticTaps_d__147.MoveNext
-=======
-						Haptic i = Singleton<Haptic>.I; // REPAIRED (port/REPAIRS.md #069): shared-generic Singleton<T>.I
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/InteractionHand.cs
-<<<<<<< OLD-ANCHOR A1:238:2:0:69:eb58fe1a246bb774:877bc1370c817d13269b72d4:85b737ce5d75821fc2b67281
-# anchor: 2 line(s) of InteractionHand.cs, CG_PlayHapticTaps_d__147.MoveNext
-=======
-						i.PlayHaptic(num23, 0f, interactionHand.handedness);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/InteractionHand.cs
-<<<<<<< OLD-ANCHOR A1:1412:2:0:137:f33fade694974faf:677c7792163d623552ffeef1:1e6493e48e70b49d203580c3
-# anchor: 2 line(s) of InteractionHand.cs, CG_PlayHapticTaps_d__147.DistanceGrab
-=======
-			i.PlaySound(evt, this.transform);
-			StartCoroutine(DelayedDistanceGrab(throwable2, pose, new Vector3(x, y, z))); // REPAIRED (port/REPAIRS.md #069): receiver/arguments were stale registers (the coroutine captures none of them)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/InteractionHand.cs
-<<<<<<< OLD-ANCHOR A1:2608:2:0:208:518e14ca6d7ed0f8:b2d93a53ebf27b3e1c4ab04d:a51855dffd554559a07f422b
-# anchor: 2 line(s) of InteractionHand.cs, CG_PlayHapticTaps_d__147.ApplyHandRotationOffsetSetting
-=======
-			Quaternion localRotation = Footlong.PortCompat.PortCompat.QuaternionFromEulerRad(new Vector3(0f, ((xRHand == Input.XRHand.Left) ? 0.08726646f : -0.08726646f) /* REPAIRED (port/REPAIRS.md #069, v200584): a 2-float constant table in libil2cpp.so (-5, +5 degrees), indexed by (hand == Left) */));
->>>>>>> NEW
-
 ### FILE: Footlong/Footlong/LevelLayoutUtils.cs
 <<<<<<< OLD-ANCHOR A1:690:2:0:42:11cf57a2a28e6e71:85f89fac69e35268386bac21:23921fcf5f894882f98807e0
 # anchor: 2 line(s) of LevelLayoutUtils.cs, CG_Spawn_d__0.MoveNext
@@ -1746,180 +1587,6 @@
 # anchor: 2 line(s) of LilSmokie.cs, LilSmokie.BodyPhysUpdate
 =======
 				y = CJTop_YPosInOut.x; // REPAIRED (port/REPAIRS.md #069): first component read through the struct
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:1123:5:0:154:6121f42dd93a6e92:2ada24373d86e131b00185a5:f87b961d8d62a53174d3b26b
-# anchor: 5 line(s) of Magazine.cs, CompoundMagazineGroup.GetHoldingGrabPoint
-=======
-			public GrabPoint GetHoldingGrabPoint(out Pose controllerPointWorld)
-			{
-				controllerPointWorld = Pose.identity; // REPAIRED (port/REPAIRS.md #069): definite assignment across the recovered loop (every exit assigns it)
-				List<Magazine> magazines = Magazines;
-				GrabPoint heldGrabPoint = null;
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:3000:2:0:118:d29a9073caee775d:ab768ef364dec32f2853ab38:531a86c91926ae047d77284a
-# anchor: 2 line(s) of Magazine.cs, CG__c__DisplayClass228_0.CalcRoundPoses
-=======
-										this.AddPerRoundOffset((int)num39, perRoundOffset, ref pos2, ref rot2);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:3142:2:0:57:211a69e54bba2720:831538b9c95602e80a04ab46:ecffe9a68417cf51a277015d
-# anchor: 2 line(s) of Magazine.cs, CG__c__DisplayClass228_0.CalcRoundPoses
-=======
-													array3 = array2; // REPAIRED (port/REPAIRS.md #069, v200584): the pose array carried through the loop (was the round count's register)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:3148:2:0:27:3b3b5c04acd855fd:f708d32069e2a154b8c46cbd:4b40e3918b9f694e2757cb41
-# anchor: 2 line(s) of Magazine.cs, CG__c__DisplayClass228_0.CalcRoundPoses
-=======
-												array3 = array2; // REPAIRED (port/REPAIRS.md #069, v200584): as every other branch (was null)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:3418:2:0:255:9e06757cb30d3c5d:b71b5de1395d37eb05699c41:88d441d9117b6cad97d5981d
-# anchor: 2 line(s) of Magazine.cs, CG__c__DisplayClass228_0.CalcRoundPoses
-=======
-										this.ColumnShape(num108 - columnStraightLength5, magazineRoundContainer11.ColumnCurvature, magazineRoundContainer11.ColumnAxis, magazineRoundContainer11.ColumnCurvatureAxis, out pos, out rot, out angleRad2);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:3465:2:0:120:97aac69862800a21:775334adfe6c0660c2127313:e5e9d2b0b7159b925f470c16
-# anchor: 2 line(s) of Magazine.cs, CG__c__DisplayClass228_0.CalcRoundPoses
-=======
-									this.AddPerRoundOffset((int)num109, perRoundOffset3, ref pos4, ref rot4);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:3554:2:0:244:b2c5e6c5297d0aa3:dae47c61091eb30071799e5c:1bbfc2e76a578ecc2aeb3810
-# anchor: 2 line(s) of Magazine.cs, CG__c__DisplayClass228_0.CalcRoundPoses
-=======
-					this.ColumnShape(num123 - columnStraightLength7, magazineRoundContainer13.ColumnCurvature, magazineRoundContainer13.ColumnAxis, magazineRoundContainer13.ColumnCurvatureAxis, out pos, out rot, out angleRad3);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:4428:2:0:26:f24520d93b339079:9d859567aba64ab24820178d:59b621239d2786f5c2693cdf
-# anchor: 2 line(s) of Magazine.cs, CG__c__DisplayClass228_0.ContentsChanged
-=======
-						// REPAIRED (port/REPAIRS.md #069, v200584): the scale component on the spring axis = 1 - compression,
-						// stored through the address of that component of the local copy (packed in num / value below)
-						Vector3 springScale = localScale;
-						switch (axis)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:4433:13:0:260:261df70a40ea5d2c:ad023f79888335bdf0a79f8f:4e8ed156a1bf54eb050592e1
-# anchor: 13 line(s) of Magazine.cs, CG__c__DisplayClass228_0.ContentsChanged
-=======
-						case Axis.X:
-							springScale.x = 1f - springCompression;
-							break;
-						case Axis.Y:
-							springScale.y = 1f - springCompression;
-							break;
-						case Axis.Z:
-							springScale.z = 1f - springCompression;
-							break;
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:4443:6:0:136:517836efd159f70b:f5f1f288ecdbc29edbe27ea8:69cf64e128dd838bba51eb84
-# anchor: 6 line(s) of Magazine.cs, CG__c__DisplayClass228_0.ContentsChanged
-=======
-						num = (long)(((ulong)(uint)BitConverter.SingleToInt32Bits(springScale.x) << 32) | (uint)BitConverter.SingleToInt32Bits(springScale.y));
-						value = BitConverter.SingleToInt32Bits(springScale.z);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:6001:2:0:25:34a4389719ba44e6:c97a299d8cd4efb41fb761ee:c6145bf9927a2a5dc24887e9
-# anchor: 2 line(s) of PhysicsInteractionObject.cs, PhysicsInteractionObject.OnDrawGizmos
-=======
-					// REPAIRED (port/REPAIRS.md #069, v200584): the spring-axis scale component = 1 - interpolated compression
-					// (current -> compressed by the clamped round t, then old -> that by the clamped state t), stored
-					// through the address of that component of the local copy (packed in num / value)
-					float springValue = 1f - (oldSpringCompression + (springCompression + num47 * (springCompression2 - springCompression) - oldSpringCompression) * num48);
-					Vector3 springScale = localScale;
-					switch (axis)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:6008:13:0:248:33bb635bde46bcc5:bfe61c9b54b545e732788ecd:f202c29683e2969c0246910b
-# anchor: 13 line(s) of Magazine.cs, CG__c__DisplayClass228_0.UpdateRoundInterpolation
-=======
-					case Axis.X:
-						springScale.x = springValue;
-						break;
-					case Axis.Y:
-						springScale.y = springValue;
-						break;
-					case Axis.Z:
-						springScale.z = springValue;
-						break;
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:6018:6:0:185:3c69c35d041e5017:bd0fdf3828a524cab086c1f4:0f108ffde3d9c49e076cf4dd
-# anchor: 6 line(s) of Magazine.cs, CG__c__DisplayClass228_0.UpdateRoundInterpolation
-=======
-					num = (long)(((ulong)(uint)BitConverter.SingleToInt32Bits(springScale.x) << 32) | (uint)BitConverter.SingleToInt32Bits(springScale.y));
-					value = BitConverter.SingleToInt32Bits(springScale.z);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:6488:2:0:24:81869c50c1f17307:eba3c5da6aaff951507ee865:48efd71c1c0fb99d9cd6094d
-# anchor: 2 line(s) of Magazine.cs, result.SetAxisToValue
-=======
-				vector.y = value;
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Magazine.cs
-<<<<<<< OLD-ANCHOR A1:6491:2:0:24:aa1b7170b27fff0b:dd6c4b4790b13cab9f361bf0:ffdb0908b508b0dff4ae1e4e
-# anchor: 2 line(s) of Magazine.cs, result.SetAxisToValue
-=======
-				vector.z = value;
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/MagazineCarrierLifter.cs
-<<<<<<< OLD-ANCHOR A1:825:18:0:1787:21777be18d6a7f4e:2cfc2aa629963398d56c8c72:c1fde482ed6fcfe7d62c8db2
-# anchor: 18 line(s) of MagazineCarrierLifter.cs, RoundCarrierData.Update
-=======
-					// REPAIRED (port/REPAIRS.md #069, v200584): NEON per-lane selects (fcmgt + bsl) Rewind lifted as 16-bit mask
-					// arithmetic with the range Vector2 as raw bits (__struct_bits): the ranges intersected with the loading ranges,
-					// lane 0 = select(x < lo, lo, x) = max, lane 1 = select(hi < y, hi, y) = min
-					num16 = ((x < num2) ? num2 : x);
-					num15 = ((num < y) ? num : y);
-					num18 = ((x2 < num4) ? num4 : x2);
-					num17 = ((num3 < y2) ? num3 : y2);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/MagazineCarrierLifter.cs
-<<<<<<< OLD-ANCHOR A1:851:15:0:1833:5763405a24217a3d:9251e5de8a42dda18b40cea8:2053efc03fde94dd44b95f08
-# anchor: 15 line(s) of MagazineCarrierLifter.cs, RoundCarrierData.Update
-=======
-					// REPAIRED (port/REPAIRS.md #069, v200584): the same NEON selects: the animation range clamped to the chambering
-					// point (both lanes against animationRangeWhenChambering.x), the bolt range intersected with boltRangeWhenChambering
-					num26 = ((x3 < num16) ? num16 : x3);
-					num25 = ((num15 < x3) ? num15 : x3);
-					num28 = ((x4 < num18) ? num18 : x4);
-					num27 = ((num17 < y3) ? num17 : y3);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/MagazineCarrierLifter.cs
-<<<<<<< OLD-ANCHOR A1:1042:2:0:84:625f69d1db782494:b961c806e9798e0d46b1b606:e6ec0d5c0388029525460541
-# anchor: 2 line(s) of MagazineCarrierLifter.cs, RoundCarrierData.UpdateCyclic
-=======
-										magazineCarrierLifter2 = this; /* REPAIRED (port/REPAIRS.md #069, v200584): the receiver register reused for a number */
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/MagazineCarrierLifter.cs
-<<<<<<< OLD-ANCHOR A1:1055:2:0:91:cbb863e18d3ba3dd:b353a961fd10d15c40be7465:65be6de45cd54a53878cae09
-# anchor: 2 line(s) of MagazineCarrierLifter.cs, RoundCarrierData.UpdateCyclic
-=======
-								magazineCarrierLifter2 = this; /* REPAIRED (port/REPAIRS.md #069, v200584): the receiver register reused for a number */
 >>>>>>> NEW
 
 ### FILE: Footlong/Footlong/MagazineWell.cs
@@ -2046,45 +1713,6 @@
 =======
 >>>>>>> NEW
 
-### FILE: Footlong/Footlong/MeleeWeapon.cs
-<<<<<<< OLD-ANCHOR A1:388:6:0:191:81bd79de5296bfed:43979197ab5e039db65856df:02f17dc206ab5377c940fa7f
-# anchor: 6 line(s) of MeleeWeapon.cs, AutoAimParams.OnCollisionEnter
-=======
-			float damageMultiplier = 0f;
-			List<IGetBluntHit> value = null;
-			if (!enabled)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/MeleeWeapon.cs
-<<<<<<< OLD-ANCHOR A1:511:12:0:556:5da44a3bdae01249:d730171c38024710435a2af8:d5a2b2cb7a13b08bdf3ecd49
-# anchor: 12 line(s) of MeleeWeapon.cs, AutoAimParams.OnCollisionEnter
-=======
-						// REPAIRED (port/REPAIRS.md #069): the BluntHitSummary (336 bytes in v200596 and v200599, which dropped its impulse
-						// field; 344 before) was built in the frame (Memset/Memcpy) from the values read here, in field order. v200596:
-						// num24 = |contact normal . relativeVelocity| and the factor is 1.5 (was impulse / smaller mass and 10). v200599:
-						// the same summary, built after the game's own log line of the hit (machine code 0x4E82F68 Debug.Log, 0x4E82F7C
-						// the Memset). soundClass is left as the Memset made it (0, Small): the machine code (v200584 to v200599) never
-						// stores it here - the v200584 repair's `soundClass = bluntSoundClass` was an inference
-						BluntHitSummary bluntHitSummary = new BluntHitSummary
-						{
-							source = GetDamageSource(),
-							rigidbody = Rigidbody,
-							collider = contactPoint.thisCollider,
-							hitCollider = contactPoint.otherCollider,
-							position = contactPoint.point,
-							normal = contactPoint.normal,
-							relativeVelocity = collision.relativeVelocity,
-							strength = ((float)System.Math.Sqrt(num24 + 1f + -0.5f) + -1f) * 1.5f * damageMultiplier
-						};
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/MeleeWeapon.cs
-<<<<<<< OLD-ANCHOR A1:599:3:0:125:85b0afd1a8faf217:57ff260edca114ebe4c02b6c:2151203b11013d3c570bb2ff
-# anchor: 3 line(s) of MeleeWeapon.cs, AutoAimParams.OnCollisionEnter
-=======
-										getBluntHit.BluntHit(bluntHitSummary); // REPAIRED (port/REPAIRS.md #069)
->>>>>>> NEW
-
 ### FILE: Footlong/Footlong/MenuLinkedObjectController.cs
 <<<<<<< OLD-ANCHOR A1:461:19:0:621:1315a093a69aec98:95bb4c8a291ca5f3833ffc7c:4a6496d23191763d82998ee8
 # anchor: 19 line(s) of MenuLinkedObjectController.cs, CG_ResetContentPos_d__37.LinkObject
@@ -2140,238 +1768,6 @@
 # anchor: 2 line(s) of PasswordTarget.cs, PasswordTarget.DebugHit
 =======
 			OnHit(default(HitSummary)); // REPAIRED (port/REPAIRS.md #069): debug hit; the argument register held a code address
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:323:2:0:203:9cf75b18600056f4:2e482b344c83528549aebb34:b1bc298910f894b788c76a9f
-# anchor: 2 line(s) of Player.cs, CG_AllSlots_d__10.GetSlot
-=======
-					result = (gloveHand.HasValue && gloveHand.GetValueOrDefault() == Input.XRHand.Left) ? gloveLeft : gloveRight; // REPAIRED (port/REPAIRS.md #069, v200584): the Nullable's first byte is HasValue
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:1422:3:0:139:7237b4d4cf22426d:bc4e786dd0c28c3daee72077:f3741f674dd0dde178e9716c
-# anchor: 3 line(s) of Player.cs, of
-=======
-					object bits_obj = null;
-					IEnumerable<Storable> enumerable2 = CG_GetAllStorables_g__RecursiveScan_236_0((IStorage)bits_obj, 0);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:1437:4:0:228:d4d2f21af5c79a64:c172d1206f1a1455d508f461:4efd67472cf6b08497329253
-# anchor: 4 line(s) of Player.cs, of
-=======
-						bits_obj = enumerator2.Current; /* REPAIRED (port/REPAIRS.md #069, v200584): interface call (IEnumerator<Pocket>.Current) */
-						if (!((Pocket)bits_obj).Occupied)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:2818:2:0:69:02c69050004b2d57:24b1d663c38f4c903e433061:c6fdff08c075a959bf487ed7
-# anchor: 2 line(s) of Player.cs, of.Start
-=======
-			visual = aiVisual; // REPAIRED (port/REPAIRS.md #069, v200584): the one-float struct copy (was __struct_bits); its throw left the AI entity without AIVisual/ArmedComp/..., and Player.Write's SetComponentData<ArmedComp> then overwrote entity-store memory (native crash in LocalToWorldSystem)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:3096:2:0:165:48df0062e6824310:3bae3aaecc5e9956f12fd873:3acc471d34e26e82e6f4b67d
-# anchor: 2 line(s) of Player.cs, call.UpdateResolution
-=======
-			if (!resolutionMode.HasValue || enumIndex != (int)resolutionMode.GetValueOrDefault()) // REPAIRED (port/REPAIRS.md #069, v200584): the Nullable's HasValue byte
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:5087:3:0:31:e3b0c44298fc1c14:a96a086dcb1c882ade154b89:3ba3fbcf03f9244c811d27d6
-# anchor: 3 line(s) of Player.cs, of.RestorePockets
-=======
-
-		// REBUILT (port/REPAIRS.md #069, v200584): the save component was fetched by an interface-dispatch search plus a
-		// generic virtual call (ISaveDataScope.GetOrCreateComponent<PlayerCosmeticsSaveData>) and its list read through
-		// raw offsets (+40 = EquippedCosmetics): rebuilt on the recovered control flow - the worn cosmetics were never
-		// saved or restored.
-		public void SaveCosmetics()
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:5094:4:0:292:14ed0776fa620539:eaef9a968415516186c615a8:8a0f1e7cc580a90cf6f78d4f
-# anchor: 4 line(s) of Player.cs, of.SaveCosmetics
-=======
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:5096:80:0:2837:e03c710eb64d5761:bd6c6915585ce6eadb7dbf79:39bb46ec7b268dcf98871517
-# anchor: 80 line(s) of Player.cs, call.SaveCosmetics
-=======
-				return;
-			}
-			PlayerCosmeticsSaveData data = SaveManager.CurrentProfile.GetOrCreateComponent<PlayerCosmeticsSaveData>(_cosmeticsSaveLocation.Namespace, _cosmeticsSaveLocation.Name);
-			data.EquippedCosmetics.Clear();
-			foreach (WearableSlot current in wearableSlots.CosmeticSlots())
-			{
-				if (current.Occupied)
-				{
-					GameObject objectToSerialize = current.Storage.GetObjectToSerialize();
-					if (!(objectToSerialize == null))
-					{
-						SavedPlayerState.SavedWearableSlot savedWearableSlot = new SavedPlayerState.SavedWearableSlot();
-						savedWearableSlot.Slot = current.slot;
-						savedWearableSlot.GloveHand = current.gloveHand;
-						savedWearableSlot.State = ObjectSerialization.SaveObjectState(objectToSerialize, rootOnly: true);
-						data.EquippedCosmetics.Add(savedWearableSlot);
-					}
-				}
-			}
-			data.SetDirty();
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:5120:4:0:291:9c7d93b01aa49b24:5bcecfe8bb758603b94e9869:02e93e87f5c50e94cb95f89c
-# anchor: 4 line(s) of Player.cs, of.LoadCosmetics
-=======
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:5123:16:0:532:e03c710eb64d5761:e662feca35d08ed955f14d6d:96fa549d1e09cc77942a8039
-# anchor: 16 line(s) of Player.cs, call.LoadCosmetics
-=======
-				return;
-			}
-			PlayerCosmeticsSaveData data = SaveManager.CurrentProfile.GetOrCreateComponent<PlayerCosmeticsSaveData>(_cosmeticsSaveLocation.Namespace, _cosmeticsSaveLocation.Name);
-			foreach (WearableSlot current in this.wearableSlots.CosmeticSlots())
-			{
-				current.SetHarnessed(null);
-				if (current.Occupied)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:5131:29:0:803:0840fc6c2fa27773:ffd2fc2c8d0efd343eb11b1b:abcad8f120424b5e8b84aa72
-# anchor: 29 line(s) of Player.cs, call.LoadCosmetics
-=======
-					Wearable wearable = current.RemoveFromSlot(null);
-					if ((bool)wearable)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:5134:6:0:154:5f3e2ed2929f80c7:59e0987a1c8377d93a8b9cde:59c9885d1738c78ed0184c1f
-# anchor: 6 line(s) of Player.cs, of.LoadCosmetics
-=======
-						UnityEngine.Object.Destroy(wearable.gameObject);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:5137:2:0:15:e17a66739c7ec59f:132290f20827e3c874dc1588:b4896748a58d966a8b48456a
-# anchor: 2 line(s) of Player.cs, of.LoadCosmetics
-=======
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Player.cs
-<<<<<<< OLD-ANCHOR A1:5138:6:0:193:cb905868358646c1:84bf82af9bc612efe0c4dd7a:ba9bccb5deec69b9dc763aa8
-# anchor: 6 line(s) of Player.cs, of.LoadCosmetics
-=======
-			foreach (SavedPlayerState.SavedWearableSlot item in data.EquippedCosmetics)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/PneumaticStation.cs
-<<<<<<< OLD-ANCHOR A1:113:346:0:12298:4ffaefcc81db12fe:fb6135f0937b2b45eb30ae49:01862d590ab0056a2a2f186b
-# anchor: 346 line(s) of PneumaticStation.cs, CG_AddLoot_d__35.MoveNext
-=======
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/PneumaticStation.cs
-<<<<<<< OLD-ANCHOR A1:638:3:0:97:e729716fad3c8af1:4c71005426a205ebc619c91e:3d6f8bafb50b6652c28396f5
-# anchor: 3 line(s) of PneumaticStation.cs, CG_SpawnContainer_d__30.AddLoot
-=======
-		public async Awaitable AddLoot(IList<LootItem> loot)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/PneumaticStation.cs
-<<<<<<< OLD-ANCHOR A1:640:8:0:325:b88390a1731197a4:a4c78f0691dfc85ff00742f4:d31ded65830af3fe5660f41f
-# anchor: 8 line(s) of PneumaticStation.cs, CG_SpawnContainer_d__30.AddLoot
-=======
-			// REBUILT (port/REPAIRS.md #061): the state machine's frame was addressed through a raw pointer (local96)
-			if (ContainerPresent || AnimState != anim_containerGoneIdle)
-			{
-				Debug.LogWarning("Cannot add loot to pneumatic container because it has already been delivered!");
-				return;
-			}
-			if (Container == null)
-			{
-				await CreateContainer();
-			}
-			foreach (LootItem item in loot)
-			{
-				Vector3 position = Container.transform.position;
-				Quaternion rotation = Container.transform.rotation;
-				GameObject result = await LootSpawning.SpawnLootItemAsync(item, position, rotation);
-				if (result.TryGetComponent(out Storable component))
-				{
-					Container.AddItem(component, expand: true);
-				}
-				else
-				{
-					Debug.LogWarning("Cannot add loot item '" + result.name + "' to pneumatic container because it has no Storable component.");
-				}
-			}
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/PneumaticStation.cs
-<<<<<<< OLD-ANCHOR A1:666:3:0:116:6f85c2c68c402c3a:4fa3f803c07e893d61c83913:489cc7d5c91d4e9b6c498e49
-# anchor: 3 line(s) of PneumaticStation.cs, CG_SpawnContainer_d__30.AddLoot
-=======
-		public async Awaitable AddLoot(IList<CompoundObjectState> objectStates)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/PneumaticStation.cs
-<<<<<<< OLD-ANCHOR A1:668:8:0:341:bf7fcd70a82dacb1:9d677d2463835bdf6b05d849:9123f46ab120293001e17d04
-# anchor: 8 line(s) of PneumaticStation.cs, CG_SpawnContainer_d__30.AddLoot
-=======
-			// REBUILT (port/REPAIRS.md #061): the state machine's frame was addressed through a raw pointer (local96)
-			if (ContainerPresent || AnimState != anim_containerGoneIdle)
-			{
-				Debug.LogWarning("Cannot add loot to pneumatic container because it has already been delivered!");
-				return;
-			}
-			if (Container == null)
-			{
-				await CreateContainer();
-			}
-			foreach (CompoundObjectState state in objectStates)
-			{
-				Vector3 position = Container.transform.position;
-				Quaternion rotation = Container.transform.rotation;
-				GameObject[] objects = await ObjectSerialization.RestoreObjectsAsync(state, position, rotation);
-				Storable deserializedStorable = IStorage.GetDeserializedStorable(objects);
-				if (deserializedStorable == null)
-				{
-					Debug.LogWarning("Failed to add loot to pneumatic container because there was no Storable component on any of the instantiated objects.");
-				}
-				else
-				{
-					Container.AddItem(deserializedStorable, expand: true);
-				}
-			}
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Pocket.cs
-<<<<<<< OLD-ANCHOR A1:869:12:0:259:ebe8cd58d9d14ffc:793351d8ce0a2a1caee95d23:540ad360ce225f7327b1988c
-# anchor: 12 line(s) of Pocket.cs, CG_GetStoredLocal_d__88.Remove
-=======
-				storable2.RemovedFromStorage(pocket); // REPAIRED (port/REPAIRS.md #069): Storable.RemovedFromStorage inlined (raises the event from outside its class)
-				Storable storable3 = pocket.m_storage.storable;
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Pocket.cs
-<<<<<<< OLD-ANCHOR A1:1095:2:0:627:aff73226ba8771c4:da27f4bd2b49619ffe52616b:5a3e939c3da50431d464d15a
-# anchor: 2 line(s) of Pocket.cs, CG_GetStoredLocal_d__88.CreateProxyRenderer
-=======
-			Quaternion quaternion2 = Quaternion.LookRotation(new Vector3(System.BitConverter.Int32BitsToSingle((num8 & BitConverter.SingleToInt32Bits(value)) | (~num8 & BitConverter.SingleToInt32Bits(num2))) /* REPAIRED (port/REPAIRS.md #069, v200584): float bits used as a number (fbscan) */, System.BitConverter.Int32BitsToSingle((int)(((((uint)num8 | ((ulong)(uint)(((int)((flag2 ? 1u : 0u) << 31) < 0) ? (-1) : 0) << 32)) & ((uint)BitConverter.SingleToInt32Bits(value) | ((ulong)(uint)BitConverter.SingleToInt32Bits(0f - num3) << 32))) | (~((uint)num8 | ((ulong)(uint)(((int)((flag2 ? 1u : 0u) << 31) < 0) ? (-1) : 0) << 32)) & ((uint)BitConverter.SingleToInt32Bits(num2) | ((ulong)(uint)BitConverter.SingleToInt32Bits(num3) << 32)))) >> 32)) /* REPAIRED (port/REPAIRS.md #069, v200584): float bits used as a number (fbscan) */, (!(num7 < 0f)) ? num4 : (0f - num4)), in upwards);
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Pocket.cs
-<<<<<<< OLD-ANCHOR A1:1536:12:0:237:cbe106d110c4c854:d2cfd8da14cb4bc4b3df511c:d442476fa9908544de60807c
-# anchor: 12 line(s) of Pocket.cs, CG_GetStoredLocal_d__88.RemoveFromPocket
-=======
-			storable.RemovedFromStorage(this); // REPAIRED (port/REPAIRS.md #069): Storable.RemovedFromStorage inlined (raises the event from outside its class)
-			Storable storable2 = m_storage.storable;
 >>>>>>> NEW
 
 ### FILE: Footlong/Footlong/PulseMine.cs
@@ -2732,13 +2128,6 @@
 # anchor: 2 line(s) of StoreBox.cs, SavedStoreBoxState.ModifyStorageGridSize
 =======
 					Vector2Int vector2Int = new Vector2Int(gridSize.y, gridSize.x); // REPAIRED (port/REPAIRS.md #069, v200584): the grid size rotated (y | x << 32; t1 = gridSize's bits)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/StripperClip.cs
-<<<<<<< OLD-ANCHOR A1:2206:3:0:76:c2b6199cc1475875:f0a91759e6906108473e4627:fea6b1d5ef20a32b09d3b8b5
-# anchor: 3 line(s) of StripperClip.cs, result.UpdateGrabPointAudio
-=======
-						RoundData roundData = new RoundData(itemDef); // REPAIRED (port/REPAIRS.md #069): constructor inlined
 >>>>>>> NEW
 
 ### FILE: Footlong/Footlong/StripperClipSocket.cs
@@ -4070,100 +3459,6 @@
 		}
 >>>>>>> NEW
 
-### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
-<<<<<<< OLD-ANCHOR A1:16:287:0:9374:d8f2a76bdd5f6c7c:e799ee199fdc5748d69c4b2d:55e5c31791efd930b1014a06
-# anchor: 287 line(s) of ObjectSerialization.cs, ObjectSerialization
-=======
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
-<<<<<<< OLD-ANCHOR A1:534:3:0:152:60f5ef593a00dd84:28c6ff9e90e227f455e34624:03c850445a2bae932d92b0cd
-# anchor: 3 line(s) of ObjectSerialization.cs, CG_RestoreScene_d__7.RestoreObjects
-=======
-						enumerator = enumerator2; // REPAIRED (port/REPAIRS.md #056); #069 v200584: the `_list = null` that preceded this copy cleared the enumerator it copies (IL2CPP cleared the stale temporary after it) - every saved compound with affixments threw
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
-<<<<<<< OLD-ANCHOR A1:692:8:0:242:3b95cde974d51134:475d3c61bf3408cad2e6fc7a:08824061f065ec63fc62f22c
-# anchor: 8 line(s) of ObjectSerialization.cs, CG_RestoreScene_d__7.RestoreObjects
-=======
-						_deserializingDepth += -1; // REPAIRED (port/REPAIRS.md #069): the pending-exception register lived in enumerator2's (nulled) slot
-						return array;
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
-<<<<<<< OLD-ANCHOR A1:704:3:0:193:2fb1e63d87d89826:ed8bc0b850f8f536f13511de:5075f083f094fcd728058cd6
-# anchor: 3 line(s) of ObjectSerialization.cs, CG_RestoreScene_d__7.RestoreObjects
-=======
-		public static async Awaitable<GameObject[]> RestoreObjectsAsync(CompoundObjectState state, Vector3 rootPosition, Quaternion rootRotation)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
-<<<<<<< OLD-ANCHOR A1:706:9:0:406:7cc2039f584b3da3:5d671f48afe558a3125d956d:086cdbcbfc06103c67a50d48
-# anchor: 9 line(s) of ObjectSerialization.cs, CG_RestoreScene_d__7.RestoreObjectsAsync
-=======
-			// REBUILT (port/REPAIRS.md #069): shared-generic awaiter/TryGetAsset; +56 of the ItemDef = _prefab (ItemDef.Prefab)
-			List<ObjectHandle<GameObject>> loadedReferences = new List<ObjectHandle<GameObject>>();
-			foreach (CompoundObjectState.ObjectState current in state.Objects)
-			{
-				if (!current.ItemDef.TryGetAsset(out ItemDef asset) || asset.Prefab == null)
-				{
-					continue;
-				}
-				ObjectHandle<GameObject> handle = await asset.Prefab.GetHandleAsync("RestoreObjectsAsync", @"D:\TeamCity\buildAgent\work\72bff37c29fc5e52\Footlong\Assets\Scripts\Serialization\ObjectSerialization.cs", 477);
-				loadedReferences.Add(handle);
-			}
-			GameObject[] result = RestoreObjects(state, rootPosition, rootRotation);
-			foreach (ObjectHandle<GameObject> loadedReference in loadedReferences)
-			{
-				loadedReference.Release();
-			}
-			return result;
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
-<<<<<<< OLD-ANCHOR A1:726:3:0:133:69a58f0cf8f3348e:5626d19f4dc1e9072524cc3f:689669e59070430dc62ca0a3
-# anchor: 3 line(s) of ObjectSerialization.cs, CG_RestoreScene_d__7.RestoreObjectsAsync
-=======
-		public static async Awaitable<GameObject[]> RestoreScene(SavedSceneState sceneState)
->>>>>>> NEW
-
-### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
-<<<<<<< OLD-ANCHOR A1:728:7:0:319:aac64d3f828c2370:24973e03d602a5c78f93daed:dfe2b0103fb2a8a88adac158
-# anchor: 7 line(s) of ObjectSerialization.cs, CG_RestoreScene_d__7.RestoreScene
-=======
-			// REBUILT (port/REPAIRS.md #069): the awaited call was an unidentified native returning an Awaitable with no
-			// arguments - Awaitable.NextFrameAsync() (inferred: let the Destroy()s above take effect)
-			if (SceneSettings.Current != null)
-			{
-				ExternalReference refId = SceneSettings.Current.SceneDef.RefId;
-				if (sceneState.SceneRef != refId)
-				{
-					Debug.LogError("Cannot restore scene, this scene file is for a different scene.");
-					return Array.Empty<GameObject>();
-				}
-			}
-			else
-			{
-				Debug.LogWarning("Current scene does not have a scene settings. This might not be the right scene for the file but will restore scene anyway.");
-			}
-			SerializableObjectRoot[] array = UnityEngine.Object.FindObjectsByType<SerializableObjectRoot>(FindObjectsSortMode.None);
-			for (int i = 0; i < array.Length; i++)
-			{
-				if (!CompoundBodyUtility.IsPlayerWearingOrHoldingObject(array[i].gameObject))
-				{
-					UnityEngine.Object.Destroy(array[i].gameObject);
-				}
-			}
-			await Awaitable.NextFrameAsync();
-			List<GameObject> list = new List<GameObject>();
-			foreach (CompoundObjectState current in sceneState.ObjectsInScene)
-			{
-				list.AddRange(RestoreObjects(current, Vector3.zero, Quaternion.identity));
-			}
-			return list.ToArray();
->>>>>>> NEW
-
 ### FILE: Footlong/Footlong/Serialization/Vector2IntConverter.cs
 <<<<<<< OLD-ANCHOR A1:25:2:0:113:987ac1b7a4a4c058:8f07a546b2a38b1f62dd9a0a:c89e1f8003036785c3a3a0b8
 # anchor: 2 line(s) of Vector2IntConverter.cs, Vector2IntConverter.ReadJson
@@ -5296,13 +4591,6 @@ namespace Footlong.VendOS.Easing
 			if (!singleton.EnableTrails) // REPAIRED (port/REPAIRS.md #069, v200584): the settings' first byte (struct_bits & 1)
 >>>>>>> NEW
 
-### FILE: Footlong.Ballistics/Footlong/Ballistics/McDrag.cs
-<<<<<<< OLD-ANCHOR A1:205:2:0:91:9b624dbeed2c2145:673c1e755138a13fadcf39f1:a8e411f261c107471f58e582
-# anchor: 2 line(s) of McDrag.cs, McDrag.EvaluateDragCoefficient
-=======
-			int value4 = BitConverter.SingleToInt32Bits((num2 < 1f) ? 0.0531f : 0.0345f); // REPAIRED (port/REPAIRS.md #069, v200584): a 2-entry constant table in libil2cpp.so (VA 26933696 in v200599, 26933504 in v200596, 26921232 in v200584: 0.0345, 0.0531), indexed by Mach < 1
->>>>>>> NEW
-
 ### FILE: Footlong.Ballistics/Footlong/Ballistics/ProjectileInitSystem.cs
 <<<<<<< OLD-ANCHOR A1:285:4:0:361:ef87fbb6f3da20b8:2cbd84872abe9b4a7cf45b36:afb4eb45aa70022f98b1caa1
 # anchor: 4 line(s) of ProjectileInitSystem.cs, TypeHandle.__AssignHandles
@@ -5476,4 +4764,607 @@ namespace Footlong.VendOS.Easing
 # anchor: 2 line(s) of SensorRaycastSystem.cs, TypeHandle.OnUpdate
 =======
 				int length = commands.Length; // REPAIRED (port/REPAIRS.md #069)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/ActionLock.cs
+<<<<<<< OLD-ANCHOR A1:41:2:0:90:e254fed6dc0baef7:b65cd85a1d09777d1ab88a59:4a0ddf5b7b73ca64c4406cf9
+=======
+				_actionLock.UpdateCyclic(bolt, boltPosNrmCur, boltPosNrmPrev); // REPAIRED (port/REPAIRS.md #069): was (CyclicBolt)firearm (wrong argument register; the parameter is unused)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/ActionLock.cs
+<<<<<<< OLD-ANCHOR A1:154:2:0:114:f601540afeefbbd9:8e222ed2fde52f915743737a:29f7e15e3a9979dd21114fb5
+=======
+			UpdateCyclic(bolt, boltPosNrmCur, boltPosNrmPrev); // REPAIRED (port/REPAIRS.md #069): the argument register still held a code address; UpdateCyclic ignores its bolt
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/GridStorage.cs
+<<<<<<< OLD-ANCHOR A1:610:281:0:8037:d8f2a76bdd5f6c7c:cbe94f6a9072df7328eebc75:e2d7ea0212f03dde8766371f
+=======
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/GridStorage.cs
+<<<<<<< OLD-ANCHOR A1:1195:2:0:364:3b42dfdf95c98c60:7075409d23ce94b2443c5a62:3e537d5cf38151355f23e284
+=======
+			return new Vector2Int(((gridPos.x >= 0) ? ((gridPos.x >= x) ? x : gridPos.x) : 0), ((gridPos.y >= 0) ? ((gridPos.y >= y) ? y : gridPos.y) : 0)); // REPAIRED (port/REPAIRS.md #061): packed-Vector2Int clamp (y >= 0 tested on the 64-bit value)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/GridStorage.cs
+<<<<<<< OLD-ANCHOR A1:1213:2:0:336:f3a31df1b37a0cae:3a58fd6c829399f5a957f1cd:9b4c99525fed9e2372701c70
+=======
+			return new Vector2Int(((min.x >= 0) ? ((min.x >= num) ? num : min.x) : 0), ((min.y >= 0) ? ((min.y >= num2) ? num2 : min.y) : 0)); // REPAIRED (port/REPAIRS.md #061): packed-Vector2Int clamp (y >= 0 tested on the 64-bit value)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/GridStorage.cs
+<<<<<<< OLD-ANCHOR A1:1434:3:0:277:806d7d57a114316c:6fa595e2286c32aacf6987c5:ce9727962ee32ea565255414
+=======
+			Vector2Int pos2 = new Vector2Int(((vector2Int3.x >= 0) ? ((vector2Int3.x >= num6) ? num6 : vector2Int3.x) : 0), ((vector2Int3.y >= 0) ? ((vector2Int3.y >= num7) ? num7 : vector2Int3.y) : 0)); // REPAIRED (port/REPAIRS.md #061): packed-Vector2Int clamp (y >= 0 tested on the 64-bit value)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/GridStorage.cs
+<<<<<<< OLD-ANCHOR A1:1437:2:0:68:e1ddebddc76f40f5:fa06372cb85bcfe2e4939eba:34171de659e0f001cfec33f3
+=======
+				Vector2Int pos3 = pos2;
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/GridStorage.cs
+<<<<<<< OLD-ANCHOR A1:1446:2:0:75:640dc8f1a1baa347:bdf14077df87807a521a62a1:07f29f769462f24bab5962d3
+=======
+				Vector2Int vector2Int4 = pos2;
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/GridStorage.cs
+<<<<<<< OLD-ANCHOR A1:2662:3:0:114:1ccb7e41c6031881:583e4afc8380c1cef7e9ba44:769e5f9ba55d58fc9f414c2c
+=======
+		public async Awaitable RestoreStateAsync(SavedState state)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/GridStorage.cs
+<<<<<<< OLD-ANCHOR A1:2664:8:0:338:dd150d0083c85891:aab2a6361e4a2004ced4be17:075988e74b80a703c36b0104
+=======
+			// REBUILT (port/REPAIRS.md #061): the awaiter of the shared Awaitable<T> was copied through its private _coroutine
+			// v200609: each item is restored inside its own try / catch (the game's new LSDA region covers the whole item, its
+			// checks and warnings included); one bad item is logged and the rest are restored
+			if (state == null)
+			{
+				return;
+			}
+			if (deserializing)
+			{
+				Debug.LogError("Called RestoreStateAsync while already deserializing");
+				return;
+			}
+			deserializing = true;
+			ClearAllStored();
+			if (state.items != null)
+			{
+				for (int i = 0; i < state.items.Count; i++)
+				{
+					try
+					{
+						SavedState.SavedItem item = state.items[i];
+						if (item == null)
+						{
+							continue;
+						}
+						if (!IsRectInGrid(item.rectMin, item.rectSize))
+						{
+							Debug.LogWarning($"Could not restore saved item {i} in grid storage, rect is outside grid size.", this);
+							continue;
+						}
+						if (CheckOverlap(item.rectMin, item.rectSize))
+						{
+							Debug.LogWarning($"Could not restore saved item {i} in grid storage, it would overlap another restored item.", this);
+							continue;
+						}
+						if (item.contents == null)
+						{
+							continue;
+						}
+						Vector3 rootPosition = transform.TransformPoint(item.position);
+						Quaternion rootRotation = transform.rotation * item.rotation;
+						GameObject[] objects = await ObjectSerialization.RestoreObjectsAsync(item.contents, rootPosition, rootRotation);
+						Storable deserializedStorable = IStorage.GetDeserializedStorable(objects);
+						if (deserializedStorable != null)
+						{
+							deserializedStorable.ForceMultiGrabToInventoryPose();
+							StoreInGrid(deserializedStorable, item.rectMin, item.rectSize, isPlayerInput: false);
+						}
+					}
+					catch (Exception message)
+					{
+						Debug.LogError("Error when deserializing item into grid storage. See next error for details.", this);
+						Debug.LogError(message, this);
+					}
+				}
+			}
+			deserializing = false;
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/InteractionHand.cs
+<<<<<<< OLD-ANCHOR A1:236:2:0:161:45f8fff1262d102b:0b70b1651325841c99e9e185:d593f944ecf91a3171bb0494
+=======
+						Singleton<Haptic>.I.PlayHaptic(amplitude, 0f, (interactionHand.xrHand == Input.XRHand.Left) ? Player.Handedness.Left : Player.Handedness.Right); // REPAIRED (port/REPAIRS.md #069): shared-generic Singleton<T>.I
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/InteractionHand.cs
+<<<<<<< OLD-ANCHOR A1:1409:2:0:137:f33fade694974faf:677c7792163d623552ffeef1:1e6493e48e70b49d203580c3
+=======
+			i.PlaySound(evt, this.transform);
+			StartCoroutine(DelayedDistanceGrab(throwable2, pose, new Vector3(x, y, z))); // REPAIRED (port/REPAIRS.md #069): receiver/arguments were stale registers (the coroutine captures none of them)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/InteractionHand.cs
+<<<<<<< OLD-ANCHOR A1:2550:2:0:208:0626424572355bd2:5ceb2972f15f00dd34897514:807c576c33b5d4c04c9d9356
+=======
+			Quaternion localRotation = Footlong.PortCompat.PortCompat.QuaternionFromEulerRad(new Vector3(0f, ((xRHand == Input.XRHand.Left) ? 0.08726646f : -0.08726646f) /* REPAIRED (port/REPAIRS.md #069, v200584): a 2-float constant table in libil2cpp.so (-5, +5 degrees; 0x19B2C20 in v200609), indexed by (hand == Left) */));
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:1123:5:0:154:6121f42dd93a6e92:2ada24373d86e131b00185a5:f87b961d8d62a53174d3b26b
+=======
+			public GrabPoint GetHoldingGrabPoint(out Pose controllerPointWorld)
+			{
+				controllerPointWorld = Pose.identity; // REPAIRED (port/REPAIRS.md #069): definite assignment across the recovered loop (every exit assigns it)
+				List<Magazine> magazines = Magazines;
+				GrabPoint heldGrabPoint = null;
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:3032:2:0:118:d29a9073caee775d:01871cd63f341511dfc61f79:531a86c91926ae047d77284a
+=======
+										this.AddPerRoundOffset((int)num39, perRoundOffset, ref pos2, ref rot2); // REPAIRED (port/REPAIRS.md #069): the receiver register reused for a number
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:3174:2:0:57:211a69e54bba2720:831538b9c95602e80a04ab46:ecffe9a68417cf51a277015d
+=======
+													array3 = array2; // REPAIRED (port/REPAIRS.md #069, v200584): the pose array carried through the loop (was the round count's register)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:3180:2:0:27:3b3b5c04acd855fd:f708d32069e2a154b8c46cbd:4b40e3918b9f694e2757cb41
+=======
+												array3 = array2; // REPAIRED (port/REPAIRS.md #069, v200584): as every other branch (was null)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:3450:2:0:255:9e06757cb30d3c5d:b71b5de1395d37eb05699c41:88d441d9117b6cad97d5981d
+=======
+										this.ColumnShape(num108 - columnStraightLength5, magazineRoundContainer11.ColumnCurvature, magazineRoundContainer11.ColumnAxis, magazineRoundContainer11.ColumnCurvatureAxis, out pos, out rot, out angleRad2);
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:3497:2:0:120:97aac69862800a21:28ca42e60fd3628301fce7e5:e5e9d2b0b7159b925f470c16
+=======
+									this.AddPerRoundOffset((int)num109, perRoundOffset3, ref pos4, ref rot4); // REPAIRED (port/REPAIRS.md #069): the receiver register reused for a number
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:3727:2:0:244:38504a9afce16599:804d1c5373a60071227c3f69:711dd6a6301b9471a5ca34ff
+=======
+					this.ColumnShape(num143 - columnStraightLength8, magazineRoundContainer14.ColumnCurvature, magazineRoundContainer14.ColumnAxis, magazineRoundContainer14.ColumnCurvatureAxis, out pos, out rot, out angleRad3);
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:4478:2:0:26:f24520d93b339079:9d859567aba64ab24820178d:59b621239d2786f5c2693cdf
+=======
+						// REPAIRED (port/REPAIRS.md #069, v200584): the scale component on the spring axis = 1 - compression,
+						// stored through the address of that component of the local copy (packed in num / value below)
+						Vector3 springScale = localScale;
+						switch (axis)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:4483:13:0:260:261df70a40ea5d2c:ad023f79888335bdf0a79f8f:4e8ed156a1bf54eb050592e1
+=======
+						case Axis.X:
+							springScale.x = 1f - springCompression;
+							break;
+						case Axis.Y:
+							springScale.y = 1f - springCompression;
+							break;
+						case Axis.Z:
+							springScale.z = 1f - springCompression;
+							break;
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:4493:6:0:136:517836efd159f70b:f5f1f288ecdbc29edbe27ea8:69cf64e128dd838bba51eb84
+=======
+						num = (long)(((ulong)(uint)BitConverter.SingleToInt32Bits(springScale.x) << 32) | (uint)BitConverter.SingleToInt32Bits(springScale.y));
+						value = BitConverter.SingleToInt32Bits(springScale.z);
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:6051:2:0:25:34a4389719ba44e6:c97a299d8cd4efb41fb761ee:c6145bf9927a2a5dc24887e9
+=======
+					// REPAIRED (port/REPAIRS.md #069, v200584): the spring-axis scale component = 1 - interpolated compression
+					// (current -> compressed by the clamped round t, then old -> that by the clamped state t), stored
+					// through the address of that component of the local copy (packed in num / value)
+					float springValue = 1f - (oldSpringCompression + (springCompression + num47 * (springCompression2 - springCompression) - oldSpringCompression) * num48);
+					Vector3 springScale = localScale;
+					switch (axis)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:6058:13:0:248:33bb635bde46bcc5:bfe61c9b54b545e732788ecd:f202c29683e2969c0246910b
+=======
+					case Axis.X:
+						springScale.x = springValue;
+						break;
+					case Axis.Y:
+						springScale.y = springValue;
+						break;
+					case Axis.Z:
+						springScale.z = springValue;
+						break;
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:6068:6:0:185:3c69c35d041e5017:bd0fdf3828a524cab086c1f4:0f108ffde3d9c49e076cf4dd
+=======
+					num = (long)(((ulong)(uint)BitConverter.SingleToInt32Bits(springScale.x) << 32) | (uint)BitConverter.SingleToInt32Bits(springScale.y));
+					value = BitConverter.SingleToInt32Bits(springScale.z);
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:6538:2:0:24:81869c50c1f17307:eba3c5da6aaff951507ee865:48efd71c1c0fb99d9cd6094d
+=======
+				vector.y = value;
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Magazine.cs
+<<<<<<< OLD-ANCHOR A1:6541:2:0:24:aa1b7170b27fff0b:dd6c4b4790b13cab9f361bf0:ffdb0908b508b0dff4ae1e4e
+=======
+				vector.z = value;
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/MagazineCarrierLifter.cs
+<<<<<<< OLD-ANCHOR A1:989:18:0:1804:517278bf57bdab0f:ce10e2e832c39ca52a3dea99:2b24b658f772e933a18f3af0
+=======
+						// REPAIRED (port/REPAIRS.md #069, v200584): NEON per-lane selects (fcmgt + bsl) Rewind lifted as 16-bit mask
+						// arithmetic with the range Vector2 as raw bits (__struct_bits): the ranges intersected with the loading ranges,
+						// lane 0 = select(x < lo, lo, x) = max, lane 1 = select(hi < y, hi, y) = min
+						num16 = ((x < num2) ? num2 : x);
+						num15 = ((num < y) ? num : y);
+						num18 = ((x2 < num4) ? num4 : x2);
+						num17 = ((num3 < y2) ? num3 : y2);
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/MagazineCarrierLifter.cs
+<<<<<<< OLD-ANCHOR A1:1015:15:0:1847:05b4a3ef94001ff0:37a65496809c50360a844f85:8a50e5d2552e860abe32bccd
+=======
+						// REPAIRED (port/REPAIRS.md #069, v200584): the same NEON selects: the animation range clamped to the chambering
+						// point (both lanes against animationRangeWhenChambering.x), the bolt range intersected with boltRangeWhenChambering
+						num26 = ((x3 < num16) ? num16 : x3);
+						num25 = ((num15 < x3) ? num15 : x3);
+						num28 = ((x4 < num18) ? num18 : x4);
+						num27 = ((num17 < y3) ? num17 : y3);
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/MeleeWeapon.cs
+<<<<<<< OLD-ANCHOR A1:388:6:0:191:81bd79de5296bfed:43979197ab5e039db65856df:02f17dc206ab5377c940fa7f
+=======
+			float damageMultiplier = 0f;
+			List<IGetBluntHit> value = null;
+			if (!enabled)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/MeleeWeapon.cs
+<<<<<<< OLD-ANCHOR A1:506:12:0:510:da5b0ea50dbb6fa9:eb569da2a3ad3ccff782d0c6:c016f048f97e0faf1ff16118
+=======
+			// REPAIRED (port/REPAIRS.md #069): the BluntHitSummary (336 bytes since v200596, which dropped its impulse field; 344
+			// before) was built in the frame (Memset/Memcpy) from the values read here, in field order. v200596:
+			// num24 = |contact normal . relativeVelocity| and the factor is 1.5 (was impulse / smaller mass and 10). v200599:
+			// the same summary, built after the game's own log line of the hit; v200609 removed that log line (its literal is
+			// gone from the metadata) and builds the same summary at the same point. soundClass is left as the Memset made it
+			// (0, Small): the machine code (v200584 to v200609) never stores it here - the v200584 repair's
+			// `soundClass = bluntSoundClass` was an inference
+			BluntHitSummary bluntHitSummary = new BluntHitSummary
+			{
+				source = GetDamageSource(),
+				rigidbody = Rigidbody,
+				collider = contactPoint.thisCollider,
+				hitCollider = contactPoint.otherCollider,
+				position = contactPoint.point,
+				normal = contactPoint.normal,
+				relativeVelocity = collision.relativeVelocity,
+				strength = ((float)System.Math.Sqrt(num24 + 1f + -0.5f) + -1f) * 1.5f * damageMultiplier
+			};
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/MeleeWeapon.cs
+<<<<<<< OLD-ANCHOR A1:595:3:0:119:01287592cfe47473:bab175d34e7e6b90b043fedc:b7fd9654f538b19f5b300bf5
+=======
+							getBluntHit.BluntHit(bluntHitSummary); // REPAIRED (port/REPAIRS.md #069)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:323:2:0:203:9cf75b18600056f4:2e482b344c83528549aebb34:b1bc298910f894b788c76a9f
+=======
+					result = (gloveHand.HasValue && gloveHand.GetValueOrDefault() == Input.XRHand.Left) ? gloveLeft : gloveRight; // REPAIRED (port/REPAIRS.md #069, v200584): the Nullable's first byte is HasValue
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:1422:3:0:139:7237b4d4cf22426d:8aae2607e410c1ded430443e:0a76a101366c1522470a1843
+=======
+					object bits_obj; // REPAIRED (port/REPAIRS.md #069): the pocket the loop below stopped at (x19, v200609 0x4D2782C..0x4D27864)
+					IEnumerable<Storable> enumerable2 = CG_GetAllStorables_g__RecursiveScan_235_0((Pocket)bits_obj, 0); // REPAIRED (port/REPAIRS.md #069): the scan of that occupied pocket (the repair up to v200599 passed null here)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:1437:4:0:228:d4d2f21af5c79a64:c172d1206f1a1455d508f461:4efd67472cf6b08497329253
+=======
+						bits_obj = enumerator2.Current; /* REPAIRED (port/REPAIRS.md #069, v200584): interface call (IEnumerator<Pocket>.Current) */
+						if (!((Pocket)bits_obj).Occupied)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:2818:2:0:69:02c69050004b2d57:24b1d663c38f4c903e433061:c6fdff08c075a959bf487ed7
+=======
+			visual = aiVisual; // REPAIRED (port/REPAIRS.md #069, v200584): the one-float struct copy (was __struct_bits); its throw left the AI entity without AIVisual/ArmedComp/..., and Player.Write's SetComponentData<ArmedComp> then overwrote entity-store memory (native crash in LocalToWorldSystem)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:3096:2:0:165:48df0062e6824310:3bae3aaecc5e9956f12fd873:3acc471d34e26e82e6f4b67d
+=======
+			if (!resolutionMode.HasValue || enumIndex != (int)resolutionMode.GetValueOrDefault()) // REPAIRED (port/REPAIRS.md #069, v200584): the Nullable's HasValue byte
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:5082:3:0:31:e3b0c44298fc1c14:a96a086dcb1c882ade154b89:3ba3fbcf03f9244c811d27d6
+=======
+
+		// REBUILT (port/REPAIRS.md #069, v200584): the save component was fetched by an interface-dispatch search plus a
+		// generic virtual call (ISaveDataScope.GetOrCreateComponent<PlayerCosmeticsSaveData>) and its list read through
+		// raw offsets (+40 = EquippedCosmetics): rebuilt on the recovered control flow - the worn cosmetics were never
+		// saved or restored.
+		public void SaveCosmetics()
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:5089:4:0:292:14ed0776fa620539:eaef9a968415516186c615a8:8a0f1e7cc580a90cf6f78d4f
+=======
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:5091:80:0:2837:e03c710eb64d5761:bd6c6915585ce6eadb7dbf79:39bb46ec7b268dcf98871517
+=======
+				return;
+			}
+			PlayerCosmeticsSaveData data = SaveManager.CurrentProfile.GetOrCreateComponent<PlayerCosmeticsSaveData>(_cosmeticsSaveLocation.Namespace, _cosmeticsSaveLocation.Name);
+			data.EquippedCosmetics.Clear();
+			foreach (WearableSlot current in wearableSlots.CosmeticSlots())
+			{
+				if (current.Occupied)
+				{
+					GameObject objectToSerialize = current.Storage.GetObjectToSerialize();
+					if (!(objectToSerialize == null))
+					{
+						SavedPlayerState.SavedWearableSlot savedWearableSlot = new SavedPlayerState.SavedWearableSlot();
+						savedWearableSlot.Slot = current.slot;
+						savedWearableSlot.GloveHand = current.gloveHand;
+						savedWearableSlot.State = ObjectSerialization.SaveObjectState(objectToSerialize, rootOnly: true);
+						data.EquippedCosmetics.Add(savedWearableSlot);
+					}
+				}
+			}
+			data.SetDirty();
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:5115:4:0:291:9c7d93b01aa49b24:5bcecfe8bb758603b94e9869:02e93e87f5c50e94cb95f89c
+=======
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:5118:16:0:532:e03c710eb64d5761:e662feca35d08ed955f14d6d:96fa549d1e09cc77942a8039
+=======
+				return;
+			}
+			PlayerCosmeticsSaveData data = SaveManager.CurrentProfile.GetOrCreateComponent<PlayerCosmeticsSaveData>(_cosmeticsSaveLocation.Namespace, _cosmeticsSaveLocation.Name);
+			foreach (WearableSlot current in this.wearableSlots.CosmeticSlots())
+			{
+				current.SetHarnessed(null);
+				if (current.Occupied)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:5126:29:0:803:0840fc6c2fa27773:ffd2fc2c8d0efd343eb11b1b:abcad8f120424b5e8b84aa72
+=======
+					Wearable wearable = current.RemoveFromSlot(null);
+					if ((bool)wearable)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:5129:6:0:154:5f3e2ed2929f80c7:59e0987a1c8377d93a8b9cde:59c9885d1738c78ed0184c1f
+=======
+						UnityEngine.Object.Destroy(wearable.gameObject);
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:5132:2:0:15:e17a66739c7ec59f:132290f20827e3c874dc1588:b4896748a58d966a8b48456a
+=======
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Player.cs
+<<<<<<< OLD-ANCHOR A1:5133:6:0:193:cb905868358646c1:84bf82af9bc612efe0c4dd7a:ba9bccb5deec69b9dc763aa8
+=======
+			foreach (SavedPlayerState.SavedWearableSlot item in data.EquippedCosmetics)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/PneumaticStation.cs
+<<<<<<< OLD-ANCHOR A1:113:346:0:12298:4ffaefcc81db12fe:b4d232fd000f5f58ba0c76d8:723ae7f0c7a63e1a37d86122
+=======
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/PneumaticStation.cs
+<<<<<<< OLD-ANCHOR A1:624:3:0:97:6f85c2c68c402c3a:d0241b750c5aa1f5c650f6ae:a0ec45b84b20da4651e1956b
+=======
+		public async Awaitable AddLoot(IList<LootItem> loot)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/PneumaticStation.cs
+<<<<<<< OLD-ANCHOR A1:626:8:0:325:bf7fcd70a82dacb1:0924e8cc74517d429f85a796:08f281875bd9e4c86510072c
+=======
+			// REBUILT (port/REPAIRS.md #061): the state machine's frame was addressed through a raw pointer (local96)
+			if (ContainerPresent || AnimState != anim_containerGoneIdle)
+			{
+				Debug.LogWarning("Cannot add loot to pneumatic container because it has already been delivered!");
+				return;
+			}
+			if (Container == null)
+			{
+				await CreateContainer();
+			}
+			foreach (LootItem item in loot)
+			{
+				Vector3 position = Container.transform.position;
+				Quaternion rotation = Container.transform.rotation;
+				GameObject result = await LootSpawning.SpawnLootItemAsync(item, position, rotation);
+				if (result.TryGetComponent(out Storable component))
+				{
+					Container.AddItem(component, expand: true);
+				}
+				else
+				{
+					Debug.LogWarning("Cannot add loot item '" + result.name + "' to pneumatic container because it has no Storable component.");
+				}
+			}
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/PneumaticStation.cs
+<<<<<<< OLD-ANCHOR A1:652:3:0:116:5e16ff4ce7ea7f6a:8efbace69621c8caa0e90944:900fcaac617eee04da24d759
+=======
+		public async Awaitable AddLoot(IList<CompoundObjectState> objectStates)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/PneumaticStation.cs
+<<<<<<< OLD-ANCHOR A1:654:8:0:341:230c1051491f6543:aa405bc31ec7a11abc0a6251:ede4d2170fa9494b9e4ff50b
+=======
+			// REBUILT (port/REPAIRS.md #061): the state machine's frame was addressed through a raw pointer (local96)
+			if (ContainerPresent || AnimState != anim_containerGoneIdle)
+			{
+				Debug.LogWarning("Cannot add loot to pneumatic container because it has already been delivered!");
+				return;
+			}
+			if (Container == null)
+			{
+				await CreateContainer();
+			}
+			foreach (CompoundObjectState state in objectStates)
+			{
+				Vector3 position = Container.transform.position;
+				Quaternion rotation = Container.transform.rotation;
+				GameObject[] objects = await ObjectSerialization.RestoreObjectsAsync(state, position, rotation);
+				Storable deserializedStorable = IStorage.GetDeserializedStorable(objects);
+				if (deserializedStorable == null)
+				{
+					Debug.LogWarning("Failed to add loot to pneumatic container because there was no Storable component on any of the instantiated objects.");
+				}
+				else
+				{
+					Container.AddItem(deserializedStorable, expand: true);
+				}
+			}
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Pocket.cs
+<<<<<<< OLD-ANCHOR A1:1097:2:0:627:aff73226ba8771c4:da27f4bd2b49619ffe52616b:5a3e939c3da50431d464d15a
+=======
+			Quaternion quaternion2 = Quaternion.LookRotation(new Vector3(System.BitConverter.Int32BitsToSingle((num8 & BitConverter.SingleToInt32Bits(value)) | (~num8 & BitConverter.SingleToInt32Bits(num2))) /* REPAIRED (port/REPAIRS.md #069, v200584): float bits used as a number (fbscan) */, System.BitConverter.Int32BitsToSingle((int)(((((uint)num8 | ((ulong)(uint)(((int)((flag2 ? 1u : 0u) << 31) < 0) ? (-1) : 0) << 32)) & ((uint)BitConverter.SingleToInt32Bits(value) | ((ulong)(uint)BitConverter.SingleToInt32Bits(0f - num3) << 32))) | (~((uint)num8 | ((ulong)(uint)(((int)((flag2 ? 1u : 0u) << 31) < 0) ? (-1) : 0) << 32)) & ((uint)BitConverter.SingleToInt32Bits(num2) | ((ulong)(uint)BitConverter.SingleToInt32Bits(num3) << 32)))) >> 32)) /* REPAIRED (port/REPAIRS.md #069, v200584): float bits used as a number (fbscan) */, (!(num7 < 0f)) ? num4 : (0f - num4)), in upwards);
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
+<<<<<<< OLD-ANCHOR A1:16:287:0:9374:d8f2a76bdd5f6c7c:1bc3f920ee3cbbcf2685c759:d5cf63eba682acff65705792
+=======
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
+<<<<<<< OLD-ANCHOR A1:566:3:0:152:60f5ef593a00dd84:28c6ff9e90e227f455e34624:03c850445a2bae932d92b0cd
+=======
+						enumerator = enumerator2; // REPAIRED (port/REPAIRS.md #056); #069 v200584: the `_list = null` that preceded this copy cleared the enumerator it copies (IL2CPP cleared the stale temporary after it) - every saved compound with affixments threw
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
+<<<<<<< OLD-ANCHOR A1:724:8:0:242:3b95cde974d51134:475d3c61bf3408cad2e6fc7a:08824061f065ec63fc62f22c
+=======
+						_deserializingDepth += -1; // REPAIRED (port/REPAIRS.md #069): the pending-exception register lived in enumerator2's (nulled) slot
+						return array;
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
+<<<<<<< OLD-ANCHOR A1:736:3:0:193:2fb1e63d87d89826:ed8bc0b850f8f536f13511de:5075f083f094fcd728058cd6
+=======
+		public static async Awaitable<GameObject[]> RestoreObjectsAsync(CompoundObjectState state, Vector3 rootPosition, Quaternion rootRotation)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
+<<<<<<< OLD-ANCHOR A1:738:9:0:406:7cc2039f584b3da3:5d671f48afe558a3125d956d:086cdbcbfc06103c67a50d48
+=======
+			// REBUILT (port/REPAIRS.md #069): shared-generic awaiter/TryGetAsset; +56 of the ItemDef = _prefab (ItemDef.Prefab)
+			List<ObjectHandle<GameObject>> loadedReferences = new List<ObjectHandle<GameObject>>();
+			foreach (CompoundObjectState.ObjectState current in state.Objects)
+			{
+				if (!current.ItemDef.TryGetAsset(out ItemDef asset) || asset.Prefab == null)
+				{
+					continue;
+				}
+				ObjectHandle<GameObject> handle = await asset.Prefab.GetHandleAsync("RestoreObjectsAsync", @"D:\TeamCity\buildAgent\work\72bff37c29fc5e52\Footlong\Assets\Scripts\Serialization\ObjectSerialization.cs", 486); // the caller line as v200609 passes it (477 up to v200599)
+				loadedReferences.Add(handle);
+			}
+			GameObject[] result = RestoreObjects(state, rootPosition, rootRotation);
+			foreach (ObjectHandle<GameObject> loadedReference in loadedReferences)
+			{
+				loadedReference.Release();
+			}
+			return result;
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
+<<<<<<< OLD-ANCHOR A1:758:3:0:133:69a58f0cf8f3348e:5626d19f4dc1e9072524cc3f:689669e59070430dc62ca0a3
+=======
+		public static async Awaitable<GameObject[]> RestoreScene(SavedSceneState sceneState)
+>>>>>>> NEW
+
+### FILE: Footlong/Footlong/Serialization/ObjectSerialization.cs
+<<<<<<< OLD-ANCHOR A1:760:7:0:319:aac64d3f828c2370:24973e03d602a5c78f93daed:dfe2b0103fb2a8a88adac158
+=======
+			// REBUILT (port/REPAIRS.md #069): the awaited call was an unidentified native returning an Awaitable with no
+			// arguments - Awaitable.NextFrameAsync() (inferred: let the Destroy()s above take effect)
+			if (SceneSettings.Current != null)
+			{
+				ExternalReference refId = SceneSettings.Current.SceneDef.RefId;
+				if (sceneState.SceneRef != refId)
+				{
+					Debug.LogError("Cannot restore scene, this scene file is for a different scene.");
+					return Array.Empty<GameObject>();
+				}
+			}
+			else
+			{
+				Debug.LogWarning("Current scene does not have a scene settings. This might not be the right scene for the file but will restore scene anyway.");
+			}
+			SerializableObjectRoot[] array = UnityEngine.Object.FindObjectsByType<SerializableObjectRoot>(FindObjectsSortMode.None);
+			for (int i = 0; i < array.Length; i++)
+			{
+				if (!CompoundBodyUtility.IsPlayerWearingOrHoldingObject(array[i].gameObject))
+				{
+					UnityEngine.Object.Destroy(array[i].gameObject);
+				}
+			}
+			await Awaitable.NextFrameAsync();
+			List<GameObject> list = new List<GameObject>();
+			foreach (CompoundObjectState current in sceneState.ObjectsInScene)
+			{
+				list.AddRange(RestoreObjects(current, Vector3.zero, Quaternion.identity));
+			}
+			return list.ToArray();
+>>>>>>> NEW
+
+### FILE: Footlong.Ballistics/Footlong/Ballistics/McDrag.cs
+<<<<<<< OLD-ANCHOR A1:205:2:0:91:93da8034fb886887:ea56dd2230140edb54c14205:ec72ddd706794f16f2023d6a
+=======
+			int value4 = BitConverter.SingleToInt32Bits((num2 < 1f) ? 0.0531f : 0.0345f); // REPAIRED (port/REPAIRS.md #069, v200584): a 2-entry constant table in libil2cpp.so (VA 26945696 in v200609, 26933696 in v200599, 26933504 in v200596, 26921232 in v200584: 0.0345, 0.0531), indexed by Mach < 1
 >>>>>>> NEW

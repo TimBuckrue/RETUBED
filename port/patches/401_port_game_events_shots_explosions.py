@@ -13,7 +13,7 @@ changed behavior once (Interactable: the game's delegate removal threw with a fo
 the port, have no game listeners, and Raise* calls each subscriber in its own try/catch, so nothing a subscriber does
 can reach the game's code path; with no subscriber a Raise is one null check. The game's own statements are unchanged.
 """
-import os, sys
+import os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from _lib import read, write, path
 from _lib import anchor as _anchor, resolve as _resolve  # anchors by hash (port/patches/ANCHORS.md)
@@ -71,10 +71,16 @@ namespace Footlong.PortCompat
 }
 '''
 
+# FirearmBase.Fire's gunshot sound, found by shape (the Audio singleton's local renumbers: i3 up to v200599, i6 in v200609)
+_fb = read('Footlong/Footlong/FirearmBase.cs')
+_m = list(re.finditer(r'(?m)^(\t+)(i\d+)\.PlaySound\(e, soundParamsGunshot\);\r?\n', _fb))
+if len(_m) != 1 and TAG not in _fb:
+    raise SystemExit(f'{N}: FirearmBase.cs: the gunshot PlaySound x{len(_m)} (expected 1)')
+_fb_old = _m[0].group(0) if _m else '\0'
+_fb_new = (_m[0].group(0) + f'{_m[0].group(1)}global::Footlong.PortCompat.PortGameEvents.RaiseShot(this.transform.position, this); {TAG}: gunshot (spectator shake)\n') if _m else ''
+
 EDITS = [
-    ('Footlong/Footlong/FirearmBase.cs', _anchor('A1:1024:2:0:42:0f4626a7f0649695:fdae82966c068f43c470b7c1:2f3be04582f38b2629e42209'),  # anchor: 2 line(s) of FirearmBase.cs, FirearmBase.Fire
-     '\t\t\t\t\ti3.PlaySound(e, soundParamsGunshot);\n'
-     f'\t\t\t\t\tglobal::Footlong.PortCompat.PortGameEvents.RaiseShot(this.transform.position, this); {TAG}: gunshot (spectator shake)\n'),
+    ('Footlong/Footlong/FirearmBase.cs', _fb_old, _fb_new),
     ('Footlong/Footlong/SosigGun.cs', _anchor('A1:223:2:0:41:fd2479c6e5703e3a:eae2722e9627cdea3f855125:876101fdc50f20dcdafa55ce'),  # anchor: 2 line(s) of SosigGun.cs, SosigGun.TryToFire
      '\t\t\t\t\ti.PlaySound(e, soundParamsGunshot);\n'
      f'\t\t\t\t\tglobal::Footlong.PortCompat.PortGameEvents.RaiseShot(Muzzle != null ? Muzzle.position : this.transform.position, this); {TAG}: sosig gunshot (spectator shake)\n'),

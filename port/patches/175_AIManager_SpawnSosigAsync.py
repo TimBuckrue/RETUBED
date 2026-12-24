@@ -40,6 +40,10 @@ Re-lifted whole (as #002 / #103 did for other async methods). Read from the mach
   TryGetComponent<Scannable> -> scannableDef (+0x30) = Scannable (+0xE0);
   links[0..2].rigidbody.AddTorque(Random.insideUnitSphere * 0.25f, VelocityChange);
   onSosigSpawned (+0xD8)?.Invoke(sosig); onSpawned?.Invoke(sosig); result sosig.
+v200609 (Facility loot scores only marked items) added Items.SetScoreableLoot on each spawned outfit item (before
+WearWearable), held item (before Grab), and inventory item (after the store or Destroy), and Rewind now recovers the
+rotation as Quaternion.identity itself (the slot read is gone). Re-derived on that state machine: the three calls
+added at those places, nothing else in it changed.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -92,6 +96,7 @@ NEW = '''		public async Awaitable<Sosig> SpawnSosigAsync(SosigProfile profile, V
 				for (int i = 0; i < outfit.Count; i++)
 				{
 					GameObject wearable = await Items.SpawnItemAsync(outfit[i], Vector3.zero, Quaternion.identity);
+					Items.SetScoreableLoot(wearable); // v200609
 					sosig.body.WearWearable(wearable.GetComponent<SosigWearable>());
 				}
 			}
@@ -145,6 +150,7 @@ NEW = '''		public async Awaitable<Sosig> SpawnSosigAsync(SosigProfile profile, V
 					}
 					SosigHands.Hand hand = sosig.hands.GetHand((leftHanded != (k == 0)) ? SosigHands.Side.Right : SosigHands.Side.Left);
 					GameObject holdable = await Items.SpawnItemAsync(heldItem, hand.GetDefaultHoldPos, Quaternion.identity);
+					Items.SetScoreableLoot(holdable); // v200609
 					hand.Grab(holdable.GetComponent<SosigHoldable>());
 				}
 				for (int m = 0; m < equipment.equipmentList.Count; m++)
@@ -156,6 +162,7 @@ NEW = '''		public async Awaitable<Sosig> SpawnSosigAsync(SosigProfile profile, V
 						{
 							UnityEngine.Object.Destroy(carried);
 						}
+						Items.SetScoreableLoot(carried); // v200609: after the store (and after the Destroy, which takes effect later)
 					}
 				}
 			}

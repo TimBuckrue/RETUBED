@@ -97,17 +97,17 @@ class CsText(unittest.TestCase):
         self.assertEqual(tables.lit('a"b\\c © \U0001F600'), '"a\\"b\\\\c \\u00A9 \\uD83D\\uDE00"')
 
 
-APK = os.environ.get('RECOMP_TEST_APK') or os.path.join(REPO, 'v200599', 'com.rustltd.h3vr2.apk')
-REWIND = os.environ.get('RECOMP_TEST_REWIND') or os.path.join(REPO, '_analysis', 'v200599', 'rewind_out')
+APK = os.environ.get('RECOMP_TEST_APK') or os.path.join(REPO, 'v200609', 'com.rustltd.h3vr2.apk')
+REWIND = os.environ.get('RECOMP_TEST_REWIND') or os.path.join(REPO, '_analysis', 'v200609', 'rewind_out')
 # SHA-256 (first 24 hex digits) of the tables the repairs were developed with (the tables formerly in port/patches)
 EXPECTED = {
-    '050_string_literals.v200599.tsv': 'c2a51a0f0dbd1e11f222c962',
-    '064_string_literal_loads.v200599.tsv': '8a6193eba2be0ba73d0e774e',
-    '074_hand_poses.v200599.json': 'be8759357e557377a136d64c',
-    '134_sirenix_assembly_attributes.v200599.cs.txt': '99c8f8413431479727ef15a7',
-    '184_markdig_assembly_attributes.v200599.cs.txt': '27eea11b7c441305672a5002',
-    '185_highlight_resources.v200599.txt': '2c4bc69dff7e9abb1d468939',
-    '284_humanizer_literals.v200599.tsv': '0f06c0949163aa25698d5858',
+    '050_string_literals.v200609.tsv': 'c2a51a0f0dbd1e11f222c962',
+    '064_string_literal_loads.v200609.tsv': 'b443db54ec6c69911b6097ea',
+    '074_hand_poses.v200609.json': 'be8759357e557377a136d64c',
+    '134_sirenix_assembly_attributes.v200609.cs.txt': '99c8f8413431479727ef15a7',
+    '184_markdig_assembly_attributes.v200609.cs.txt': '27eea11b7c441305672a5002',
+    '185_highlight_resources.v200609.txt': '2c4bc69dff7e9abb1d468939',
+    '284_humanizer_literals.v200609.tsv': '0f06c0949163aa25698d5858',
 }
 
 

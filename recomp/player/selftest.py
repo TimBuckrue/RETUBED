@@ -97,10 +97,11 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
              affix and unaffix (an M1911A1 and its magazine), destroying the firearm, joined or after the magazine is
              released, logs no exception and the compound's Throwable takes all its handlers off
                                                                                     "attachdestroy: N passed, 0 failed"
-  melee      Hub: a melee weapon hits a collider once per physics step (game build v200599): the Hammer is an
+  melee      Hub: a melee weapon hits a collider once per physics step (game build v200599 on): the Hammer is an
              UpdateManager FixedUpdate behaviour while enabled and not while disabled, the colliders it touched are
              forgotten at the next physics step, and thrown at a probe target with each collision delivered twice in the
-             same step it deals one blunt hit per step (with the game's own log line), and hits again on a later throw
+             same step it deals one blunt hit per step (v200609 has no log line of the hit any more: none may appear),
+             and hits again on a later throw
                                                                                     "melee: 6 passed, 0 failed"
   muzzlelight     Hub: the muzzle flash light as the game makes it (port/REPAIRS.md #573): the shared muzzle profile at
              the derringer's .357 strengths shows its flash and smoke and reports the light flash it asks for; the light
@@ -169,6 +170,31 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
                                                                                     "debuglog: 28 passed, 0 failed"
              (its file: <report>/debug_selftest_debuglog.log; with the debug start's engine switches, -timestamps
              and -log-memory-performance-stats, so its engine log lines begin with a time: its exceptions count 0)
+  Game build v200609 (the Meatmas update), each "<name>: N passed, 0 failed"; the shared parts are NewBuildKit.cs:
+  spas       Hub: the SPAS-12 spawns with its pump handle and action lock, loads, both safeties by hand (on, then off),
+             fires and gas-cycles with the pump forward; the left hand on the pump with B/Y slides it back into pump mode (gas port closed), a shot does
+             not cycle, racking the pump chambers a round, it fires again; the A/X lever, a save in pump mode, and back
+  newguns    Hub: controls first (CoachGun12g, Model37, PythonRevolver), then AKMS, AKS74, AKS74U, CivFlattopAR15,
+             CortariShotgun_12Gauge, CoachGun12g_Full and _SawedOff: each spawns, loads and is readied as the game's
+             spawner readies a firearm, fires, is ready again (gas, a traced hand stroke on a pump, or its next barrel),
+             fires again;
+             the AR-15 stock's friction lock (its saved state, the stock lever opens it, B/Y moves the hand to it)
+  fcgrewrite Hub: the rewritten selector and bolt catch on old firearms (M4A1, AKM, M1911A1; G17Gen3, M4A1): one B/Y
+             press is one selector step, safe blocks the trigger, the last shot locks the action open, B/Y releases it
+  carrierholdopen  Hub: the magazine carrier's hold-open (SPAS12 and others that have one): engaged when empty,
+             PressHoldOpen, the hand release trigger, the hold-open button on B/Y, and a round on the carrier
+  knuckles   Hub: both brass knuckles are melee weapons: a held punch and a throw deal one blunt hit per physics step
+  gloves     Hub: the new gloves put in the player's glove slots are worn on both hands and drawn
+  meatmas    Hub: the Meatmas gift spawner's boxes, opening one (its items, no exception), the opened list saved and
+             read back, a gift opened in the hand, the MeatmasBox item and its material randomizer (scratch save folder)
+  adapters   Hub: the four muzzle rail adapters and the bayonet adapter mount on a firearm, hold an attachment of their
+             own through a fall, and survive a save
+  saveformat Hub: ScoreableLoot in saved objects, a save without it (the v200599 shape) loads, the new savable parts
+             (pump, friction lock, material pick) survive a save file, SaveSceneState and the scene file round trip
+  facilitychanges  a campaign run (as facility): no run in progress in the Hub, the Facility panel's daily run menu, the
+             run saved as in progress at the level's start, loot marked scoreable and the player's own items not, then
+             the extraction with loot in a pocket (scored once), the scoreboard scene, no run in progress after it
+  save       on request only: the Hub's save and restore end to end (SaveRoundTripProbe.cs, port/REPAIRS.md #160-#165)
 Each probe passes when its summary line says 0 failed (lodrender: p == t), the player exits without "Crash!!!", and
 (boot) a scene became active. Exceptions in the log are counted and shown.
 
@@ -256,6 +282,19 @@ PROBES = {   # name: (scene ref or None, extra flags, seconds, timeout, summary 
     'h3modload': (HUB, ['-porttest-h3modload'], 300, 600, r'\[PortTest\] h3modload: (\d+) passed, (\d+) failed'),
     'debuglog': (HUB, ['-recomp-debug', '-porttest-debug-stall', '-timestamps', '-log-memory-performance-stats'], 120, 300, r'\[PortTest\] debuglog: (\d+) passed, (\d+) failed'),
     'texquality': (HUB, ['-porttest-texquality', '-porttest-keep-recomp'], 90, 240, r'\[PortTest\] texquality: (\d+) passed, (\d+) failed'),
+    # game build v200609 (the Meatmas update): its new and changed parts (port/unity_test_kit/Assets/PortTest/Game, NewBuildKit.cs)
+    'spas': (HUB, ['-porttest-spas'], 120, 300, r'\[PortTest\] spas: (\d+) passed, (\d+) failed'),
+    'newguns': (HUB, ['-porttest-newguns'], 420, 720, r'\[PortTest\] newguns: (\d+) passed, (\d+) failed'),
+    'fcgrewrite': (HUB, ['-porttest-fcgrewrite'], 180, 400, r'\[PortTest\] fcgrewrite: (\d+) passed, (\d+) failed'),
+    'carrierholdopen': (HUB, ['-porttest-carrierholdopen'], 120, 300, r'\[PortTest\] carrierholdopen: (\d+) passed, (\d+) failed'),
+    'knuckles': (HUB, ['-porttest-knuckles'], 90, 240, r'\[PortTest\] knuckles: (\d+) passed, (\d+) failed'),
+    'gloves': (HUB, ['-porttest-gloves'], 90, 240, r'\[PortTest\] gloves: (\d+) passed, (\d+) failed'),
+    'meatmas': (HUB, ['-porttest-meatmas'], 90, 240, r'\[PortTest\] meatmas: (\d+) passed, (\d+) failed'),
+    'adapters': (HUB, ['-porttest-adapters'], 120, 300, r'\[PortTest\] adapters: (\d+) passed, (\d+) failed'),
+    'saveformat': (HUB, ['-porttest-saveformat'], 90, 240, r'\[PortTest\] saveformat: (\d+) passed, (\d+) failed'),
+    'facilitychanges': (HUB, ['-porttest-facility', '-porttest-facilitychanges'], 600, 900, r'\[PortTest\] facilitychanges: (\d+) passed, (\d+) failed'),
+    # on request only: the Hub's save and restore end to end (SaveRoundTripProbe.cs, port/REPAIRS.md #160-#165)
+    'save': (HUB, ['-porttest-save'], 120, 300, r'\[PortTest\] save: (\d+) passed, (\d+) failed'),
     # on request only (--only texmem): four starts, see run_texmem_probe
     'texmem': (HUB, ['-porttest-texmem'], 240, 420, r'\[PortTest\] texmem: (\d+) passed, (\d+) failed'),
 }
@@ -268,7 +307,7 @@ SEED_FROM = {'h3modload': os.path.join('h3modsaves', 'userdata')}
 FIRST_OUT = {'h3modsave': 'h3modsaves'}
 ON_REQUEST = {'mods', 'patrol', 'h3mods', 'texmem', 'h3modsave', 'h3modload',
               'langdanishbefore', 'langdanish', 'langturkish', 'langfrench', 'scopedof', 'scopedofbefore',
-              'muzzlelightfacility', 'muzzlepicture', 'muzzlepicturefacility'}   # never in the default list nor in probes_for(): mods needs files staged for it;
+              'muzzlelightfacility', 'muzzlepicture', 'muzzlepicturefacility', 'save'}   # never in the default list nor in probes_for(): mods needs files staged for it;
                                   # texmem starts the game four times and runs a Facility level each time (about 10 minutes);
                                   # patrol takes 7 minutes and depends on the AI's own timing (run it for releases)
                                   # h3mods needs compiled Quest mods staged in the folder's Content (h3mod.py stage)

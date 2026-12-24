@@ -22,7 +22,7 @@ P = os.path.join(SRC, 'Footlong.Content.System', 'Footlong', 'Content', 'Content
 s = open(P, encoding='utf-8').read()
 
 start_marker = _anchor('A1:764:4:0:125:d8f2a76bdd5f6c7c:71c9d97fb06dd73bc055afc4:9ea3926d4b51545034f62634')  # anchor: 4 line(s) of ContentLoadManager.cs, CG_Initialize_d__20.SetStateMachine
-end_marker = _anchor('A1:1631:4:0:117:d8f2a76bdd5f6c7c:141e47633137110bc09614ae:35e4aa65b83e4d29ced33f34')  # anchor: 4 line(s) of ContentLoadManager.cs, receiver.SetStateMachine
+end_marker = _anchor('A1:1707:4:0:120:d8f2a76bdd5f6c7c:747c5301336baf7f6f46c96e:747c5301336baf7f6f46c96e')  # anchor: the header of the next state machine (CG_LoadBundleAsync_d__34 since v200609, which added AbandonLoadRequest and renumbered the later ones)
 if _resolve(s, start_marker) not in s:
     sys.exit('already applied (state machine not found)')
 a = s.index(_resolve(s, start_marker)); b = s.index(_resolve(s, end_marker))

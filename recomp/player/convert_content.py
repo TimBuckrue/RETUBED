@@ -7,7 +7,7 @@
 Input: the APK (or the folder it was unpacked into, which must hold assets/bin/Data/data.unity3d) AND the game's content
 container footlong.base.hdog. The container is NOT inside the APK: the game downloads it to the headset's storage
 (com.rustltd.h3vr2/footlong.base.hdog). Default: <apk folder>/com.rustltd.h3vr2/footlong.base.hdog.
-Both are checked against the supported build (v200599) by SHA-256; anything else stops (--allow-unknown continues).
+Both are checked against the supported build (v200609) by SHA-256; anything else stops (--allow-unknown continues).
 
 Stages (each resumable: skipped when its tool, its inputs and its outputs are unchanged; recorded with hashes in
 <out>/recomp_content.json):
@@ -41,11 +41,11 @@ KIT_TOOLS = os.path.join(ROOT, 'port', 'unity_test_kit', 'tools')
 MANIFEST = 'recomp_content.json'
 VERSION = 1
 
-# the one supported game build: v200599 (versionCode 200599, versionName 20261215C; the game's menu shows 20261210B)
+# the one supported game build: v200609 (versionCode 200609, versionName 20261221A; the game's menu shows 20261218C)
 SUPPORTED = {
-    'apk': 'd7708b0509773b8460ee124bfe3af8d12d256808ac6d4e1414671326764933df',
-    'data.unity3d': '34aa541cf7af45ca3b80af3959e2e4f9bc52bd3f4f968d1a61f18a53e15d1b42',
-    'footlong.base.hdog': 'c15b57720a058792d884653d720f96e682aac8ef5c1180baaacaa2d698529ee0',
+    'apk': '60abef5ca4fc23fcc421c5cd15a6e3171ef7dc7094289318f65976dcda6c9d02',
+    'data.unity3d': '6ad7c446c4d8cc201e2d71d4a02e3ab20ce5593e9369e0038acda8ab1b2e3cca',
+    'footlong.base.hdog': '310b37b91c828c7b3342a33bd1e7e7769c39d290f49aedf8b1de0d5800232ac7',
 }
 # add-on modules of that build, by file name (the pre-order pack: IAP "PreposterousPreorderPackage")
 # The first is the pack of this build, the others are packs of earlier builds that a game set up before the update
@@ -187,9 +187,9 @@ def identify_inputs(source, container, allow_unknown):
     info['footlong.base.hdog'] = sha256(container)
     bad = [k for k, v in info.items() if SUPPORTED.get(k) != v]
     for k in bad:
-        print(f'  {k}: {info[k]} is not the supported build (v200599 expects {SUPPORTED[k]})')
+        print(f'  {k}: {info[k]} is not the supported build (v200609 expects {SUPPORTED[k]})')
     if bad and not allow_unknown:
-        sys.exit('input is not the supported game build v200599; stop (--allow-unknown to try anyway)')
+        sys.exit('input is not the supported game build v200609; stop (--allow-unknown to try anyway)')
     return info
 
 

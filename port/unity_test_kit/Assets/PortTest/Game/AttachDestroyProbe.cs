@@ -44,6 +44,11 @@ namespace PortTest
     // Logs "[PortTest] attachdestroy: <check>: PASS|FAIL (...)" and "[PortTest] attachdestroy: N passed, M failed".
     // The game part has no before / after: once #570 is in the build the original's whole-chain removal is not there
     // to call. The unit controls stand for the before (and RETUBED 0.2.11 has no such probe).
+    // Game build v200609: the game itself subscribes one forwarding method per event (Interactable.OnParentGrabbed and
+    // its five siblings invoke the item's chain), so #570 is retired. The probe then checks the game's way instead of
+    // the guard: in the unit part a forwarder list (one delegate per item, added and removed singly) must run the
+    // handlers in the order of its own reference and never leave a one-handler or empty multicast list; in the game part
+    // the compound's OnGrab must hold each item's forwarder once, and none of the magazine's after its release.
     public sealed class AttachDestroyProbe : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -151,10 +156,21 @@ namespace PortTest
             return list;
         }
 
+        // v200609's forwarder list: a single delegate goes from its last place (Delegate.Remove of one handler)
+        static List<object> FmRemove(List<object> list, object token)
+        {
+            int i = list.LastIndexOf(token);
+            if (i < 0) return list;
+            var r = new List<object>(list); r.RemoveAt(i); return r;
+        }
+
+        static string FmText(List<object> fm) => string.Join(",", fm.SelectMany(x => x is H[] hs ? hs.Select(h => h.n) : new[] { ((H)x).n }));
+
         sealed class St
         {
             public IE orig, guard;
             public List<H> model = new List<H>();
+            public List<object> fm = new List<object>();   // v200609: the forwarder list's reference (H, or an item's H[] chain)
             public bool aOn, bOn, origThrown;
             public int own;   // bit i: own handler i subscribed
             public string path = "";
@@ -167,8 +183,11 @@ namespace PortTest
             var addM = typeof(Interactable).GetMethod("RecompAddChain", S);
             var remM = typeof(Interactable).GetMethod("RecompRemoveChain", S);
             bool guard = addM != null && remM != null;
-            Check("unit: the guard is in this build (Interactable.RecompAddChain / RecompRemoveChain, #570)", guard,
-                guard ? "found" : "not found: this build adds and removes each chain as one delegate (RETUBED 0.2.11 and earlier)");
+            string[] fwdNames = { "OnParentGrabbed", "OnParentDropped", "OnParentHoverStarted", "OnParentHoverEnded", "OnParentFirstGrabbed", "OnParentLastDropped" };
+            bool fwd = !guard && fwdNames.All(n => typeof(Interactable).GetMethod(n, F, null, new[] { typeof(InteractionHand) }, null) != null);
+            Check("unit: the guard (#570, up to v200599) or the game's own forwarding handlers (v200609) is in this build", guard || fwd,
+                guard ? "the guard: Interactable.RecompAddChain / RecompRemoveChain" : fwd ? "the game's forwarders: Interactable." + string.Join(", ", fwdNames)
+                      : "neither: this build adds and removes each chain as one delegate (RETUBED 0.2.11 and earlier)");
 
             int configs = 0, states = 0, transitions = 0, origEmpty = 0, origEmptyThrows = 0, origThrows = 0, origMismatch = 0, guardThrows = 0, guardMismatch = 0, guardMalformed = 0;
             string firstThrow = null, firstOrigMismatch = null, firstGuardProblem = null, firstEmpty = null;
@@ -188,11 +207,13 @@ namespace PortTest
                 else if (sh == 2) B[b - 1] = A[0];
                 else if (sh == 3) B[0] = A[0];
                 IE chainA = Chain(A), chainB = Chain(B);   // the items' own chains: one delegate each, unchanged while joined
+                // v200609: each item's forwarder, one delegate that runs its chain (as Interactable.OnParentGrabbed does)
+                IE fwdA = new IE(h => chainA?.Invoke(h)), fwdB = new IE(h => chainB?.Invoke(h));
 
                 // one step: the original, the guard, and the reference list
                 St Step(St s, int op, out string what)
                 {
-                    var t = new St { orig = s.orig, guard = s.guard, model = s.model, aOn = s.aOn, bOn = s.bOn, origThrown = s.origThrown, own = s.own };
+                    var t = new St { orig = s.orig, guard = s.guard, model = s.model, fm = s.fm, aOn = s.aOn, bOn = s.bOn, origThrown = s.origThrown, own = s.own };
                     void Path(string w) => t.path = s.path.Length == 0 ? w : s.path + " > " + w;
                     var g = new Holder { ev = s.guard };
                     Action<IE> gAdd = h => g.ev = (IE)Delegate.Combine(g.ev, h);
@@ -207,13 +228,17 @@ namespace PortTest
                         {
                             if (!t.origThrown) t.orig = (IE)Delegate.Combine(t.orig, ch);
                             if (guard) { try { addM.Invoke(null, new object[] { ch, gAdd }); } catch (TargetInvocationException e) { ge = e.InnerException; } }
+                            else if (fwd) { try { gAdd(isA ? fwdA : fwdB); } catch (Exception e) { ge = e; } }
                             t.model = new List<H>(t.model.Concat(hs));
+                            t.fm = new List<object>(t.fm) { hs };
                         }
                         else
                         {
                             if (!t.origThrown) { try { t.orig = (IE)Delegate.Remove(t.orig, ch); } catch (Exception e) { oe = e; } }
                             if (guard) { try { remM.Invoke(null, new object[] { g.ev, ch, gRem, gAdd }); } catch (TargetInvocationException e) { ge = e.InnerException; } }
+                            else if (fwd) { try { gRem(isA ? fwdA : fwdB); } catch (Exception e) { ge = e; } }
                             t.model = ModelRemove(t.model, hs);
+                            t.fm = FmRemove(t.fm, hs);
                         }
                         if (isA) t.aOn = attach; else t.bOn = attach;
                     }
@@ -227,6 +252,7 @@ namespace PortTest
                             if (!t.origThrown) t.orig = (IE)Delegate.Combine(t.orig, d);
                             g.ev = (IE)Delegate.Combine(g.ev, d);
                             t.model = new List<H>(t.model) { P[i] };
+                            t.fm = new List<object>(t.fm) { P[i] };
                             t.own |= 1 << i;
                         }
                         else
@@ -234,6 +260,7 @@ namespace PortTest
                             if (!t.origThrown) { try { t.orig = (IE)Delegate.Remove(t.orig, d); } catch (Exception e) { oe = e; } }
                             try { g.ev = (IE)Delegate.Remove(g.ev, d); } catch (Exception e) { ge = e; }
                             t.model = ModelRemove(t.model, new[] { P[i] });
+                            t.fm = FmRemove(t.fm, P[i]);
                             t.own &= ~(1 << i);
                         }
                     }
@@ -249,7 +276,7 @@ namespace PortTest
                 }
 
                 string Key(St s) => $"{s.aOn}{s.bOn}{s.own}|{s.origThrown}|{((object)s.orig == null ? "null" : RunAsQuest(s.orig, rec))}|{Malformed(s.orig)}|{EmptyMulticast(s.orig)}|{ReferenceEquals(s.orig, chainA)}{ReferenceEquals(s.orig, chainB)}|" +
-                                     $"{((object)s.guard == null ? "null" : Run(s.guard, rec))}|{string.Join(",", s.model.Select(h => h.n))}";
+                                     $"{((object)s.guard == null ? "null" : Run(s.guard, rec))}|{string.Join(",", s.model.Select(h => h.n))}|{FmText(s.fm)}";
                 var seen = new HashSet<string>();
                 var queue = new Queue<St>();
                 var start = new St();
@@ -279,8 +306,9 @@ namespace PortTest
                             }
                             if (got != want) { origMismatch++; if (firstOrigMismatch == null) firstOrigMismatch = $"own {own}, A {a}, B {b}, shared {shares[sh]}: after {t.path} the original runs [{got}] (as Quest invokes it; {ArrayText(t.orig)}), the reference [{want}]"; }
                         }
-                        if (guard)
+                        if (guard || fwd)
                         {
+                            if (fwd) want = FmText(t.fm);   // the game's forwarders have their own order (v200609)
                             string got = Run(t.guard, rec);
                             if (got != want) { guardMismatch++; if (firstGuardProblem == null) firstGuardProblem = $"own {own}, A {a}, B {b}, shared {shares[sh]}: after {t.path} the guard runs [{got}], the reference [{want}]"; }
                             if (Malformed(t.guard)) { guardMalformed++; if (firstGuardProblem == null) firstGuardProblem = $"own {own}, A {a}, B {b}, shared {shares[sh]}: after {what} the guard left a malformed list"; }
@@ -297,9 +325,10 @@ namespace PortTest
                 origEmpty > 0 && origEmptyThrows == origEmpty, $"{origEmpty} steps left one, {origEmptyThrows} of their invokes threw here{(firstEmpty != null ? "; first: " + firstEmpty : "")}");
             Check("unit: control: the original reaches the one-handler list and throws on this Mono",
                 origThrows > 0, $"{origThrows} steps threw{(firstThrow != null ? "; first: " + firstThrow : "")}");
-            Check("unit: the guard runs the same handlers in the same order in every reachable state, never throws, never leaves a one-handler or empty multicast list",
-                guard && guardMismatch == 0 && guardThrows == 0 && guardMalformed == 0,
-                !guard ? "not run: the guard is not in this build" : $"{scope}; differences {guardMismatch}, throws {guardThrows}, malformed lists {guardMalformed}{(firstGuardProblem != null ? "; first: " + firstGuardProblem : "")}");
+            Check(fwd ? "unit: v200609's forwarders (one delegate per item) run the handlers in the order of their reference list in every reachable state, never throw, never leave a one-handler or empty multicast list"
+                      : "unit: the guard runs the same handlers in the same order in every reachable state, never throws, never leaves a one-handler or empty multicast list",
+                (guard || fwd) && guardMismatch == 0 && guardThrows == 0 && guardMalformed == 0,
+                !(guard || fwd) ? "not run: neither the guard nor the game's forwarders is in this build" : $"{scope}; differences {guardMismatch}, throws {guardThrows}, malformed lists {guardMalformed}{(firstGuardProblem != null ? "; first: " + firstGuardProblem : "")}");
         }
 
         // ---------------------------------------------------------------------------------------- game
@@ -411,9 +440,12 @@ namespace PortTest
             }
             var onGrab = Field(cI, "m_OnGrab");
             int own = Count(onGrab, d => ReferenceEquals(d.Target, cT) && d.Method.Name == "Grabbed");
-            int magPlaces = Places(onGrab, magChain), gunPlaces = (object)gunChain == null ? 1 : Places(onGrab, gunChain);
-            Check($"game {title}: joined: the compound's OnGrab holds its Throwable's handler once and each item's parent-grab chain once, together and in order",
-                  own == 1 && magPlaces == 1 && gunPlaces == 1, $"Throwable.Grabbed x{own}, the magazine's chain at {magPlaces} place(s), the firearm's at {gunPlaces}; OnGrab: {Names(onGrab)}; {natural}");
+            // v200609: each item's forwarder (Interactable.OnParentGrabbed of that item) in place of its chain
+            bool gameFwd = typeof(Interactable).GetMethod("OnParentGrabbed", F, null, new[] { typeof(InteractionHand) }, null) != null;
+            int magPlaces = gameFwd ? Count(onGrab, d => ReferenceEquals(d.Target, magI) && d.Method.Name == "OnParentGrabbed") : Places(onGrab, magChain);
+            int gunPlaces = gameFwd ? Count(onGrab, d => ReferenceEquals(d.Target, gunI) && d.Method.Name == "OnParentGrabbed") : (object)gunChain == null ? 1 : Places(onGrab, gunChain);
+            Check($"game {title}: joined: the compound's OnGrab holds its Throwable's handler once and each item's parent-grab {(gameFwd ? "forwarder (v200609)" : "chain once, together and in order")} once",
+                  own == 1 && magPlaces == 1 && gunPlaces == 1, $"Throwable.Grabbed x{own}, the magazine's {(gameFwd ? "forwarder" : "chain")} at {magPlaces} place(s), the firearm's at {gunPlaces}; OnGrab: {Names(onGrab)}; {natural}");
 
             if (release)
             {
@@ -422,7 +454,7 @@ namespace PortTest
                 yield return Frames(5);
                 var after = Field(cI, "m_OnGrab");
                 var mHs = magChain.GetInvocationList();
-                int left = Count(after, d => mHs.Any(x => x.Equals(d)));
+                int left = Count(after, d => mHs.Any(x => x.Equals(d)) || (ReferenceEquals(d.Target, magI) && d.Method.Name == "OnParentGrabbed"));
                 var bad = Lists.Where(n => Malformed(Field(cI, n))).ToList();
                 Check($"game {title}: released: no handler of the magazine's chain left on the compound's OnGrab, no list of the compound a one-handler or empty multicast list",
                       removed && left == 0 && bad.Count == 0, $"RemoveMagazine {removed}; the magazine still joined {(mag.VirtualRigidbody.IsCompound ? "yes" : "no")}; compound {(compound != null ? "alive" : "destroyed")}; " +

@@ -16,7 +16,11 @@ namespace PortTest
     // -porttest-withdraw (desktop, no headset; with -porttest-facility so a Facility level with its Vendo exists):
     // the Facility Vendo's resource withdraw ("extract") screen and the bag stacking path of boot_play_1208_174959.log.
     // The game pauses (timeScale 0) when its window loses focus; the probe blocks that for its run
-    // (Pause.BlockPauseUnpause) unless -porttest-withdraw-allowpause.
+    // (Pause.BlockPauseUnpause) unless -porttest-withdraw-allowpause. The game clears the block itself at the end of
+    // every scene load (FLSceneManager's load state machine sets BlockPauseUnpause = false), so the probe sets it again
+    // once the Facility level is up. A paused game stops the pooper between cubes (WaitForSecondsAsync of
+    // _timePerPoop runs on scaled time) and keeps IsPooping true, which disables every withdraw button: a step that
+    // starts with the pooper still busy fails as such ("the pooper is idle before the step"), with the pause state.
     //
     // Since build v200596 the screen has one button per resource (meat / mustard / metal), an amount slider and Extract
     // Everything (v200584 had a one-cube and an all button per resource). Addresses are the v200596 Quest build's.
@@ -296,6 +300,14 @@ namespace PortTest
             if (holdPause) { Pause.BlockPauseUnpause = true; Info("pausing on focus loss blocked for the run (Pause.BlockPauseUnpause)"); }
 
             yield return FindVendo();
+            // the level load cleared the block (FLSceneManager sets BlockPauseUnpause = false when a scene has loaded)
+            if (holdPause)
+            {
+                if (Pause.IsPaused) Info($"the game was paused when the level came up; unpausing for the run");
+                if (Pause.IsPaused) Pause.ForceUnpauseGame();
+                Pause.BlockPauseUnpause = true;
+                Info("pausing on focus loss blocked again after the level load");
+            }
             if (section == null) { Check("a Facility (non-Hub) Vendo with a pooper and a ResourceExtractionSection", false, "see the 'VendOS candidate' / 'after bring-up' lines (run with -porttest-facility)"); }
             else
             {
@@ -382,6 +394,8 @@ namespace PortTest
         {
             string tag = $"W (Mustard {mustard}, slider {PosName(pos)}, mustard button)";
             for (float w = Time.realtimeSinceStartup + 15f; pooper.IsPooping && Time.realtimeSinceStartup < w;) yield return null;
+            Check(tag + ": the pooper is idle before the step (a busy pooper disables every withdraw button)", !pooper.IsPooping,
+                  $"IsPooping {pooper.IsPooping} after 15 s; game paused {Pause.IsPaused}, timeScale {Time.timeScale}, pause blocked {Pause.BlockPauseUnpause}");
             var before = RootIds();
             logged.Clear();
             bool cannot = false;

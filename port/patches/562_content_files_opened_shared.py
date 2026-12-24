@@ -13,6 +13,8 @@ streams (they are read and closed), so read access is all they need.
 
 Fix: both opens ask for read access and allow other readers, as the entry streams of the same class family already
 do. Found by shape: a FileStream constructed from one name and FileMode.Open only. The file must have exactly two.
+RETIRED in game build v200609: the game opens both for reading, shared, itself (and #025's rewrite of
+TryGetFileEntries does the same). The patch checks that no open by mode alone is left and stops otherwise.
 """
 import os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -32,12 +34,8 @@ else:
         print(f'{N}: {REL} already repaired')
     else:
         found = OPEN.findall(s)
-        if len(found) != 2:
-            raise SystemExit(f'{N}: {REL}: expected two opens by mode alone, found {len(found)}')
-        lines = s.split('\n')
-        for i, ln in enumerate(lines):
-            if OPEN.search(ln):
-                lines[i] = OPEN.sub(lambda m: f'new FileStream({m.group("name")}, FileMode.Open, FileAccess.Read, FileShare.Read)', ln) \
-                    + f' {TAG}: read access, other readers allowed'
-        write(REL, '\n'.join(lines))
-        print(f'{N}: content files are opened for reading, shared: PackedFile.cs (2 opens)')
+        shared = s.count('FileMode.Open, FileAccess.Read, FileShare.Read)')
+        if found or shared != 2:
+            raise SystemExit(f'{N}: {REL}: expected the game\'s two shared opens (v200609) and none by mode alone, found {shared} shared, {len(found)} by mode alone')
+        print(f'{N}: retired - the game opens its content files for reading, shared, since v200609 (nothing to repair)')
+        sys.exit(0)

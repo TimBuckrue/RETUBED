@@ -41,10 +41,11 @@ if not os.path.exists(path(P)):
 s = read(P)
 if TAG in s:
     print(f'{N}: already applied'); sys.exit(0)
-DECL = 'private struct CG_CreateContainer_d__31 : IAsyncStateMachine'
+# v200609 renumbered the state machine (d__31 -> d__32; its code is unchanged)
+DECL = 'private struct CG_CreateContainer_d__32 : IAsyncStateMachine'
 if s.count(DECL) != 1:
     raise SystemExit(f'{N}: state machine x{s.count(DECL)}')
-if s.count(_resolve(s, _anchor('A1:572:1:2:53:19716984eb628e74:19716984eb628e74dc9fae16:24a28fabed530e2e492263b0'))) != 1:  # anchor: 1 line(s) of PneumaticStation.cs, CG_SpawnContainer_d__30.SpawnContainer
+if s.count('[AsyncStateMachine(typeof(CG_CreateContainer_d__32))]') != 1:
     raise SystemExit(f'{N}: kick-off attribute not found exactly once')
 if s.count(_resolve(s, _anchor('A1:11:1:0:32:129a33132741f0f2:129a33132741f0f211cf0969:129a33132741f0f211cf0969'))) != 1:  # anchor: 1 line(s) of GraphicsSetter.cs, ?
     raise SystemExit(f'{N}: expected the Debug alias')
@@ -100,7 +101,7 @@ try:
     s = replace_method(s, r'private Awaitable CreateContainer\(\)', NEW)
 except KeyError as e:
     raise SystemExit(f'{N}: kick-off: {e}')
-if 'CG_CreateContainer_d__31' in s:
+if 'CG_CreateContainer_d__32' in s:
     raise SystemExit(f'{N}: state machine still referenced')
 write(P, s)
 print(f'{N}: PneumaticStation.CreateContainer re-lifted (a failed spawn logs two errors and completes, as on Quest)')

@@ -10,7 +10,7 @@ Native targets: 0x4BFC330 = Awaitable.FromAsyncOperation, 0x4BDFB20 = builder.Se
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from _lib import relift
+from _lib import relift, read
 
 F = 'Footlong.Content.System/Footlong/Content/ContentLoadManager.cs'
 
@@ -43,8 +43,8 @@ relift(F, 'private struct CG_UninitializeAsync_d__21 : IAsyncStateMachine',
 		}
 ''', '002a UninitializeAsync')
 
-relift(F, 'private struct CG_LoadBundleAsync_d__33 : IAsyncStateMachine',
-       r'private static Awaitable LoadBundleAsync\(BundleLoadData data\)', '''		// REPAIRED (port/REPAIRS.md #002): re-lifted from CG_LoadBundleAsync_d__33.
+relift(F, 'private struct CG_LoadBundleAsync_d__34 : IAsyncStateMachine',
+       r'private static Awaitable LoadBundleAsync\(BundleLoadData data\)', '''		// REPAIRED (port/REPAIRS.md #002): re-lifted from CG_LoadBundleAsync_d__34.
 		private static async Awaitable LoadBundleAsync(BundleLoadData data)
 		{
 			if (data.LoadedBundle != null)
@@ -94,8 +94,8 @@ relift(F, 'private struct CG_LoadBundleAsync_d__33 : IAsyncStateMachine',
 		}
 ''', '002b LoadBundleAsync')
 
-relift(F, 'private struct CG_LoadInternalAssetAsync_d__35 : IAsyncStateMachine',
-       r'private static Awaitable LoadInternalAssetAsync\(AssetLoadData data, InternalReference reference\)', '''		// REPAIRED (port/REPAIRS.md #002): re-lifted from CG_LoadInternalAssetAsync_d__35.
+relift(F, 'private struct CG_LoadInternalAssetAsync_d__36 : IAsyncStateMachine',
+       r'private static Awaitable LoadInternalAssetAsync\(AssetLoadData data, InternalReference reference\)', '''		// REPAIRED (port/REPAIRS.md #002): re-lifted from CG_LoadInternalAssetAsync_d__36.
 		private static async Awaitable LoadInternalAssetAsync(AssetLoadData data, InternalReference reference)
 		{
 			await LoadBundleAsync(data.Bundle);
@@ -135,3 +135,10 @@ relift(F, 'private struct CG_LoadInternalAssetAsync_d__35 : IAsyncStateMachine',
 			}
 		}
 ''', '002c LoadInternalAssetAsync')
+
+# A state machine that is gone because its name changed (v200609 renumbered d__33 / d__35 to d__34 / d__36) must not
+# pass as "already applied": every re-lift has to be in the file.
+_s = read(F)
+for _m in ('CG_UninitializeAsync_d__21', 'CG_LoadBundleAsync_d__34', 'CG_LoadInternalAssetAsync_d__36'):
+    if f'// REPAIRED (port/REPAIRS.md #002): re-lifted from {_m}.' not in _s:
+        raise SystemExit(f'002: {_m} was neither re-lifted nor found (renamed in this game build?)')

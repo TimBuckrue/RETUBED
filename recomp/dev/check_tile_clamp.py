@@ -3,8 +3,9 @@ without converting anything: how many vertex programs are searched, clamped, and
 
     python recomp/dev/check_tile_clamp.py <footlong.base.hdog> [--expect 36,216]
 
-For the supported build (v200599): 6898 vertex programs searched, 36 clamped (216 reads, all in Shader
-Graphs/ParticleScattering of footlong.base), 0 not searched. On a new game build "not searched" must stay 0: a program
+v200599: 6898 vertex programs searched, 36 clamped (216 reads, all in Shader Graphs/ParticleScattering of
+footlong.base), 0 not searched. v200609: 7018 searched (the new Slime shader and more Footlong Standard variants), the
+same 36 clamped (216 reads), 0 not searched. On a new game build "not searched" must stay 0: a program
 that cannot be searched is left with its out-of-range reads (port/REPAIRS.md #577, recomp/docs/UPDATING.md). Exit 1
 when any program is not searched or the clamped counts differ from --expect.
 """

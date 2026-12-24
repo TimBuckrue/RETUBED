@@ -1,5 +1,6 @@
 """MuzzleVFXProfile.VFXObject.ReleaseVfxPrefab: a prefab whose load has not finished is not released (see
-port/REPAIRS.md #572). RUNTIME. A DELIBERATE DEVIATION FROM THE ORIGINAL (a guard; the owner decides).
+port/REPAIRS.md #572). RETIRED in game build v200609 (the game now waits for the load and releases it itself, see
+the end of this file); the text below describes v200596 to v200599.
 
 A firearm's barrel (and a muzzle device, a sosig body, the gore manager) takes a reference to its muzzle VFX profile
 when it starts: the profile's first reference starts an asynchronous load of every smoke and flash prefab
@@ -43,25 +44,12 @@ a = ms[0].end() - 1
 b = _block_end(s, a)
 body = s[a:b]
 
-calls = list(re.finditer(r'^(?P<i>[ \t]*)(?P<r>[A-Za-z_]\w*)\.Handle\.Release\(\);[ \t]*\r?$', body, re.M))
-if len(calls) != 1:
-    raise SystemExit(f'{N}: expected one Release of a load request\'s handle, found {len(calls)}')
-c = calls[0]
-if not re.search(rf'\b{re.escape(c["r"])} = _?\w+;', body[:c.start()]):
-    raise SystemExit(f'{N}: the request is not read from a field before the Release')
-h = 'releaseHandle'
-if re.search(rf'(?<![\w.]){h}\b', body):
-    raise SystemExit(f'{N}: {h} already used')
-i, r = c['i'], c['r']
-end = c.end() - (1 if body[c.end() - 1:c.end()] == '\r' else 0)
-new = NL.join([
-    f'{i}var {h} = {r} != null ? {r}.Handle : null; {TAG}: no handle yet (its load not finished, or not found): nothing to release, no exception',
-    f'{i}if ({h} != null)',
-    f'{i}{{',
-    f'{i}\t{h}.Release();',
-    f'{i}}}',
-])
-body = body[:c.start()] + new + body[end:]
-s = s[:a] + body + s[b:]
-write(P, s)
-print(f'{N}: MuzzleVFXProfile.VFXObject.ReleaseVfxPrefab releases only a handle that exists (a prefab still loading is skipped)')
+# RETIRED in game build v200609: the game itself now releases the request through IContentLoadRequest.AbandonAndRelease
+# (ContentLoadManager.AbandonLoadRequest: waits for a load that has not finished, then releases its handle), which
+# covers the case this guard was written for, so the original is kept as the game has it. The patch only checks that
+# the game's own release is there; on a build without it (the old single Handle.Release) it stops, so it never passes
+# silently.
+if re.search(r'^[ \t]*[A-Za-z_]\w*\.AbandonAndRelease\(\);[ \t]*\r?$', body, re.M):
+    print(f'{N}: retired - ReleaseVfxPrefab uses the game\'s own AbandonAndRelease since v200609 (nothing to repair)')
+    sys.exit(0)
+raise SystemExit(f'{N}: ReleaseVfxPrefab has neither the game\'s AbandonAndRelease (v200609) nor a known older shape')

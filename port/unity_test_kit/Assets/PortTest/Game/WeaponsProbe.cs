@@ -15,8 +15,10 @@ namespace PortTest
     //     original center + (new size - original) * 0.5, and snaps to the original inside 0.0025.
     //  2. Revolver.KeyframeAnimation.GetValue (#241, 0x4E8C940): past the last keyframe -> keyframes[Length - 1].value;
     //     before the first -> keyframes[0].value.
-    //  3. MagazineCarrierLifter.ReadAnimation (#242, 0x4E5DCA8): past the last middle keyframe (p, v) ->
-    //     v + (pos1 - v) * clamp01((pos - p) / (1 - p)).
+    //  3. RETIRED with repair #242 in game build v200609: MagazineCarrierLifter.ReadAnimation and its Animation / Keyframe
+    //     types left the game (the lifter reads FireControlGroup.KnownComponentRelativePositioning). The check now
+    //     proves that premise: no ReadAnimation, and _rearwardAnimation / _forwardAnimation of the new type. If
+    //     ReadAnimation comes back, it fails and the old check (git history) has to return with the repair.
     //  4. Attachment.ThreadingDeadzoneTurns (#244, 0x4C98468): ThreadedTurns == 0 ? 0.2 : 0.05.
     //  5. CyclicBolt.GetBoltPose (#247, 0x4EE21C4): z = boltUnlockDistance * clamp01(pos / clamp01(unlockDistance /
     //     cycleLength)) for FlapperLock, RotatingBolt and TiltingBolt; rotation Euler(0, 0, a) (rotating) or
@@ -68,7 +70,7 @@ namespace PortTest
             yield return null;
             Run("StripperClip.FixedUpdate", StripperClipStep);
             Run("KeyframeAnimation.GetValue", KeyframeAnimation);
-            Run("MagazineCarrierLifter.ReadAnimation", CarrierAnimation);
+            Run("MagazineCarrierLifter.ReadAnimation retired (#242)", CarrierAnimation);
             Run("Attachment.ThreadingDeadzoneTurns", ThreadingDeadzone);
             Run("CyclicBolt.GetBoltPose", BoltPose);
             Debug.Log("[PortTest] Weapons: " + passed + " passed, " + failed + " failed" + failures);
@@ -119,25 +121,14 @@ namespace PortTest
         void CarrierAnimation()
         {
             Type lifter = T("Footlong.MagazineCarrierLifter");
-            Type an = T("Footlong.MagazineCarrierLifter+Animation"), kf = T("Footlong.MagazineCarrierLifter+Animation+Keyframe");
-            Check("MagazineCarrierLifter types", lifter != null && an != null && kf != null);
-            if (lifter == null || an == null || kf == null) return;
-            Array mid = Array.CreateInstance(kf, 2);
-            float[,] kv = { { 0.3f, 0.2f }, { 0.6f, 0.5f } };
-            for (int i = 0; i < 2; i++)
-            {
-                object k = Activator.CreateInstance(kf);
-                Set(k, "pos", kv[i, 0]); Set(k, "value", kv[i, 1]);
-                mid.SetValue(k, i);
-            }
-            object a = Activator.CreateInstance(an);
-            Set(a, "pos0", 0f); Set(a, "middle", mid); Set(a, "pos1", 1f);
-            object l = FormatterServices.GetUninitializedObject(lifter);
-            MethodInfo ra = lifter.GetMethod("ReadAnimation", All);
-            object[] args = { a, 0.8f };
-            float got = (float)ra.Invoke(l, args);
-            float want = 0.5f + (1f - 0.5f) * Clamp01((0.8f - 0.6f) / (1f - 0.6f));
-            Check("ReadAnimation past last middle keyframe = " + want, Near(got, want), got);
+            Type known = T("Footlong.FirearmModules.FireControlGroup+KnownComponentRelativePositioning");
+            Check("MagazineCarrierLifter and KnownComponentRelativePositioning types", lifter != null && known != null);
+            if (lifter == null || known == null) return;
+            Check("MagazineCarrierLifter.ReadAnimation is gone (v200609)", lifter.GetMethod("ReadAnimation", All) == null);
+            FieldInfo rw = lifter.GetField("_rearwardAnimation", All), fw = lifter.GetField("_forwardAnimation", All);
+            Check("_rearwardAnimation / _forwardAnimation are KnownComponentRelativePositioning",
+                rw != null && fw != null && rw.FieldType == known && fw.FieldType == known,
+                (rw == null ? "null" : rw.FieldType.Name) + " / " + (fw == null ? "null" : fw.FieldType.Name));
         }
 
         void ThreadingDeadzone()

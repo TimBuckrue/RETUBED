@@ -8,7 +8,7 @@ editor runs on the player's machine.
 ```
  player's headset                               player's PC
  ----------------                               ------------------------------------------------------------------
- com.rustltd.h3vr2.apk  ---+--> verify (SHA-256 of the one supported build, v200599)
+ com.rustltd.h3vr2.apk  ---+--> verify (SHA-256 of the one supported build, v200609)
                            |
                            |  CODE HALF  (recomp/convert.py; each stage hash-checked, resumable, skipped when done)
                            +--> unpack      libil2cpp.so, global-metadata.dat out of the APK

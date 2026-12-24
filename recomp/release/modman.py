@@ -358,7 +358,7 @@ TEXT = {
     'browse_dep_missing': ('the same: a mod it needs is not in the list; {id}: that mod\'s ID', 'Needs {id}, which is not in the mod list.'),
     'browse_dep_blocked': ('the same: a mod it needs cannot be installed (that mod\'s row says why); {name}: it', 'Needs {name}, which cannot be installed.'),
     'browse_dep_old': ('the same: it needs a newer version of a mod than the list has; {name}: that mod, {version}: the version it needs', 'Needs {name} {version} or newer, which is not in the mod list.'),
-    'browse_tested': ('Mod list view, below the list; {build}: the game build ("v200599")', 'Tested on game build {build}.'),
+    'browse_tested': ('Mod list view, below the list; {build}: the game build ("v200609")', 'Tested on game build {build}.'),
     'browse_untested': ('the same (amber), not tested on this RETUBED\'s game build; {build}: the newest it was tested on, {here}: this one', 'Tested on game build {build}, not on {here}.'),
     'browse_damaged_file': ('the line under the buttons after Install: a download that is not the file the list pins; {name}: the mod', 'The download of {name} did not match the mod list. Nothing was installed.'),
     'browse_bad_address': ('the same: the download left GitHub; {name}: the mod', 'The download of {name} left GitHub. Nothing was installed.'),

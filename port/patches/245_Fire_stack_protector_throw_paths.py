@@ -12,10 +12,12 @@ Haptic / Audio / EventTracker singleton, ...) threw NotSupportedException from t
 NullReferenceException (or IndexOutOfRangeException) the game raises. The canary cannot differ in a managed program,
 so the paths are: IL_1d23 / IL_1cda -> throw NullReferenceException, IL_1d01 -> throw IndexOutOfRangeException
 (FirearmBase.Fire); IL_05a5 / IL_0391 -> throw NullReferenceException (SimpleGun.Fire). No normal path reaches them.
+v200609 changed FirearmBase.Fire (three canary sites: two NullReferenceException tests share a local, one
+IndexOutOfRangeException): found by shape from then on; SimpleGun.Fire is unchanged.
 """
-import os, sys
+import os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from _lib import read, write, path
+from _lib import read, write, path, _block_end
 from _lib import anchor as _anchor, resolve as _resolve  # anchors by hash (port/patches/ANCHORS.md)
 
 TAG = '// REPAIRED (port/REPAIRS.md #245)'
@@ -34,18 +36,39 @@ def patch(P, subs, label):
     print(f'245: {label} stack-protector throw paths')
 
 
-patch('Footlong/Footlong/FirearmBase.cs', [
-    (_anchor('A1:984:15:0:330:02f41fea0889fe50:3dc10f7647800b2d5bc6c867:2eacc2c7014e7ac1643e1d6b'), f'''			IL_1d23:
-			throw new NullReferenceException(); {TAG}: stack-protector check (canary intact) then bl 0x48A13D8
-''', 'IL_1d23'),  # anchor: 15 line(s) of FirearmBase.cs, FirearmBase.Fire
-    (_anchor('A1:1232:4:0:97:139c8b2e755418af:93765a32c3b3e837cd2e5cdb:210aacc11e56a0f40fbca237'), f'''			IL_1cda:
-			throw new NullReferenceException(); {TAG}: stack-protector check (canary intact) then bl 0x48A13D8
-''', 'IL_1cda'),  # anchor: 4 line(s) of FirearmBase.cs, FirearmBase.Fire
-    (_anchor('A1:1311:7:0:169:252a6823bca9daf4:0028d30756b1b4581f9acb16:8367f558f0bebf2883cef48e'), f'''			IL_1d01:
-			throw new IndexOutOfRangeException(); {TAG}: stack-protector check (canary intact) then bl 0x48A13E0
-''', 'IL_1d01'),  # anchor: 7 line(s) of FirearmBase.cs, FirearmBase.Fire
-    (_anchor('A1:197:2:0:147:801f9d31ec40b1e8:d9ff79f927274af2978fe878:038b7947dfeeec379180ac9b'), '', 'note'),  # anchor: 2 line(s) of FirearmBase.cs, FirearmBase.Fire
-], _anchor('A1:162:1:47:16:50437500e5d8daab:50437500e5d8daab30242be6:650e522d9a1f4a152fa7aaa0'))  # anchor: 1 line(s)
+def firearmbase_by_shape():
+    """FirearmBase.Fire since v200609: found by shape. Each canary test `if (<canary load or a local holding it> == <placeholder>)
+    { throw new X(); } goto <the __StackCheckFail label>;` becomes `throw new X();`, the locals that only held the
+    canary lose their loads (their gotos stay), and the method's gap note goes."""
+    P = 'Footlong/Footlong/FirearmBase.cs'
+    if not os.path.exists(path(P)):
+        print(f'245: {P} not in this tree'); return
+    s = read(P)
+    if TAG in s:
+        print('245: FirearmBase.Fire already applied'); return
+    m = re.search(r'public (?:unsafe )?void Fire\(Chamber chamber, Barrel barrel\)', s)
+    if not m: raise SystemExit('245: FirearmBase.Fire not found')
+    a = s.index('{', m.end()); b = _block_end(s, a); body = s[a:b]
+    CAN = r'__Rewind\.Opaque<long>\("__load8\(\(__undefined\(\) \+ 40L\)\)"\)'
+    held = set(re.findall(r'(?m)^\t+(?:long )?(\w+) = ' + CAN + r';\r?\n', body))
+    body, n_loads = re.subn(r'(?m)^\t+(?:long )?(\w+) = ' + CAN + r';\r?\n', '', body)
+    test = (r'(?m)^(?P<i>\t+)if \((?:' + CAN + '|' + '|'.join(map(re.escape, held or {'@none'})) + r') == -?\d+L\)\r?\n'
+            r'(?P=i)\{\r?\n(?P=i)\tthrow new (?P<x>NullReferenceException|IndexOutOfRangeException)\(\);\r?\n(?P=i)\}\r?\n'
+            r'(?P=i)goto IL_\w+;\r?\n')
+    body, n_tests = re.subn(test, lambda t: f'{t["i"]}throw new {t["x"]}(); {TAG}: stack-protector check (canary intact), then the throw helper\n', body)
+    body, n_note = re.subn(r'(?m)^\t+__Rewind\.Note\("\d+ part\(s\) of this method were not recovered: load: address without a typed base; runtime helper StackCheckFail not translated"\);\r?\n', '', body)
+    # the __stack_chk_fail block, now that no test jumps to it
+    sc = re.search(r'(?m)^\t+(IL_\w+):\r?\n\t+__Rewind\.Effect\("__StackCheckFail\(\)"\);\r?\n\t+__Rewind\.Effect\("__noreturn\(\)"\);\r?\n\t+return;\r?\n', body)
+    if sc and f'goto {sc.group(1)};' not in body:
+        body = body[:sc.start()] + body[sc.end():]
+    left = len(re.findall(CAN, body)) + body.count('__StackCheckFail()')
+    if not n_tests or left or n_loads < len(held) or n_note != 1:
+        raise SystemExit(f'245: FirearmBase.Fire canary tests {n_tests}, loads {n_loads} of {len(held)} locals, left {left}, note {n_note}')
+    write(P, s[:a] + body + s[b:])
+    print(f'245: FirearmBase.Fire stack-protector throw paths ({n_tests} tests, {n_loads} canary loads)')
+
+
+firearmbase_by_shape()
 
 patch('Footlong/Footlong/SimpleGun.cs', [
     (_anchor('A1:325:4:0:101:6c59a6bf5d6f2265:02f3a54a331703d798095b65:4292e677bf29ad48005eff70'), f'''			IL_05a5:

@@ -68,7 +68,11 @@ namespace PortTest
     //                     the next point twice (a zero leg, which begins where its target point already is - a route
     //                     point repeated, as GetPatrolRouteThroughRooms makes them in small rooms, or a spawn on the
     //                     point - is not counted), or (a leg longer than it can walk in the window) did half of its
-    //                     current leg's nav mesh path or 10 m of it; and it never stood for more than 8 s (a stall: within
+    //                     current leg's nav mesh path or 10 m of it, or (route following, independent of the coin flip
+    //                     that picks its first direction) it arrived once and walked at least half of what its uncrowded,
+    //                     non-idle time allows at its agent's speed; it never moved away from its own target along its nav
+    //                     path for more than 3 s with no other sosig within 1.2 m, never stood more than 2.5 m off a hall
+    //                     route for more than 2 s; and it never stood for more than 8 s (a stall: within
     //                     0.5 m of one spot, unalerted, and not at its patrol's route point, whatever its agent wants).
     //                     Excused stalls, reported as INFO with what was around the member (door state, the neighbors'
     //                     agents, the nav mesh corridor widths, a capsule cast ahead, the squad state) and a failure only
@@ -248,6 +252,31 @@ namespace PortTest
             public string maxStallCtx = "", maxStallBehavior = "";
             public bool maxStallAtDoorWithOthers, maxStallAmongSquad, maxStallAtPartialEnd;
             public readonly List<string> legs = new List<string>();
+            // route following, sample by sample while its patrol runs unalerted: time it spends with another sosig within
+            // CrowdRadius (crowding: the single-lane halls make members shove each other) and the closest such distance;
+            // time it moves away from its own current target with nobody that close (turning back for no reason); time it
+            // stands more than OffRoute from its hall route; and the walking it owes: the time neither crowded nor idling
+            // at a route point, at its agent's speed
+            public float crowdTime, minCrowd = 99f, wrongWayTime, offRouteTime, maxOffRoute, owed, lastTargetDist = -1f;
+            public int lastIdx = int.MinValue;
+            public string wrongWayAt = "";
+        }
+
+        const float CrowdRadius = 1.2f, OffRoute = 2.5f;
+
+        // the distance in the horizontal plane from p to the route's polyline
+        static float RouteDistance(PatrolRoute r, Vector3 p)
+        {
+            float best = float.MaxValue;
+            for (int i = 0; i + 1 < r.Length; i++)
+            {
+                Vector3 a = r.GetPoint(i), b = r.GetPoint(i + 1);
+                a.y = b.y = p.y = 0f;
+                var ab = b - a;
+                float t = ab.sqrMagnitude > 1e-6f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
+                best = Mathf.Min(best, Vector3.Distance(p, a + ab * t));
+            }
+            return best == float.MaxValue ? 0f : best;
         }
 
         // the reachable end of a partial leg: the member's own nav mesh path to the target is partial and ends within
@@ -343,6 +372,31 @@ namespace PortTest
                         // the context once a stall passes 2 s, then every 2 s while it is the longest
                         if (m.stall > 2f && (m.maxStallId != m.stallId || Mathf.Repeat(m.stall, 2f) < dt)) { m.maxStallId = m.stallId; StallContext(m, p); }
                     }
+                }
+                if (m.patrolStarted && cur == pat && !threat && dt > 0f && idx >= 0 && idx < pat.patrolRoute.Length)
+                {
+                    var tp = pat.patrolRoute.GetPoint(idx);
+                    // how far it still has to go: its nav mesh path to the target (measured this sample), so walking
+                    // round a corner or through a door is not "away"; the straight distance only when no path was found
+                    float d = m.legTo == idx && m.legNowLen >= 0f ? m.legNowLen : Vector3.Distance(new Vector3(p.x, 0f, p.z), new Vector3(tp.x, 0f, tp.z));
+                    float near = 99f;
+                    foreach (var o in Singleton<AIManager>.I.sosigs)
+                        if (o != null && o != m.s) near = Mathf.Min(near, Vector3.Distance(o.transform.position, p));
+                    bool crowded = near < CrowdRadius;
+                    if (crowded) { m.crowdTime += dt; m.minCrowd = Mathf.Min(m.minCrowd, near); }
+                    else if (!atPoint) m.owed += dt * (loc.nav != null ? loc.nav.speed : 1f);
+                    if (!crowded && !atPoint && m.lastIdx == idx && m.lastTargetDist >= 0f && d > m.lastTargetDist + 0.15f)
+                    {
+                        m.wrongWayTime += dt;
+                        if (m.wrongWayAt.Length == 0) m.wrongWayAt = $"{V(p)} heading for point {idx} {V(tp)}, nearest sosig {near:F1} m";
+                    }
+                    if (!m.partialOk)
+                    {
+                        float off = RouteDistance(pat.patrolRoute, p);
+                        m.maxOffRoute = Mathf.Max(m.maxOffRoute, off);
+                        if (off > OffRoute) m.offRouteTime += dt;
+                    }
+                    m.lastIdx = idx; m.lastTargetDist = d;
                 }
                 m.lastSampleTime = now;
             }
@@ -969,6 +1023,12 @@ namespace PortTest
                 Check($"{g}: spawn point", off.Count == 0, off.Count == 0 ? "every member within 3 m of a route point" : string.Join("; ", off.Select(m => $"{m.name} {routePts.Min(p => Vector3.Distance(p, m.spawn)):F1} m from the route")));
                 int together = members.Count(m => members.Any(o => o != m && Vector3.Distance(o.spawn, m.spawn) < 0.3f));
                 Info($"{g}: {together} of {members.Count} members spawned within 0.3 m of another member; route {string.Join(" ", routePts.Select(V))}");
+                // the start of each patrol: SosigBehaviorPatrol.OnStart takes the closest route point and a direction
+                // (`!route.randomDirection || 0.5 < UnityEngine.Random.value`, the global generator); members in spawn
+                // order (instance ids, newest last), with the generator's state when the group was spawned
+                Info($"{g}: UnityEngine.Random state at spawn {RandomStateText()}; members in spawn order: " +
+                     string.Join(", ", members.OrderByDescending(m => m.s.GetInstanceID()).Select(m => $"{m.name} at {V(m.spawn)}")));
+                StartCoroutine(LogPatrolStarts(g, members, route));
                 yield return Observe(g, members);
             }
             Cleanup(before);
@@ -1017,12 +1077,38 @@ namespace PortTest
             yield return Wait(2f);
         }
 
+        static string RandomStateText()
+        {
+            var st = UnityEngine.Random.state;
+            return JsonUtility.ToJson(st);
+        }
+
+        // each member's patrol start once its behavior has started: the target index and direction OnStart chose
+        IEnumerator LogPatrolStarts(string g, List<Member> members, PatrolRoute route)
+        {
+            yield return Wait(1f);
+            var parts = new List<string>();
+            foreach (var m in members.OrderByDescending(x => x.s != null ? x.s.GetInstanceID() : 0))
+            {
+                try
+                {
+                    var pb = m.s != null ? Patrol(m.s) : null;
+                    parts.Add(pb == null ? $"{m.name}: no patrol" : $"{m.name}: target {Get(pb, "targetIndex")}, direction {Get(pb, "direction")}");
+                }
+                catch (Exception e) { parts.Add($"{m.name}: {e.GetType().Name}"); }
+            }
+            Info($"{g}: patrol starts (1 s in; route randomDirection {(route != null ? route.randomDirection.ToString() : "-")}): {string.Join("; ", parts)}");
+        }
+
         void Cleanup(HashSet<GameObject> before)
         {
             SetPhase("between groups");
+            // every new root of the active scene, except VfxManager's pooled impact effect instances (inactive at the
+            // scene root): destroying those left destroyed instances in the pool, and the next shot that drew one threw
+            // and lost the rest of that frame's hits
             int n = 0;
             foreach (var go in SceneManager.GetActiveScene().GetRootGameObjects())
-                if (!before.Contains(go) && go != gameObject) { Destroy(go); n++; }
+                if (!before.Contains(go) && go != gameObject && go.GetComponentInChildren<ProjectileImpactEffect>(true) == null) { Destroy(go); n++; }
             Info($"removed {n} objects the group brought");
         }
 
@@ -1107,9 +1193,23 @@ namespace PortTest
                     string Leg(Member m) => $"{m.name}: arrived {m.moves} times{(m.zeroLegs > 0 ? $" (and {m.zeroLegs} zero legs: a repeated point or a spawn on the point)" : "")}" +
                                             $"{(m.retargets > 0 ? $", target changed {m.retargets} times before it got there" : "")}, legs [{string.Join(", ", m.legs)}], " +
                                             $"current leg {LegName(m.legFrom)}->{LegName(m.legTo)} {(m.legStartLen < 0 ? "?" : m.legStartLen.ToString("F0"))} m, {(m.legNowLen < 0 ? "?" : m.legNowLen.ToString("F0"))} m left" +
-                                            $"{(m.nowPartial ? $" (partial: the reachable part; {m.legGap:F0} m short of the point)" : "")}; longest stall {m.maxStall:F1} s{(m.maxStall > 8f ? " " + Why(m) : "")}";
+                                            $"{(m.nowPartial ? $" (partial: the reachable part; {m.legGap:F0} m short of the point)" : "")}; longest stall {m.maxStall:F1} s{(m.maxStall > 8f ? " " + Why(m) : "")}; {Follow(m)}";
                     bool Progress(Member m) => m.moves >= 2 || (m.legStartLen > 0f && m.legNowLen >= 0f && m.legStartLen - m.legNowLen >= Mathf.Min(10f, 0.5f * m.legStartLen)) ||
-                                               (m.partialOk && AtPartialEnd(m)) || HeldExcused(m);
+                                               (m.partialOk && AtPartialEnd(m)) || HeldExcused(m) || (m.moves >= 1 && m.path >= 0.5f * m.owed);
+                    // Route following, the same purpose without depending on where the member starts: its first direction is
+                    // a coin flip on Unity's global random generator (SosigBehaviorPatrol.OnStart with randomDirection), so a
+                    // member can start against the others and lose its time to crowding in a single-lane hall. Progress
+                    // (above) also holds for a member that arrived at a point at least once and walked at least half of what
+                    // its uncrowded, non-idle time allows at its agent's speed. Every patroller, whatever its progress,
+                    // fails when it moved away from its own current target for more than 3 s with no other sosig within
+                    // CrowdRadius (turning back for no reason) or stood more than OffRoute from its hall route for more than
+                    // 2 s (leaving the route). Crowded time is reported with the closest distance. The stall rule stands
+                    // apart (StallBad), unchanged.
+                    bool TurnsOrLeaves(Member m) => m.wrongWayTime > 3f || m.offRouteTime > 2f;
+                    bool RouteFollowing(Member m) => m.moves >= 1 && m.path >= 0.5f * m.owed && !TurnsOrLeaves(m);
+                    string Follow(Member m) => $"route following: arrived {m.moves}, away from its target uncrowded {m.wrongWayTime:F1} s{(m.wrongWayAt.Length > 0 ? $" (first at {m.wrongWayAt})" : "")}, " +
+                                               $"crowded {m.crowdTime:F1} s (closest {(m.minCrowd < 99f ? m.minCrowd.ToString("F1") : "-")} m), off route {m.offRouteTime:F1} s (farthest {m.maxOffRoute:F1} m{(m.partialOk ? ", room route: not judged" : "")}), " +
+                                               $"walked {m.path:F1} m of {0.5f * m.owed:F1} m owed (half of {m.owed:F1} m) -> {(RouteFollowing(m) ? "follows" : TurnsOrLeaves(m) ? "turns back or leaves the route" : "does NOT follow")}";
                     // a stall at a door with other sosigs in the way is door traffic: two-way traffic through one doorway
                     // (the door's link and obstacle switching, the agent's door traversal, its button and auto-close, and
                     // the sliding panels match the machine code and the content: checked 2026-12-14).
@@ -1129,7 +1229,7 @@ namespace PortTest
                              $"({(m.partialOk ? "the room route: GetPatrolRouteThroughRooms leaves consecutive points of two rooms unchecked" : "a hall route: the level's own, it must be connected")}): " +
                              string.Join(" | ", m.partialLegs) + $"; now {(AtPartialEnd(m) ? $"it holds at the reachable end {V(m.legEnd)}" : m.nowPartial ? $"{m.legNowLen:F1} m short of the reachable end" : "on a connected leg")}; " +
                              $"the gap: {NavBreak(m.firstPartialEnd, m.firstPartialTarget)}");
-                    var bad = patrollers.Where(m => !Progress(m) || StallBad(m)).ToList();
+                    var bad = patrollers.Where(m => !Progress(m) || StallBad(m) || TurnsOrLeaves(m)).ToList();
                     Check($"{g}: waypoints", bad.Count == 0, bad.Count == 0 ? string.Join("; ", patrollers.Select(Leg))
                         : string.Join(" | ", bad.Select(m => Leg(m) + (StallBad(m) ? $" (stalled at {V(m.maxStallAt)}; around it then: {m.maxStallCtx}; now: {Diag(m.s)})" : ""))));
                 }

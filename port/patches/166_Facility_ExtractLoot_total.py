@@ -12,6 +12,7 @@ of an earlier item. Re-lifted as `num = num3` at the start of the try (num3 does
 v200596 rewrote ExtractLoot ("extracted loot inside bags is now properly scored"): the totals live in a by-ref display
 struct (`totalLootValue` / `totalLootCount`, local functions RegisterExtractedItem / ScanItemsRecursive walk bags and
 pockets), the catch only logs and keeps no copy of a total, so there is no lost assignment left: no-op on that shape.
+v200609 passes the two totals as by-ref locals (`ref totalLootValue`) instead of the display struct: the same no-op.
 """
 import os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -29,7 +30,7 @@ if len(ms) != 1: raise SystemExit(f'166: ExtractLoot x{len(ms)}')
 a = ms[0].start(); b = _block_end(s, s.index('{', ms[0].end()))
 body = s[a:b]
 # v200596+: totals accumulated through a by-ref display struct; the catch keeps no total (nothing to repair)
-if (re.search(r'\bref \w+\)', body) and re.search(r'\.totalLootValue\b', body)
+if (re.search(r'\bref \w+\)', body) and re.search(r'\.totalLootValue\b|\bref totalLootValue\b', body)
         and not re.search(r'catch \(Exception \w+\)\s*\{[^{}]*\bnum\d* = num\d*;', body)):
     print('166: ExtractLoot keeps its totals in a by-ref display struct (v200596+): no lost assignment, nothing to do')
     sys.exit(0)

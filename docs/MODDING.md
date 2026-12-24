@@ -14,7 +14,7 @@ Paths below are relative to the RETUBED folder, the one with `RETUBED.exe` in it
 
 ## Before you start
 
-- RETUBED supports one game build per release, build v200599 today. A game update can change anything your mod
+- RETUBED supports one game build per release, build v200609 today. A game update can change anything your mod
   relies on.
 - Turn mods on once on the Mods page. This puts BepInEx 5.4.23.6 into `recompdata\mods\BepInEx`. You need its
   `core` folder to build a plugin.
@@ -661,9 +661,9 @@ build.
   "ok": false,
   "fits": false,
   "problems": [
-   "Made for another version of the game. This game is build 200599. The game has no SomeField."
+   "Made for another version of the game. This game is build 200609. The game has no SomeField."
   ],
-  "game_build": "200599",
+  "game_build": "200609",
   "id": "Mod_MyMod",
   "name": "My Mod",
   "version": "3",

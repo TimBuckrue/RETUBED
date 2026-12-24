@@ -27,12 +27,14 @@ from _lib import read, write, path, _block_end
 
 N = 251
 TAG = f'// REPAIRED (port/REPAIRS.md #{N})'
+# v200609 removed Player.ClearCurrentStatusEffects, which renumbered Player's three iterators (236/237 -> 235/236);
+# their code is unchanged
 SITES = [
     ('Footlong/Footlong/AI/SosigBody.cs', 'CG_GetAllStored_d__199', '0x4103DE0', 'lambda 0x4112FC0 = Dispose: state 1 / -3 -> <>m__Finally1'),
     ('Footlong/Footlong/AI/SosigBrain.cs', 'CG_GetAvailableHoldables_d__99', '0x4103E00', 'lambda 0x4112FE0 = Dispose: state 3 / -3 -> <>m__Finally1'),
-    ('Footlong/Footlong/Player.cs', 'CG_CG_GetAllStorables_g__RecursiveScan_236_0_d', '0x40F6E04', 'lambda 0x4105A7C -> Dispose 0x4D150BC'),
-    ('Footlong/Footlong/Player.cs', 'CG_GetAllStorables_d__236', '0x40F6E10', 'lambda 0x4105A88 -> Dispose 0x4D163B8'),
-    ('Footlong/Footlong/Player.cs', 'CG_GetAllStoredItems_d__237', '0x40F6E1C', 'lambda 0x4105A94 = Dispose 0x4D1720C'),
+    ('Footlong/Footlong/Player.cs', 'CG_CG_GetAllStorables_g__RecursiveScan_235_0_d', '0x40F6E04', 'lambda 0x4105A7C -> Dispose 0x4D150BC'),
+    ('Footlong/Footlong/Player.cs', 'CG_GetAllStorables_d__235', '0x40F6E10', 'lambda 0x4105A88 -> Dispose 0x4D163B8'),
+    ('Footlong/Footlong/Player.cs', 'CG_GetAllStoredItems_d__236', '0x40F6E1C', 'lambda 0x4105A94 = Dispose 0x4D1720C'),
 ]
 
 if not os.path.exists(path(SITES[0][0])):

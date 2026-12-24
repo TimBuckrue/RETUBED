@@ -28,6 +28,9 @@ namespace PortTest
     //     Two OnParentGrab handlers arise in the game (VirtualJoint.SubscribeToVRBEvents on a body that is both a
     //     joint's own body and another joint's connected body) and in the kit (HeldItemPerfProbe.HookItem adds one to
     //     every Interactable of a held item - the likely source of the two in the user's session).
+    //     Game build v200609: AddedToCompound adds one forwarding method (Interactable.OnParentGrabbed, which invokes
+    //     the child's list) instead of the list, so the parent's OnGrab gains exactly one entry and destroying the
+    //     parent throws nothing with 1 or 2 handlers (the game's own fix; #570 retired). The checks follow the build.
     //  C  "[Audio] Could not play sound, event was not found. GUID={93bc7acc-8157-464b-ae6e-7d81ffffffff}":
     //     SosigLink.StartCut with a moving blade plays the blade profile's _slash (Slash cut) / _stab (Stab cut).
     //     The probe gives a MeleeBlade found in the level its own AudioProfileMeleeBlade holding the GUIDs serialized
@@ -127,6 +130,7 @@ namespace PortTest
             GameObject parent = null, child = null;
             bool ready = false;
             int before = 0, during = 0, after = 0;
+            bool forwarders = false;
             try
             {
                 parent = new GameObject("PortTest.LogFix.Parent");
@@ -146,8 +150,10 @@ namespace PortTest
                 during = ((Delegate)onGrab.GetValue(pInt))?.GetInvocationList().Length ?? 0;
                 typeof(Interactable).GetMethod("RemovedFromCompound", Any).Invoke(cInt, new object[] { crb });
                 after = ((Delegate)onGrab.GetValue(pInt))?.GetInvocationList().Length ?? 0;
-                Check(tag + ": AddedToCompound adds the child's whole OnParentGrab list to the parent's OnGrab, RemovedFromCompound removes it",
-                      during == before + handlers && after == before, $"parent OnGrab entries {before} -> {during} -> {after}");
+                forwarders = typeof(Interactable).GetMethod("OnParentGrabbed", Any, null, new[] { typeof(InteractionHand) }, null) != null;
+                Check(tag + (forwarders ? ": AddedToCompound adds the child's forwarder (v200609) to the parent's OnGrab, RemovedFromCompound removes it"
+                                        : ": AddedToCompound adds the child's whole OnParentGrab list to the parent's OnGrab, RemovedFromCompound removes it"),
+                      during == before + (forwarders ? 1 : handlers) && after == before, $"parent OnGrab entries {before} -> {during} -> {after}");
                 ready = true;
             }
             catch (Exception e) { Check(tag + ": setup", false, Describe(e)); }
@@ -158,8 +164,8 @@ namespace PortTest
             yield return null;
             var ex = Exceptions();
             var ioe = ex.Where(l => l.message.StartsWith("InvalidOperationException") && l.stack.Contains("Throwable.OnDestroy")).ToList();
-            if (handlers == 1)
-                Check(tag + ": destroying the parent's Throwable throws nothing", ex.Count == 0, ex.Count == 0 ? "" : string.Join(" || ", ex.Select(Short)));
+            if (handlers == 1 || forwarders)
+                Check(tag + ": destroying the parent's Throwable throws nothing" + (forwarders && handlers > 1 ? " (v200609: the game's forwarder)" : ""), ex.Count == 0, ex.Count == 0 ? "" : string.Join(" || ", ex.Select(Short)));
             else
                 Check(tag + ": destroying the parent's Throwable throws InvalidOperationException in remove_OnGrab, as the Quest build's RemoveImpl does (game's own)",
                       ioe.Count == 1 && ex.Count == 1, ex.Count == 0 ? "no exception" : string.Join(" || ", ex.Select(Short)));

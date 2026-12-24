@@ -723,7 +723,7 @@ def readme_lines(version, standin=None):
     t = [f'RETUBED {version}', '',
          'RETUBED turns your own copy of Hot Dogs, Horseshoes & Hand Grenades 2 from your Meta Quest into a PC VR game.',
          '', 'What you need:',
-         '- A Meta Quest with the game installed (version v200599), started once so it has downloaded everything.',
+         '- A Meta Quest with the game installed (version v200609), started once so it has downloaded everything.',
          '- Developer mode switched on for that Quest (the RETUBED window explains how).',
          '- A USB cable that connects the Quest to this PC.',
          '- A way to play PC VR: Quest Link, Air Link, Virtual Desktop, or SteamVR.',

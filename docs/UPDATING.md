@@ -4,8 +4,11 @@ For developers. RETUBED supports one build of the game at a time (`recomp/suppor
 the recovered source changes, so the repairs have to be replayed and checked against it. This is the order of work,
 what each step tells you, and where a mistake stays quiet.
 
-It has been done three times: v200596 to v200599 (2026-12-17, a small patch: 3 source files changed, one of them
-with new logic, melee hits once per collider per physics step), v200584 to v200596 (2026-12-10, a patch: 68 source
+It has been done four times: v200599 to v200609 (2026-12-24, "Update 3 (Meatmas)": 75 source files changed, 6 added,
+new firearm mechanisms and a gift spawner; six repairs retired because the game now does the same itself, and three
+whole-method rewrites and one hand edit found writing the old logic over the new one or landing in the wrong method),
+v200596 to v200599 (2026-12-17, a small patch: 3 source files changed, one of them with new logic, melee hits once per
+collider per physics step), v200584 to v200596 (2026-12-10, a patch: 68 source
 files changed, 5 added, 1 removed, done in an afternoon with the tools in `_analysis/tools/newbuild/`, record in
 `port/REPAIRS.md`), and before that
 v200551 to v200584 (2026-12-06, a firearm-handling rework, new enemies, and props; 185 source
@@ -23,7 +26,7 @@ files changed, 19 added, 3 removed). The record of that move is in `port/REPAIRS
 | Whole-method replacements (about 65 patches, many hand edits) | the method they replace may have new logic | **quiet: the old logic is written over the new** |
 | Repairs that carry numbers of one build (about 30) | addresses, slots, values read from the binary | mapped by patch 000 where the code is unchanged; new code keeps its own numbers |
 | PC layer (`port/unity_test_kit/Assets/PortTest`) | game types and members it uses by name | compile error for direct use; **quiet for reflection by string** (264 uses) |
-| Content tools | bundle list, scene names, three hand-written layout readers (loading scene, the localization library languages, Unity's shader program blobs for #577) | loud: the first two stop on a layout they do not know; **quiet: #577 counts a program it cannot locate as "not searched" and goes on** (it stops only when it found the out-of-range read and cannot rewrite it). Check with `python recomp/dev/check_tile_clamp.py <footlong.base.hdog>`: "not searched" must be 0; v200599: 6898 vertex programs searched, 36 clamped, 216 reads (the content log's "repair #577" line says the same) |
+| Content tools | bundle list, scene names, three hand-written layout readers (loading scene, the localization library languages, Unity's shader program blobs for #577) | loud: the first two stop on a layout they do not know; **quiet: #577 counts a program it cannot locate as "not searched" and goes on** (it stops only when it found the out-of-range read and cannot rewrite it). Check with `python recomp/dev/check_tile_clamp.py <footlong.base.hdog>`: "not searched" must be 0; v200599: 6898 vertex programs searched, 36 clamped, 216 reads; v200609: 7018 searched, the same 36 clamped, 216 reads (the content log's "repair #577" line says the same) |
 
 ## The steps
 
@@ -58,7 +61,7 @@ files changed, 19 added, 3 removed). The record of that move is in `port/REPAIRS
 
 6. **Find the repairs that went quiet.** This is the step that did not exist for the last move.
 
-       python recomp/dev/patch_effects.py recomp/dev/baselines/patch_effects.v200599.json _analysis/<build>/patch_effects.json
+       python recomp/dev/patch_effects.py recomp/dev/baselines/patch_effects.v200609.json _analysis/<build>/patch_effects.json
 
    The baseline is what every patch did on the build that works: the files it changed and what it printed. The
    comparison lists, worst first, the patches that failed, did nothing, skipped, touched fewer files, or printed

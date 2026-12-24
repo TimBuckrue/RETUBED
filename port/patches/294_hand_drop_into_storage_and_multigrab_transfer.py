@@ -14,7 +14,7 @@
    before reading it; its body never uses `thisHand`). Repaired with the values the C# passes in the matching
    positions (throwable, mainHoldingHand); behavior does not depend on them.
 """
-import os, sys
+import os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from _lib import read, write, path
 from _lib import anchor as _anchor, resolve as _resolve  # anchors by hash (port/patches/ANCHORS.md)
@@ -33,9 +33,19 @@ if os.path.exists(path(P)):
     if _resolve(s, TAG) in s:
         print('294: InteractionHand already applied')
     else:
-        s = sub(s, _anchor('A1:2486:2:0:70:6e627d97cb478c79:d0069ac08142a8f8202fa64b:53c31acfd3b9dbf6ff6939d6'), f'''						storage2.Store(holdingStorable, easeIn: true, ignoreTransform: false, isPlayerInput: true); {TAG}: IStorage slot 8 via 0x4103314, x3 = HoldingStorable, w4 = 1, w5 = 0, w6 = 1
-''', 'Drop store')  # anchor: 2 line(s) of InteractionHand.cs, CG_PlayHapticTaps_d__147.Drop
-        s = sub(s, _anchor('A1:2441:2:0:157:2cd3fcc625d2436a:99f7f16ae1cfa36623f49344:3e1cb6f8a4b0ffd0778b59a2'), '', 'Drop note')  # anchor: 2 line(s) of InteractionHand.cs, CG_PlayHapticTaps_d__147.Drop
+        # found by shape since v200609 (the effect's temporaries renumber): the IStorage slot-8 effect inside Drop, right
+        # after `IStorage storage2 = hoveringStorage; if (flag) {`; v200609 machine code 0x4C9AE3C..0x4C9AE50 passes the same
+        # (w0 = 8, x3 = HoldingStorable, w4 = 1, w5 = 0, w6 = 1)
+        rx = re.compile(r'(?m)^(?P<i>\t+)__Rewind\.Effect\("__native_0x40F4444\(8L, __klass\(\), t\d+, t\d+\)"\);\r?\n')
+        ms = list(rx.finditer(s))
+        if len(ms) != 1: raise SystemExit(f'294: Drop store x{len(ms)}')
+        before = s[max(0, ms[0].start() - 300):ms[0].start()]
+        if 'IStorage storage2 = hoveringStorage;' not in before or 'bool flag = storage.CanStore(holdingStorable);' not in before:
+            raise SystemExit('294: the Drop store effect is not after the CanStore test')
+        s = s[:ms[0].start()] + f'{ms[0]["i"]}storage2.Store(holdingStorable, easeIn: true, ignoreTransform: false, isPlayerInput: true); {TAG}: IStorage slot 8 (v200609 0x4C9AE3C..0x4C9AE50: x3 = HoldingStorable, w4 = 1, w5 = 0, w6 = 1)\n' + s[ms[0].end():]
+        nt = list(re.finditer(r'(?m)^\t+__Rewind\.Note\("2 part\(s\) of this method were not recovered: call to unidentified native function 0x40F4444; Klass value used as data \(%\d+ SlotValue\)"\);\r?\n', s))
+        if len(nt) != 1: raise SystemExit(f'294: Drop note x{len(nt)}')
+        s = s[:nt[0].start()] + s[nt[0].end():]
         write(P, s)
         print('294: InteractionHand.Drop store')
 else:
@@ -51,7 +61,9 @@ if os.path.exists(path(P)):
 						{{
 							TransferHands(mainHoldingHand, mainHoldingHand.otherHand, throwable, profile); {TAG}: x0 (thisHand) is never read by TransferHands
 ''', 'transfer')  # anchor: 4 line(s) of MultiGrabInstance.cs, CG_DelayAndDissolve_d__37.Update
-        s = sub(s, _anchor('A1:398:2:0:110:1dbd4f4562223bfe:2c6a71946d45284abf8fcd5b:dfe827c450462b07c2532978'), '', 'MultiGrab note')  # anchor: 2 line(s) of MultiGrabInstance.cs, CG_DelayAndDissolve_d__37.Update
+        nt = list(re.finditer(r'(?m)^\t+__Rewind\.Note\("1 part\(s\) of this method were not recovered: Klass value used as data \(%\d+ SlotValue\)"\);\r?\n', s))
+        if len(nt) != 1: raise SystemExit(f'294: MultiGrab note x{len(nt)}')   # (the note's value number changes with the build)
+        s = s[:nt[0].start()] + s[nt[0].end():]
         write(P, s)
         print('294: MultiGrabInstance.Update transfer arguments')
 else:

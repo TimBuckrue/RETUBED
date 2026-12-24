@@ -828,7 +828,7 @@ internal sealed class Launcher : Form
             }
             st = res;
             IDictionary rel = Sub(st, "release");
-            string dated = Get(rel, "game_version", "");        // the store's name of the game build: 20261210B
+            string dated = Get(rel, "game_version", "");        // the store's name of the game build: 20261221A
             sub.Text = string.Format(dated.Length > 0 ? LauncherText.VersionDated : LauncherText.Version, Get(rel, "version", "?"), Get(rel, "game_build", "?"), dated);
             if (then != null) then(); else Route();
         });

@@ -20,8 +20,10 @@ namespace PortTest
     //               probe target (a kinematic body whose collider has an IGetBluntHit): on each collision with the target
     //               the probe calls the weapon's OnCollisionEnter a second time with the same Collision, in the same
     //               physics step. The target gets exactly one blunt hit in every step with a collision (two before
-    //               v200599), at least one in all, and the game's own "Melee weapon ... hitting collider ..." log line
-    //               once per hit; a second throw, later, hits again (the set was cleared)
+    //               v200599), at least one in all, and no "Melee weapon ... hitting collider ..." log line: game build
+    //               v200609 removed that line (its literal is gone from the metadata; v200599 logged it once per hit), so
+    //               a line seen now means a repair wrote the old code back; a second throw, later, hits again (the set
+    //               was cleared)
     // Logs "[PortTest] melee: <check>: PASS|FAIL (...)" and "[PortTest] melee: N passed, M failed".
     public sealed class MeleeOnceProbe : MonoBehaviour
     {
@@ -202,10 +204,10 @@ namespace PortTest
                 int maxPerStep = 0; foreach (var kv in perStep) maxPerStep = System.Math.Max(maxPerStep, kv.Value);
                 bool everyCallStepOne = true; foreach (var s in callSteps) if (!perStep.TryGetValue(s, out var c) || c != 1) everyCallStepOne = false;
                 string detail = $"collisions with the target {relay.calls.Count} in {callSteps.Count} step(s), each called twice; thrown (used by the player) at the first {(relay.thrownAtCall == 1 ? "yes" : relay.thrownAtCall == 0 ? "no" : "-")}; " +
-                                $"blunt hits {target.hits.Count} in {perStep.Count} step(s), at most {maxPerStep} in one; the game's log line x{gameLogLines}" +
+                                $"blunt hits {target.hits.Count} in {perStep.Count} step(s), at most {maxPerStep} in one; log lines of the hit x{gameLogLines} (none expected since v200609)" +
                                 (relay.error != null ? "; the second call threw " + relay.error : "");
-                Check($"throw {round}: one blunt hit in every physics step with a collision (the second call in the same step is ignored), the game's log line once per hit",
-                      relay.calls.Count > 0 && target.hits.Count > 0 && maxPerStep == 1 && everyCallStepOne && relay.error == null && gameLogLines == target.hits.Count, detail);
+                Check($"throw {round}: one blunt hit in every physics step with a collision (the second call in the same step is ignored), no log line of the hit (v200609)",
+                      relay.calls.Count > 0 && target.hits.Count > 0 && maxPerStep == 1 && everyCallStepOne && relay.error == null && gameLogLines == 0, detail);
                 if (round == 1 && target.hits.Count > 0) firstHitStep = target.hits[0];
                 if (round == 2)
                     Check("throw 2: a later throw hits the same target again (the set was cleared)", firstHitStep >= 0 && target.hits.Count > 0 && target.hits[0] > firstHitStep,

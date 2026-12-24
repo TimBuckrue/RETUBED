@@ -38,7 +38,7 @@ in a USB 3 port of the PC (often blue, or marked SS).
 
 ## The setup says the game is the wrong version
 
-Your headset has a different version of the game than 20261215C (build v200599). The message names the version you
+Your headset has a different version of the game than 20261221A (build v200609). The message names the version you
 have. Only that build can be converted: a game update on your headset means waiting for a matching RETUBED release,
 and an older game means updating it.
 
@@ -302,6 +302,6 @@ game with `RETUBED.exe -- -pcvr-desktop-ui on`.
 
 ## Known issues
 
-- Only build v200599 of the game is supported.
+- Only build v200609 of the game is supported.
 - Some rarely used code of the game could not be recovered; the game skips it and lists it in the log.
 - The PC version renders with Vulkan only (the game's shaders are the Quest's Vulkan programs).

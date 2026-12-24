@@ -8,6 +8,8 @@
   initializers on private readonly fields -> the constructor.
 * PackedFile.TryGetFileEntries (HDOG manifest): magic check came back as `==` joined by `||` (accepts a file if ANY
   byte of "HDOG" matches); restored to all four + version 0. try/catch-rethrow + manual Dispose -> using.
+  v200609 fixed the magic check itself and opens the file for reading, shared (FileAccess.Read, FileShare.Read): the
+  rewrite opens it the same way (it opened with the mode alone, as the game did up to v200599).
 * PackedFileEntry.BoundedFileStream.DisposeAsync: hand-expanded async state machine -> await _fs, await base.
 * Utils.DereferenceArray: walked the array with a raw ref + 32-byte stride -> indexed loop.
 * ExternalReference<T>.TryCreate: shared-generic ctor over `object` + field copy -> new ExternalReference<T>(...).
@@ -89,7 +91,7 @@ edit('PackedFile.cs', lambda s: replace_method(s, r'public static bool TryGetFil
 		// try/catch-rethrow + manual Dispose -> using. Manifest offsets are u32: one container < 4 GiB.
 		public static bool TryGetFileEntries(string archiveFile, out PackedFileEntry[] entries)
 		{
-			using FileStream fileStream = new FileStream(archiveFile, FileMode.Open);
+			using FileStream fileStream = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read);
 			using BinaryReader binaryReader = new BinaryReader(fileStream);
 			byte[] header = binaryReader.ReadBytes(5);
 			if (header.Length < 5 || header[0] != 72 || header[1] != 68 || header[2] != 79 || header[3] != 71 || header[4] != 0)

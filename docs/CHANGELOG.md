@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0, 2026-12-24
+
+For game build v200609 ("Update 3 - Meatmas").
+
+- Updated for Update 3 - Meatmas (build v200609).
+
 ## 0.2.22, 2026-12-22
 
 For game build v200599 ("Update 2 - Patch 3").

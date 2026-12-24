@@ -308,7 +308,7 @@ class ProtocolTests(FakeRelease):
         rc = RB.main(['--apk=' + self.apk, '--data=' + self.hdog, '--install', self.install, '--datadir', self.data],
                      out=out)
         self.assertEqual(rc, RB.EXIT['wrong_input'])
-        self.assertRegex(self.lines(out)[-1], r'^wrong-input game This APK is another build .* v200599')
+        self.assertRegex(self.lines(out)[-1], r'^wrong-input game This APK is another build .* v200609')
         out = io.StringIO()
         rc = RB.main(['--apk=' + self.apk, '--install', self.install, '--datadir', self.data], out=out)
         self.assertEqual(rc, RB.EXIT['args'])
@@ -639,7 +639,7 @@ class LayoutTests(unittest.TestCase):
         text = '\n'.join(t)
         self.assertTrue(15 <= len([x for x in t if x.strip()]) <= 25, len(t))
         self.assertTrue(all(len(x) <= 120 for x in t))
-        for need in ('RETUBED.exe', 'v200599', 'USB', self.BR.EXAMPLE_FOLDER, self.BR.PROJECT_PAGE, 'app folder', '15 GB',
+        for need in ('RETUBED.exe', 'v200609', 'USB', self.BR.EXAMPLE_FOLDER, self.BR.PROJECT_PAGE, 'app folder', '15 GB',
                      'LocalLow'):
             self.assertIn(need, text)
         for never in ('RecompLauncher', '\u2014', '--prepare', 'python', 'converter', 'adb'):

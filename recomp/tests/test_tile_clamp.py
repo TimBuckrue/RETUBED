@@ -454,19 +454,29 @@ class ConverterTests(unittest.TestCase):
         self.assertIn('Test/Lit', str(cm.exception))
 
 
-CONTAINER = os.path.join(ROOT, 'v200599', 'com.rustltd.h3vr2', 'footlong.base.hdog')
+def container(build):
+    return os.path.join(ROOT, build, 'com.rustltd.h3vr2', 'footlong.base.hdog')
 
 
-@unittest.skipUnless(os.environ.get('RETUBED_CONTENT_CHECKS') == '1' and os.path.isfile(CONTAINER),
-                     'the whole content file (about 2 minutes): RETUBED_CONTENT_CHECKS=1 in the working repository')
+# per game build: vertex programs searched, clamped, reads clamped (v200609 adds the Slime shader's 74 programs and
+# 44 more of Footlong Standard and 2 of the fallback shader; the clamped ones are the same 36 of ParticleScattering)
+WHOLE_CONTENT = {'v200599': (6898, 36, 216), 'v200609': (7018, 36, 216)}
+PRESENT = [b for b in WHOLE_CONTENT if os.path.isfile(container(b))]
+
+
+@unittest.skipUnless(os.environ.get('RETUBED_CONTENT_CHECKS') == '1' and PRESENT,
+                     'the whole content file (about 2 minutes a build): RETUBED_CONTENT_CHECKS=1 in the working repository')
 class WholeContentTest(unittest.TestCase):
     def test_every_vertex_program_of_the_game_is_searched(self):
         sys.path.insert(0, os.path.join(ROOT, 'recomp', 'dev'))
         import check_tile_clamp
-        r = check_tile_clamp.check(CONTAINER, note=lambda s: None)
-        self.assertEqual(r.get('tile_clamp_not_searched', 0), 0, r['bundles_not_searched'])
-        self.assertEqual((r.get('tile_clamp_programs'), r.get('tile_clamp_reads')), (36, 216))
-        self.assertEqual(r.get('tile_clamp_searched'), 6898)
+        for build in PRESENT:
+            with self.subTest(build=build):
+                searched, programs, reads = WHOLE_CONTENT[build]
+                r = check_tile_clamp.check(container(build), note=lambda s: None)
+                self.assertEqual(r.get('tile_clamp_not_searched', 0), 0, r['bundles_not_searched'])
+                self.assertEqual((r.get('tile_clamp_programs'), r.get('tile_clamp_reads')), (programs, reads))
+                self.assertEqual(r.get('tile_clamp_searched'), searched)
 
 
 if __name__ == '__main__':

@@ -35,7 +35,7 @@ except ImportError:          # run as a script
     import ecma335, unityfs  # noqa: E401
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_BUILD = 'v200599'
+DEFAULT_BUILD = 'v200609'
 
 
 class Apk:
