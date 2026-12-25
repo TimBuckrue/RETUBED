@@ -26,7 +26,7 @@ Sony's PC software supports neither of these features. The game can use them thr
 
 - **Adaptive triggers** follow each firearm's own break and reset points. The trigger is rigid with the safety on, heavy and long on a double-action pull, and buzzes at the rate of fire of an automatic.
 - **Headset vibration** gives a pulse with each of your shots and a longer one when you are hurt. It needs a headset modified as the toolkit describes.
-- A settings page *RETUBED PSVR2 (Experimental)* appears when everything is set up correctly.
+- A section *PSVR2* appears on the wrist menu's RETUBED tab when everything is set up correctly. The VendO's ConfiguR menu still has it as *RETUBED PSVR2 (Experimental)* for now.
 
 Setup and what to send if it does not work: [Troubleshooting](TROUBLESHOOTING.md#playstation-vr2-adaptive-triggers-and-headset-vibration-experimental).
 

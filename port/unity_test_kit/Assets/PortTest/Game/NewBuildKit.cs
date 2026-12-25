@@ -11,10 +11,34 @@ using UnityEngine;
 
 namespace PortTest
 {
-    // Shared parts of the probes written for game build v200609 (the "Meatmas" update): the check counter and summary
-    // line, item lookup, both hands on the desktop rig (as RecompHapticClipsProbe and RecompPsvr2Probe hold them),
-    // loading a firearm as the game's own spawners do (RoundContainerUtil), the trigger, shot counting through the
-    // game's EventTracker, and loud reflection for private members (a missing one is a failed check, never a skip).
+    // The kit of the probes for a new game build (NewBuildProbe). What it guarantees, learned over the v200609 move;
+    // the rules marked (code) are enforced here or by recomp/tests/test_probe_kit_rules.py, the rest by review:
+    //   1. Firearms are readied as the game's own ItemConfigSpawner readies a configured one (SpawnLoaded): internal
+    //      magazines and tubes by RoundContainerUtil, a separate magazine its well takes, safety off, hammer cocked,
+    //      a break action latched by the hinge of its own breech type only (Latch: the modules a breech type does not use
+    //      are not set up and throw). Hand steps are kept for the mechanisms an update changes, each named.
+    //   2. Each chamber gets a round of its own (LoadEachChamber; code: LoadAllChambers is banned in kit probes): the
+    //      game's LoadAllChambers puts ONE RoundData in every chamber, so the first shot marks them all spent.
+    //   3. A breach loader's hammers are cocked from rest (RecockFromRest): the game fires a falling hammer only from
+    //      its tracked drop height, which rises only when the hammer moves up.
+    //   4. No CyclicBolt.SetPosDirect as a rack (code: banned): it only writes the position, so the carrier and
+    //      chambering events, which fire when the bolt crosses their positions in its own update, never happen.
+    //   5. A button press goes to the hand the interaction reads: the hand holding its grab point, accepted by its own
+    //      handedness rule (CheckInput); PressBoltCatch tries each catch and says which hand each takes.
+    //   6. Teardown is leaves first and never reads a root after a destroy (DestroyCompound, DestroyGunLeavesFirst,
+    //      DestroyAllLeavesFirst): the game destroys an emptied compound root by itself, and destroying an object while
+    //      two or more affixed items live on leaves a destroyed entry behind (the Quest game's own gap).
+    //   7. The pause is held off for the whole run with every unpause logged (code: ProbePauseHold, ensured in Awake;
+    //      kit probes do not touch Pause themselves).
+    //   8. Every part of a probe runs Guarded: an exception fails that part with its first stack frames (the probe's
+    //      own first) and the next part runs; nested steps run on the kit's own stack (code: kit probes do not call
+    //      StartCoroutine or define Start).
+    //   9. The summary line "[PortTest] <tag>: N passed, M failed" is always written (code), at the latest 20 s before
+    //      the -porttest-auto time counted from the program's start, with a failed "time" check saying where it stopped.
+    //  10. A step that falls back on a direct call says FALLBACK and the step it replaced fails (Fallback, code).
+    //  11. A missing type or member fails loudly (Get, Set, Call throw; direct references are checked by the compiler).
+    //  12. Subjects of a new build come from the new build's item list (NewItems, -porttest-new-items, written by
+    //      recomp/dev/new_content.py), with fixed controls of older items through the same steps.
     // Nothing here is game code: it only calls the game's public members and reads its fields by name.
     public abstract class NewBuildProbe : MonoBehaviour
     {
@@ -42,6 +66,13 @@ namespace PortTest
         }
 
         protected void Summary() => Log($"{passed} passed, {failed} failed");
+
+        // rule 10: a step replaced by a direct call fails, and the log names the direct call that let the rest run
+        protected void Fallback(string step, string detail, string directCall)
+        {
+            Check(step, false, detail);
+            Log($"INFO {step}: FALLBACK {directCall}");
+        }
 
         // a part of the run whose exception is its own failed check (Guarded): the runner unwinds to it and goes on
         protected sealed class GuardedPart
@@ -96,26 +127,12 @@ namespace PortTest
                 yield return cur;
             }
             try { Cleanup(); } catch (Exception e) { Log("INFO cleanup threw " + Ex(e)); }
-            holdPause = false;
-            try { Pause.BlockPauseUnpause = false; } catch (Exception) { }
             Summary();
         }
 
-        // A game window without focus pauses the game (Pause.OnApplicationFocus(false): timeScale 0, the hands take hold
-        // of nothing), and an automated run loses focus whenever someone works elsewhere. The pause is held off while the
-        // probe runs, as RecompPsvr2Probe and CombatProbe do; every unpause is logged.
-        bool holdPause = true;
-
-        void LateUpdate()
-        {
-            if (!holdPause) return;
-            try
-            {
-                if (Pause.IsPaused) { Pause.BlockPauseUnpause = false; Pause.ForceUnpauseGame(); Log("INFO the game was paused (window focus) - unpaused"); }
-                Pause.BlockPauseUnpause = true;
-            }
-            catch (Exception) { }
-        }
+        // the pause is held off by ProbePauseHold (one hold for every automated probe run, every unpause logged); a kit
+        // probe makes sure it is on even when started by hand
+        void Awake() { ProbePauseHold.Ensure(); }
 
         protected abstract IEnumerator Run();
         protected virtual void Cleanup() { ReleaseInputs(); UnhookHammers(); }
@@ -357,6 +374,12 @@ namespace PortTest
             foreach (var m in g.go.GetComponentsInChildren<Magazine>(true))
                 if (m.RoundCount() == 0) { if (m.LoadWithDefaultRound(g.def)) internalLoaded = true; }
             notes.Add($"internal containers loaded {internalLoaded}");
+            if (magName == AnyMagazine)
+            {
+                g.magDef = FindMagazineFor(g.fa, g.def);
+                magName = g.magDef != null ? g.magDef.name : null;
+                notes.Add(g.magDef != null ? $"magazine chosen by its well: {magName}" : "no separate magazine fits its well (an internal magazine, a tube, or none)");
+            }
             if (magName != null)
             {
                 g.magDef = FindItem(magName);
@@ -447,6 +470,48 @@ namespace PortTest
             }
             return n;
         }
+
+        // SpawnLoaded's magazine argument for "the magazine its well takes": FindMagazineFor
+        public const string AnyMagazine = "*";
+
+        // a magazine item the firearm's magazine well takes (MagazineWell.CompatibleType of the item's round container
+        // type), the 30-round ones first, then by name; null when the firearm has no well or its well holds an internal
+        // magazine (it is loaded with the firearm)
+        protected static ItemDef FindMagazineFor(FirearmBase fa, ItemDef gunDef)
+        {
+            var well = fa.GetMagazineWell(0);
+            if (well == null || (well.CurrentMagazine != null && well.CurrentMagazine.IsInternal)) return null;
+            var c = new List<ItemDef>();
+            foreach (var d in ContentLoadManager.GetAssetsOfType<ItemDef>())
+            {
+                if (d == null || d == gunDef || d.HasProperty<ItemFirearmDef>()) continue;
+                if (!d.TryGetProperty<ItemRoundContainerDef>(out var p) || p.Type == null) continue;
+                bool ok;
+                try { ok = well.CompatibleType(p.Type); } catch (Exception) { ok = false; }
+                if (ok) c.Add(d);
+            }
+            return c.OrderBy(d => d.name.Contains("30rd") ? 0 : 1).ThenBy(d => d.name, StringComparer.Ordinal).FirstOrDefault();
+        }
+
+        // ---------------------------------------------------------------- the new build's item list
+        // recomp/dev/new_content.py writes it from the two builds' content (recomp/player/new_items.json); selftest.py
+        // passes it as -porttest-new-items <file>. A probe takes the items whose probe is its own.
+        [Serializable] public sealed class NewItem { public string name, bundle, kind, probe; public string[] claimed_by, classes; public int unresolved_scripts; }
+        [Serializable] public sealed class NewItemList { public string old; public NewItem[] items; public string[] added_classes, added_classes_not_claimed, not_covered; }
+
+        // the list, or a MissingMemberException-style failure: a data-driven probe never runs on a list it does not have
+        protected static NewItemList NewItems()
+        {
+            var a = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(a, "-porttest-new-items");
+            if (i < 0 || i + 1 >= a.Length) throw new InvalidOperationException("no -porttest-new-items <file> (selftest.py passes recomp/player/new_items.json)");
+            var list = JsonUtility.FromJson<NewItemList>(System.IO.File.ReadAllText(a[i + 1]));
+            if (list == null || list.items == null) throw new InvalidOperationException("the new-items list has no items: " + a[i + 1]);
+            return list;
+        }
+
+        protected static List<NewItem> ItemsFor(NewItemList list, string probe) =>
+            list.items.Where(x => x != null && x.probe == probe).ToList();
 
         // the firearm's default round as the game's own loader picks it (Magazine.LoadWithDefaultRound: the firearm
         // definition's ItemFirearmDef.DefaultRounds first, then an ItemRoundContainerDef's DefaultRound), the first one
@@ -556,12 +621,13 @@ namespace PortTest
                 notes.Add($"'{s.Selector.Name}' by '{(gp != null ? gp.name : "?")}' ({(alt ? "A/X" : "B/Y")}, {hand}, accepts {s.CheckInput(hand, alt, !alt)}, priority {s.InteractionPriority()}) x{presses} -> {(IsSafe(s.Selector) ? "safe" : "not safe")}");
             }
             bool ok = g.fa.IsSafetyEngaged() == wantSafe;
-            Check($"{label}: safety {(wantSafe ? "on" : "off")} through the firearm's own selectors", ok,
-                  (notes.Count == 0 ? (ok ? "already so" : "no selector interaction moved it") : string.Join("; ", notes)) + $"; {Selectors(g.fa)}");
-            if (!ok)
+            string step = $"{label}: safety {(wantSafe ? "on" : "off")} through the firearm's own selectors";
+            string detail = (notes.Count == 0 ? (ok ? "already so" : "no selector interaction moved it") : string.Join("; ", notes)) + $"; {Selectors(g.fa)}";
+            if (ok) Check(step, true, detail);
+            else
             {
                 try { g.fa.SetSafetyEngaged(wantSafe); } catch (Exception e) { Log($"INFO {label}: SetSafetyEngaged threw {Ex(e)}"); }
-                Log($"INFO {label}: FALLBACK SetSafetyEngaged({wantSafe}) used: safety now {g.fa.IsSafetyEngaged()}; {Selectors(g.fa)}");
+                Fallback(step, detail, $"SetSafetyEngaged({wantSafe}): safety now {g.fa.IsSafetyEngaged()}; {Selectors(g.fa)}");
             }
         }
 

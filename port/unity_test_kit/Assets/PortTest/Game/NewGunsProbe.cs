@@ -8,11 +8,14 @@ using UnityEngine;
 
 namespace PortTest
 {
-    // -porttest-newguns (desktop, Hub): the firearms game build v200609 added, other than the SPAS-12 (SpasProbe):
-    // AKMS, AKS74, AKS74U, CivFlattopAR15, CortariShotgun_12Gauge, CoachGun12g_Full, CoachGun12g_SawedOff. For each:
+    // -porttest-newguns (desktop, Hub): the firearms a new game build adds, taken from the new build's item list
+    // (-porttest-new-items, written by recomp/dev/new_content.py: the items whose probe is "newguns", every firearm kind:
+    // self-loading, pump, pump and semi-automatic, breach loading, revolver, bolt action; a firearm a dedicated probe
+    // owns, such as the SPAS-12 (spas), is not in it). For each, after the fixed controls:
+    //   kind       the spawned firearm is of the class its listed kind names
     //   spawn      the item spawns as a firearm with a main grip, its parts logged (bolt catch and selector
     //              interactions, carrier, adjustable stock, ARStockFrictionLock)
-    //   load       its magazine (a 30-round AK, AK-74, or AR magazine of the default round) goes in, or its internal tube
+    //   load       a magazine its well takes (MagazineWell.CompatibleType; 30-round ones first) goes in, or its internal tube
     //              is loaded as the game's spawners load it (the default round: ItemFirearmDef.DefaultRounds first)
     //   ready      readied as the game's ItemConfigSpawner readies a configured firearm and as the existing hapticclips
     //              probe readies the firearms it fires every run (chambers loaded, hammer cocked, safety off, a break
@@ -28,7 +31,7 @@ namespace PortTest
     // so no destroyed entry is left in a live object's affixed lists (the Quest game's own gap) and no RoundLoadTrigger
     // outlives what it listens to. Each firearm runs guarded; the summary line is always written.
     // Controls first, through the same steps: CoachGun12g (break action), Model37 (pump), PythonRevolver (revolver).
-    // And, for the AR-15's stock friction lock (ARStockFrictionLock, wherever it is found):
+    // And, for a stock friction lock (ARStockFrictionLock) on any listed firearm (the list says which carry one):
     //   lock state the lock's saved state round trip (0 and 1, rounded as the game saves it)
     //   lever      the stock's lever pulled (AdjustableStock lever position 1) opens the lock (position 1)
     //   hand       the left hand on the stock presses B/Y: the hand moves to the lock's grab point; B/Y held closes it
@@ -42,16 +45,6 @@ namespace PortTest
         protected override string Tag => "newguns";
         Gun g;
 
-        static readonly string[][] Guns =
-        {
-            new[] { "AKMS", "AKMagazine_762x39_Stamped30rd" },
-            new[] { "AKS74", "AK74Magazine_545x39_Plum30rd" },
-            new[] { "AKS74U", "AK74Magazine_545x39_Plum30rd" },
-            new[] { "CivFlattopAR15", "Magazine_USGI_30rd" },
-            new[] { "CortariShotgun_12Gauge", null },
-            new[] { "CoachGun12g_Full", null },
-            new[] { "CoachGun12g_SawedOff", null },
-        };
         // controls: firearms players used before v200609, through the same steps first (a break action, a pump, a
         // revolver), so a fault of the steps and a fault of the new firearms tell apart
         static readonly string[][] Controls =
@@ -73,22 +66,41 @@ namespace PortTest
             yield return WaitForGame();
             if (!Check("set-up: both hands on the desktop rig", player != null && PrepareHands(), "player and HandTrackingDriver's controllers")) yield break;
             ListenShots();
-            foreach (var spec in Controls) yield return Guarded("control " + spec[0], OneGun(spec[0], spec[1], true));
-            foreach (var spec in Guns) yield return Guarded(spec[0], OneGun(spec[0], spec[1], false));
+            var list = NewItems();
+            var mine = ItemsFor(list, "newguns");
+            Log($"INFO the new build's firearms for this probe ({list.old} -> new): {(mine.Count > 0 ? string.Join(", ", mine.Select(x => $"{x.name} ({x.kind})")) : "none")}");
+            foreach (var spec in Controls) yield return Guarded("control " + spec[0], OneGun(spec[0], spec[1], true, null));
+            foreach (var it in mine) yield return Guarded(it.name, OneGun(it.name, AnyMagazine, false, it.kind));
             Check("controls: the older firearms go through the same steps (else the steps are at fault, not the new firearms)", controlsFired == Controls.Length, $"{controlsFired} of {Controls.Length} fired twice");
-            Check("friction lock: found on one of the new rifles (the AR-15)", lockTested, lockTested ? "tested" : "no ARStockFrictionLock on any of them");
+            bool lockListed = mine.Any(x => x.classes != null && x.classes.Contains("ARStockFrictionLock"));
+            if (lockListed) Check("friction lock: tested on the listed firearm that carries one", lockTested, lockTested ? "tested" : "listed, but not found on the spawned firearm");
+            else Log("INFO no listed firearm carries an ARStockFrictionLock");
         }
 
         bool lockTested;
         int controlsFired;
 
-        IEnumerator OneGun(string n, string mag, bool control)
+        // the class a listed firearm kind names (new_content.py's kinds)
+        static bool KindMatches(string kind, FirearmBase fa)
+        {
+            switch (kind)
+            {
+                case "firearm.selfloading": case "firearm.pump": case "firearm.pumpsemi": return fa is SelfLoadingFirearm;
+                case "firearm.breach": return fa is BreachLoadingFirearm;
+                case "firearm.revolver": return fa is Revolver;
+                case "firearm.boltaction": return fa is BoltActionFirearm;
+                default: return false;
+            }
+        }
+
+        IEnumerator OneGun(string n, string mag, bool control, string kind)
         {
             string label = control ? "control " + n : n;
             DropAll();
             yield return Wait(0.3f);
             g = SpawnLoaded(n, mag, Front());
             if (!Check($"{label}: spawns as a firearm with a main grip", g.fa != null && g.fa.mainGrip != null, g.loadNote)) { yield return DestroyGunLeavesFirst(g); g = null; yield break; }
+            if (kind != null && !Check($"{label}: the firearm is of the kind the list names ({kind})", KindMatches(kind, g.fa), g.fa.GetType().Name)) { yield return DestroyGunLeavesFirst(g); g = null; yield break; }
             yield return Wait(0.3f);
             string breech = TryGet(g.fa, "breachLoadingType")?.ToString();
             bool selfLoader = g.fa is SelfLoadingFirearm;
@@ -103,16 +115,21 @@ namespace PortTest
                 $"barrels {g.fa.GetBarrels()?.Length ?? 0}",
             }));
             Check($"{label}: loaded and readied as the game's spawner readies a firearm (rounds in its magazine or tube, a live round chambered, cocked, safety off)",
-                  LiveChambered(g.fa) && !g.fa.IsSafetyEngaged() && (g.fa.IsCocked() || g.fa is Revolver) && (mag == null || RoundsLoaded(g) > 0),
+                  LiveChambered(g.fa) && !g.fa.IsSafetyEngaged() && (g.fa.IsCocked() || g.fa is Revolver) && (g.magDef == null || RoundsLoaded(g) > 0),
                   $"{g.loadNote}; {RoundsLoaded(g)} in magazines; {FireState(g.fa)}");
 
+            // the hammers are watched from before the grab: a hammer that falls while the hand takes hold is logged with
+            // the game's fire flag, and the gun is put back as readied (cocked from rest, named) so the pull is judged
+            HookHammers(g.fa);
             yield return HoldRight(g);
             if (!Check($"{label}: held in the right hand by its main grip", HeldRight(g), $"holding {(Right.HoldingInteractable != null ? Right.HoldingInteractable.name : "nothing")}")) { DropAll(); yield return DestroyGunLeavesFirst(g); g = null; yield break; }
             string l = Latch(g.fa);
             if (l.Length > 0) Log($"INFO {label}: {l} after the grab");
+            if (hammerDrops.Count > 0 || (g.fa is BreachLoadingFirearm && !g.fa.IsCocked()))
+                Log($"INFO {label}: during the grab: hammer drops {(hammerDrops.Count > 0 ? string.Join(", ", hammerDrops) : "none")}; cocked {g.fa.IsCocked()}; put back as readied: {RecockFromRest(g.fa, liveOnly: true)}; {FireState(g.fa)}");
+            hammerDrops.Clear();
 
             int shots = 0;
-            HookHammers(g.fa);
             yield return PullTrigger(g.fa, 1.5f, k => shots = k);
             int first = shots;
             if (shots == 0)
@@ -172,7 +189,9 @@ namespace PortTest
                     ejected++;
                 }
                 int took = g.roundDef != null ? LoadEachChamber(g.fa, g.roundDef) : 0;
-                string cocked = RecockFromRest(g.fa);
+                string cocked;
+                if (g.fa is BreachLoadingFirearm) cocked = RecockFromRest(g.fa);
+                else { g.fa.SetHammerCocked(true); cocked = "cocked as the spawner cocks it"; }
                 string l2 = Latch(g.fa);
                 ready = LiveChambered(g.fa);
                 how = $"every barrel spent: {ejected} spent case(s) ejected (Chamber.Eject), {took} chamber(s) loaded each with its own round; {cocked}" + (l2.Length > 0 ? "; " + l2 : "");

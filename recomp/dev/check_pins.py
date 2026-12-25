@@ -26,6 +26,41 @@ ROOT = os.path.normpath(os.path.join(RECOMP, '..'))
 DATA_UNITY3D = 'assets/bin/Data/data.unity3d'
 
 
+# Places that name the supported build without being read by a tool: they go stale silently on a move. Each is listed
+# here once; _analysis/tools/newbuild/move_pins.py moves them by the same list.
+DOCS = ['recomp/docs/README.md', 'recomp/docs/INSTALL.md', 'recomp/docs/REQUIREMENTS.md', 'recomp/docs/TROUBLESHOOTING.md',
+        'recomp/docs/MODDING.md', 'recomp/docs/ARCHITECTURE.md', 'recomp/docs/RECOMPLAUNCHER.md',
+        'recomp/docs/github/ISSUE_TEMPLATE/bug_report.yml']
+EXPORT_LISTS = ['recomp/export/allowlist.txt', 'recomp/export/scan_exceptions.tsv']   # per-build file names
+SCANNER = 'recomp/export/scan_public.py'                                               # the recovered tree it compares with
+MENU_PROBES = ['port/unity_test_kit/Assets/PortTest/Game/BootflowProbe.cs']           # the menu version a probe expects
+GITIGNORE = '.gitignore'
+LEGACY = 'v200551'     # the numbering the patches are written in: its tables stay
+# the tables the converter's derive stage writes (port/patches/_lib.py DERIVED): never kept per build in the tree
+DERIVED = {'050_string_literals', '064_string_literal_loads', '074_hand_poses', '134_sirenix_assembly_attributes',
+           '184_markdig_assembly_attributes', '185_highlight_resources', '284_humanizer_literals'}
+
+
+def gitignore_lines(build):
+    """the .gitignore lines that keep a build's input folder and its decompile (all but the source) out of git"""
+    return [f'/{build}/', f'!/_analysis/{build}/', f'/_analysis/{build}/*', f'!/_analysis/{build}/rewind_out/',
+            f'/_analysis/{build}/rewind_out/*', f'!/_analysis/{build}/rewind_out/src/']
+
+
+def menu_version(apk):
+    """the version the game's own menu shows: PlayerSettings.bundleVersion in globalgamemanagers (data.unity3d)"""
+    sys.path.insert(0, os.path.join(RECOMP, 'derive'))
+    import unityfs  # noqa: E402  (recomp/derive, standard library only)
+    with zipfile.ZipFile(apk) as z:
+        files = unityfs.read_bundle(z.read(DATA_UNITY3D))
+    for path, data in files.items():
+        if os.path.basename(path) == 'globalgamemanagers':
+            found = re.findall(rb'(?<![0-9])20[0-9]{6}[A-Z](?![A-Za-z0-9])', data)
+            if found:
+                return found[0].decode('ascii')
+    return None
+
+
 def read(*parts):
     with open(os.path.join(ROOT, *parts), encoding='utf-8') as f:
         return f.read()
@@ -96,6 +131,48 @@ def pins():
         rows.append(('build', 'port/GAME_VERSION', read('port', 'GAME_VERSION').strip()))
     except OSError:
         pass
+    rows.append(('version name', 'recomp/supported.json game.version_name', g.get('version_name')))
+    for rel in DOCS:
+        try:
+            text = read(*rel.split('/'))
+        except OSError:
+            continue
+        for b in sorted(set(re.findall(r'\bv[0-9]{6}\b', text)) - {LEGACY}):
+            rows.append(('build', rel + ' (the supported build in the text)', b))
+        for v in sorted(set(re.findall(r'(?<![0-9])(20[0-9]{6}[A-Z]) \(build v[0-9]{6}\)', text))):
+            rows.append(('version name', rel + ' (version name)', v))
+        for v in sorted(set(re.findall(r'menu shows this version as (20[0-9]{6}[A-Z])', text))):
+            rows.append(('menu version', rel + " (the game's menu)", v))
+    for rel in EXPORT_LISTS:
+        try:
+            text = read(*rel.split('/'))
+        except OSError:
+            continue
+        for b in sorted(set(re.findall(r'\.(v[0-9]{6})\.', text)) - {LEGACY}):
+            rows.append(('build', rel + ' (per-build file names)', b))
+    try:
+        m = re.search(r"DEFAULT_GAME_SRC\s*=.*'_analysis',\s*'(v[0-9]{6})'", read(*SCANNER.split('/')))
+        rows.append(('build', SCANNER + ' DEFAULT_GAME_SRC (the recovered tree it compares with)', m.group(1) if m else None))
+    except OSError:
+        pass
+    rl_text = read('recomp', 'release', 'recomplauncher.json')
+    for v in sorted(set(re.findall(r'build v[0-9]{6} \((20[0-9]{6}[A-Z])\)', rl_text))):
+        rows.append(('menu version', 'recomp/release/recomplauncher.json (label)', v))
+    m = re.search(r"the game's menu shows (20[0-9]{6}[A-Z])", read('recomp', 'player', 'convert_content.py'))
+    if m:
+        rows.append(('menu version', 'recomp/player/convert_content.py (comment)', m.group(1)))
+    m = re.search(r"versionName (20[0-9]{6}[A-Z])", read('recomp', 'player', 'convert_content.py'))
+    if m:
+        rows.append(('version name', 'recomp/player/convert_content.py (comment)', m.group(1)))
+    m = re.search(r"This APK is not build v[0-9]{6} \((20[0-9]{6}[A-Z])\)", read('recomp', 'release', 'rl_build.py'))
+    if m:
+        rows.append(('version name', 'recomp/release/rl_build.py (message)', m.group(1)))
+    for rel in MENU_PROBES:
+        try:
+            m = re.search(r'QuestVersion\s*=\s*"(20[0-9]{6}[A-Z])"', read(*rel.split('/')))
+        except OSError:
+            continue
+        rows.append(('menu version', rel + ' QuestVersion', m.group(1) if m else None))
     m = re.search(r'^REWIND_GROUPS\s*=\s*(\d+)', read('recomp', 'release', 'rl_build.py'), re.M)
     rows.append(('rewind runs', 'recomp/release/rl_build.py REWIND_GROUPS (progress only)', int(m.group(1)) if m else None))
     return build, rows
@@ -108,6 +185,8 @@ def per_build_files(build):
     for folder in ('port/patches', 'recomp/derive', 'port/unity_test_kit'):
         for p in glob.glob(os.path.join(ROOT, *folder.split('/'), '*.v[0-9][0-9][0-9][0-9][0-9][0-9].*')):
             name = os.path.basename(p)
+            if name.split('.')[0] in DERIVED:
+                continue      # made by the derive stage from the player's files: a copy in the tree is a stray
             pattern = folder + '/' + re.sub(r'\.v[0-9]{6}\.', '.<build>.', name)
             found.setdefault(pattern, set()).add(re.search(r'\.(v[0-9]{6})\.', name).group(1))
     return sorted((pattern, build in builds) for pattern, builds in found.items() if builds != {'v200551'})
@@ -126,7 +205,9 @@ def main():
         want.update({'apk sha256': sha, 'apk crc32': crc, 'apk size': size})
         with zipfile.ZipFile(a.apk) as z:
             want['data.unity3d sha256'] = hashlib.sha256(z.read(DATA_UNITY3D)).hexdigest()
-        print(f'APK: versionName {version_name(a.apk)}, {size} bytes, SHA-256 {sha}')
+        want['version name'] = version_name(a.apk)
+        want['menu version'] = menu_version(a.apk)
+        print(f'APK: versionName {want["version name"]}, menu version {want["menu version"]}, {size} bytes, SHA-256 {sha}')
     if a.data:
         sha, _, size = hash_file(a.data)
         want.update({'content sha256': sha, 'content size': size})
@@ -151,10 +232,18 @@ def main():
     for pattern, present in per_build_files(target):
         print(f'    {"present" if present else "MISSING"}  {pattern}')
         bad += 0 if present else 1
+    print(f'\n{GITIGNORE} lines for {target}\'s folders (the input files and the decompile stay out of git):')
+    try:
+        gi = set(ln.strip() for ln in read(GITIGNORE).splitlines())
+    except OSError:
+        gi = set()
+    for ln in gitignore_lines(target):
+        print(f'    {"present" if ln in gi else "MISSING"}  {ln}')
+        bad += 0 if ln in gi else 1
     print('\n' + ('all pins agree' if not bad else f'{bad} pin(s) out of step'))
-    print('Not pins, but written for one build and to be read again for another: the texts that name the build '
-          '(search the repository for the build number and its version name), recomp/assemblies.json (the assembly '
-          'list and references), recomp/tests (hashes of the derived tables).')
+    print('Not pins, but written for one build and to be read again for another: the update\'s name in the docs (README, '
+          'CHANGELOG), recomp/assemblies.json (the assembly list and references), recomp/tests (hashes of the derived '
+          'tables), the effects and landing baselines (recomp/dev/baselines).')
     sys.exit(1 if bad else 0)
 
 

@@ -24,6 +24,8 @@ namespace PortTest
     //   (App.Close, scene unload: the panel is its child, OnDisable); the spectator camera is switched off. The game has
     //   no "player left the Vendo" event (no proximity logic in Vendo / VendOS), so walking away keeps the panel until
     //   one of those happens.
+    // * The wrist page's Spectator Preview (RecompWristSections, SetOnPinned): the same panel, pinned in the world beside
+    //   the wrist page where it was when turned on (no parent), closed when the player leaves that page or the menu.
     // * No recursion: the panel's renderers are switched off (forceRenderingOff) in beginCameraRendering for the
     //   spectator camera only (URP culls after that callback); every other camera, the headset's included, draws it.
     //   The panel is two MeshRenderers on the UI layer (5): a frame in the page's own colors (ConfiguR's Background
@@ -38,6 +40,11 @@ namespace PortTest
         public static event Action StateChanged;
 
         public ConfiguRApp Owner { get; private set; }
+        // the wrist menu (Retubed.WristMenu.Menu) whose Spectator page turned the panel on, or null for a Configure
+        // (RecompWristSections): the panel is pinned in the world where the wrist page was, beside it, and closed by the
+        // wrist page when the player leaves it
+        public object WristOwner { get; private set; }
+        public bool Pinned => WristOwner != null;
         public VendOSApp VendOS { get; private set; }
         public MeshRenderer Picture { get; private set; }
         public MeshRenderer Frame { get; private set; }
@@ -78,6 +85,37 @@ namespace PortTest
                 Debug.Log("[Recomp] preview: off - last frame kept");
             }
             Notify();
+        }
+
+        // the wrist page's toggle: the panel pinned beside the page where it is now (world-locked, it does not follow the
+        // wrist), live while on, the last frame kept while off, closed by the page when the player leaves it
+        public static void SetOnPinned(bool on, object wristOwner, RectTransform beside)
+        {
+            if (on)
+            {
+                if (RecompSpectatorCamera.Instance == null || wristOwner == null || beside == null) { Notify(); return; }
+                if (Instance != null && Instance.WristOwner != wristOwner) Close(Instance.Pinned ? "another wrist menu" : "the wrist menu's preview");
+                if (Instance == null) CreatePinned(wristOwner, beside);
+                On = true;
+                Instance.GoLive();
+                Debug.Log("[Recomp] preview: on (wrist menu)");
+            }
+            else if (On && Instance != null && Instance.WristOwner == wristOwner)
+            {
+                On = false;
+                Instance.Freeze();
+                Debug.Log("[Recomp] preview: off - last frame kept");
+            }
+            Notify();
+        }
+
+        static void CreatePinned(object wristOwner, RectTransform beside)
+        {
+            var go = new GameObject("Recomp spectator preview, wrist (port)");
+            go.layer = beside.gameObject.layer;
+            Instance = go.AddComponent<RecompPreview>();
+            Instance.WristOwner = wristOwner;
+            Instance.BuildPinned(beside);
         }
 
         public static void Close(string why)
@@ -134,6 +172,28 @@ namespace PortTest
             if (VendOS != null) VendOS.Navigated += OnNavigated;
             RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
             Place();
+        }
+
+        // pinned beside a wrist page: the page's own size and turn, to its right, a little toward the viewer, then left in
+        // the world there (no parent: the wrist moves on, the panel stays)
+        public const float PinnedHeightOfPage = 0.8f;
+
+        void BuildPinned(RectTransform beside)
+        {
+            frameBorder = new Color(0.85f, 0.85f, 0.9f, 1f);
+            frameBackground = new Color(0.08f, 0.08f, 0.08f, 1f);
+            frameMesh = new Mesh { name = "Recomp preview frame (port)", hideFlags = HideFlags.DontSave };
+            Frame = MakeRenderer("frame", frameMesh, out frameMaterial, 3000);
+            Picture = MakeRenderer("picture", null, out pictureMaterial, 3001);
+            pictureFilter = Picture.GetComponent<MeshFilter>();
+            Picture.transform.localPosition = new Vector3(0f, 0f, -0.002f);
+            RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
+            ManualPlacement = true;
+            Rect r = beside.rect;
+            float h = r.height * PinnedHeightOfPage, half = h * 0.5f, aspect = CurrentAspect();
+            var local = new Vector3(r.xMax + r.height * Gap + half * (aspect + 0.085f), r.center.y, -r.height * 0.02f);
+            transform.SetPositionAndRotation(beside.TransformPoint(local), beside.rotation);
+            transform.localScale = beside.lossyScale * half;
         }
 
         Color frameBorder, frameBackground;
@@ -272,7 +332,7 @@ namespace PortTest
 
         void OnDisable()
         {
-            if (!closing && Instance == this) Close("Configure closed");
+            if (!closing && Instance == this) Close(Pinned ? "the wrist panel's scene closed" : "Configure closed");
         }
 
         void OnDestroy()

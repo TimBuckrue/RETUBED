@@ -81,6 +81,7 @@ from recomplib import compile as C  # noqa: E402
 from recomplib import procmon, dotnet  # noqa: E402
 from recomplib import codegen as CG  # noqa: E402
 from recomplib.effects import PatchEffects  # noqa: E402
+from recomplib.landing import RepairLanding  # noqa: E402
 from recomplib.manifest import Manifest, file_sha256, tree_digest, text_digest  # noqa: E402
 
 STAGES = ['verify', 'unpack', 'recover', 'sanitize', 'derive', 'patch', 'compile', 'ilpp', 'stubs', 'content', 'textures',
@@ -572,6 +573,7 @@ def patch_run(c):
     plist = patch_list(c)
     log(f'patch: {len(plist)} patches, compiler-guided ones via the {c.a.ugate} gate')
     effects, log_pos = (PatchEffects(tree) if c.a.patch_effects else None), 0
+    landing = RepairLanding(tree) if c.a.patch_effects else None
     with open(c.p('patch', 'patch.log'), 'w', encoding='utf-8') as lf:
         for p in plist:
             name = os.path.basename(p)
@@ -586,6 +588,7 @@ def patch_run(c):
                     said = rf.read()
                     log_pos = rf.tell()
                 effects.after(name, rc, said.splitlines())
+                landing.after(name)
             if rc:
                 lf.write(f'!! {name} exit {rc}\n'); lf.flush()
                 failed.append(name)
@@ -594,6 +597,7 @@ def patch_run(c):
     if effects:
         # before the failures stop the stage: a build move is exactly when patches fail and the record is wanted
         effects.save(c.p('patch', 'effects.json'), SUPPORTED['game']['build'])
+        landing.save(c.p('patch', 'landing.json'), SUPPORTED['game']['build'])
         log(f'patch: what each patch changed is in {c.p("patch", "effects.json")}')
     if failed:
         raise SystemExit(f'{len(failed)} patches failed: {", ".join(failed)}; see {c.p("patch", "patch.log")}' + recover_differs_note(c))
@@ -1224,7 +1228,7 @@ def main():
     ap.add_argument('--ugate', default='shim', help='shim | real | file:<modified ugate.py>')
     ap.add_argument('--keep-going', action='store_true')
     ap.add_argument('--patch-effects', action='store_true',
-                    help='record what every patch changed in <work>/patch/effects.json (for moving to a new build)')
+                    help='record what every patch changed in <work>/patch/effects.json and where it landed in <work>/patch/landing.json (for moving to a new build)')
     ap.add_argument('--port-root')
     ap.add_argument('--data', help='the game\'s content container footlong.base.hdog (from the headset)')
     ap.add_argument('--empty-player', help='the prebuilt empty RETUBED player folder')

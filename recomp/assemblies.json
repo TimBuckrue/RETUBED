@@ -5568,6 +5568,7 @@
     "Unity.Entities",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.TextMeshPro",
     "Unity.XR.CoreUtils",
     "Unity.XR.Management",
     "UnityEngine.SpatialTracking",

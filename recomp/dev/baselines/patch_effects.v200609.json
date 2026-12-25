@@ -1,6 +1,6 @@
 {
  "build": "v200609",
- "files": 2932,
+ "files": 2933,
  "patches": {
   "000_global_build_map.py": {
    "rc": 0,
@@ -6388,6 +6388,20 @@
    "removed": [],
    "said": [
     "585: RevolverSpeedloader restore builds its rounds with the RoundData constructor"
+   ]
+  },
+  "586_carrier_feed_at_crossing.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FirearmModules/CyclicBolt.cs": 22,
+    "Footlong/Footlong/MagazineCarrierLifter.cs": 52
+   },
+   "added": [
+    "Footlong/Footlong/PortCompat/PortCarrierCrossing.cs"
+   ],
+   "removed": [],
+   "said": [
+    "586: CyclicBolt - 2 breech loads at the crossing run inside PortCarrierCrossing.Begin / End; MagazineCarrierLifter - the blend kept per step, PortAnimPosAtCrossing, IsWithinChamberableRange tests the crossing"
    ]
   }
  }

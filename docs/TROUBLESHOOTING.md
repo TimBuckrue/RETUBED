@@ -182,7 +182,7 @@ that folder, open **Options** in the RETUBED window and choose **Restart setup**
 When the game needs more graphics memory than your card has, the picture slows down or freezes. The log
 (`Player.log`) then says "Graphics memory is full".
 
-- Set *RETUBED Graphics > Texture Quality* to Half Res. Each step down uses about a quarter of the texture memory
+- On the wrist menu, set *RETUBED > Graphics > Texture Quality* to Half Res. Each step down uses about a quarter of the texture memory
   of the one before. Half Res frees about 600 MB in the Hub. Text, icons, scope reticles, and the in-game screens stay
   sharp.
 - A lower *Render Scale* or *Anti-Aliasing* also needs less memory.
@@ -235,9 +235,9 @@ The fingers of your empty hand follow your own fingers one by one. There is no s
 Sony's PC software supports neither of these features. The game can use them through the third-party **PSVR2 Toolkit** driver, which
 you install yourself over Sony's SteamVR driver (see that project's own installation page). Nothing of it comes with RETUBED.
 
-- When the game finds the toolkit and its driver is running, a tab **RETUBED PSVR2 (Experimental)** appears in the
-  settings with *Adaptive Triggers*, *Trigger Strength*, *Headset Vibration*, and *Vibration Strength*. Without the
-  toolkit the tab does not exist.
+- When the game finds the toolkit and its driver is running, a section **PSVR2** appears on the wrist menu's RETUBED
+  tab (and **RETUBED PSVR2 (Experimental)** in the VendO's ConfiguR menu, still there for now) with *Adaptive Triggers*, *Trigger Strength*, *Headset Vibration*, and *Vibration Strength*. Without the
+  toolkit the section does not exist.
 - **Adaptive triggers**: the trigger of the firearm in your hand has a wall that gives way where that firearm
   fires, goes slack until you let it travel back to that firearm's reset point (a small tick), is rigid with the
   safety on, loose when nothing is cocked, heavy and long on a double-action pull, and buzzes at the rate of fire of
@@ -262,7 +262,7 @@ which steps you felt.
 
 ## Foveated rendering
 
-*RETUBED Graphics > Foveated Rendering* (Off, Low, Medium, High; Off is the default) makes the graphics card work less
+*RETUBED > Graphics > Foveated Rendering* on the wrist menu (Off, Low, Medium, High; Off is the default) makes the graphics card work less
 hard on the edge of the picture: the middle is drawn as usual, and further out one shaded value is used for 2x2 and
 then 4x4 pixels. It helps when the graphics card is the limit (high render scale, a high-resolution headset). It is
 new and marked experimental.

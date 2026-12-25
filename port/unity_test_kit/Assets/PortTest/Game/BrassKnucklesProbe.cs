@@ -1,14 +1,16 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Footlong;
 using UnityEngine;
 
 namespace PortTest
 {
-    // -porttest-knuckles (desktop, Hub): the brass knuckles of game build v200609 (BrassKnuckles_Beat and
-    // BrassKnuckles_Meat) as melee items, with the once-per-collider rule of v200599 that MeleeOnceProbe checks on the
+    // -porttest-knuckles (desktop, Hub): the melee items a new game build adds, from the new build's item list
+    // (-porttest-new-items, recomp/dev/new_content.py: the items whose probe is "knuckles"; for v200609 the brass
+    // knuckles BrassKnuckles_Beat and BrassKnuckles_Meat), with the once-per-collider rule of v200599 that MeleeOnceProbe checks on the
     // Hammer (MeleeWeapon.touchedThisFrame, cleared by its FixedUpdate through UpdateManager). For each:
     //   spawn      it spawns with a MeleeWeapon, a Throwable, and a Rigidbody, and the weapon is an IOnUpdate in
     //              UpdateManager's list as FixedUpdate
@@ -70,7 +72,10 @@ namespace PortTest
             var enter = typeof(MeleeWeapon).GetMethod("OnCollisionEnter", Any, null, new[] { typeof(Collision) }, null);
             var lst = typeof(UpdateManager).GetField("behaviours", Any)?.GetValue(null) as List<IOnUpdate>;
             var typ = typeof(UpdateManager).GetField("types", Any)?.GetValue(null) as List<UpdateType>;
-            foreach (var n in new[] { "BrassKnuckles_Beat", "BrassKnuckles_Meat" })
+            var newItems = NewItems();
+            var names = ItemsFor(newItems, "knuckles").Select(x => x.name).ToList();
+            Log($"INFO the new build's melee items for this probe: {(names.Count > 0 ? string.Join(", ", names) : "none")}");
+            foreach (var n in names)
             {
                 var def = FindItem(n);
                 if (!Check($"{n}: in the content", def != null, "")) continue;

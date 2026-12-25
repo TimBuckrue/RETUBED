@@ -133,6 +133,24 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
              gate where the code expects it, the flag off from boot, a set and read round trip, the lens mesh passes
              of the uber post and final post shaders in the build, no eye line without a headset
                                                                              "vismesh: 6 passed, 0 failed"
+  wrist      Hub: RETUBED's page on the wrist menu (RecompWrist), the menu held open in front of the head camera and
+             pressed as the player does: the RETUBED tab left of the game's tabs and never in their row, RETUBED's
+             sections in order, the camera row alone while the spectator camera is off, a press of it in RecompSettings
+             and on the ConfiguR row, rows with no gap where a hidden row is, a LOD Distance step both ways between the
+             wrist and ConfiguR, Reset to Quest Defaults alone on its screen, every label of every screen fitting its
+             control, the list paged with three test pages; pictures of the tab, the list, and every screen of each
+             section in <report>/pictures_wrist                             "wrist: N passed, 0 failed"
+  wristyield  Hub: RETUBED gives its wrist tab up to a TubeKit that draws its own: a stand-in object named as TubeKit's
+             tab takes RETUBED's tab and page off (none 6 s later), back once it is gone; a made-up TubeKit assembly with
+             the client marker keeps the tab, one without it takes it off, WristHandshake.Claim brings it back
+                                                                             "wristyield: 10 passed, 0 failed"
+  wristhook  Hub: the public wrist hook a mod uses without TubeKit (Retubed.WristMenu): a test page and action button
+             after RETUBED's sections, the button pressed once, a toggle, a choice, and a step calling set and showing
+             their texts, a list rebuilt while open, an action row, a label, a hidden row with no gap, a dimmed row with
+             its reason taking no change, a reason asked when drawn, a throwing get said once, buttons by order, a
+             button opening a page (PortShowPage), WristHandshake version 2 by reflection (claim, ordered button
+             opening its page, a reason asked when drawn), and PortRemove
+                                                                             "wristhook: 30 passed, 0 failed"
   mods       on request only (--only mods): BepInEx as RETUBED starts it with mods on (winhttp.dll beside the game
              program of a test copy of its own, <folder>_selftest_mods; BepInEx outside it, <report>/mods/BepInEx, with
              core from --mods and the test plugin --mod-plugin, recomp/player/modtest/ModTest.cs built by
@@ -194,6 +212,12 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
   facilitychanges  a campaign run (as facility): no run in progress in the Hub, the Facility panel's daily run menu, the
              run saved as in progress at the level's start, loot marked scoreable and the player's own items not, then
              the extraction with loot in a pocket (scored once), the scoreboard scene, no run in progress after it
+  newitems   Hub: the coverage gate of the new build's item list (every new item and every new class has a probe; a
+             new kind not covered fails), the new store boxes (filled and opened) and plain items (held)
+  The new-build probes newguns, knuckles, gloves, adapters, newitems take their subjects from the new build's item list
+  (recomp/dev/new_content.py; default recomp/player/new_items.json, --new-items FILE): -porttest-new-items <file>.
+  spasfeed   on request only: the SPAS-12's feeding in semi-automatic measured (failures to feed by round, display and
+             frame rate, uneven frames, and left-hand case; the load crossing of every cycle), with box-fed controls
   save       on request only: the Hub's save and restore end to end (SaveRoundTripProbe.cs, port/REPAIRS.md #160-#165)
 Each probe passes when its summary line says 0 failed (lodrender: p == t), the player exits without "Crash!!!", and
 (boot) a scene became active. Exceptions in the log are counted and shown.
@@ -270,6 +294,9 @@ PROBES = {   # name: (scene ref or None, extra flags, seconds, timeout, summary 
     'lightlimits': (HUB, ['-porttest-lightlimits'], 60, 240, r'\[PortTest\] lightlimits: (\d+) passed, (\d+) failed'),
     'lightlimitsoff': (HUB, ['-porttest-lightlimits', '-pc-light-limits'], 60, 240, r'\[PortTest\] lightlimits: (\d+) passed, (\d+) failed'),
     'vismesh': (HUB, ['-porttest-vismesh'], 45, 200, r'\[PortTest\] vismesh: (\d+) passed, (\d+) failed'),
+    'wrist': (HUB, ['-porttest-wrist', '-porttest-wrist-pictures', PICTURES], 120, 300, r'\[PortTest\] wrist: (\d+) passed, (\d+) failed'),
+    'wristyield': (HUB, ['-porttest-wristyield'], 90, 240, r'\[PortTest\] wristyield: (\d+) passed, (\d+) failed'),
+    'wristhook': (HUB, ['-porttest-wristhook'], 90, 240, r'\[PortTest\] wristhook: (\d+) passed, (\d+) failed'),
     'facility': (HUB, ['-porttest-facility'], 150, 300, r'\[PortTest\] hubmode: (\d+) passed, (\d+) failed'),
     'patrol': (HUB, ['-porttest-facility', '-porttest-facility-mode', 'free', '-porttest-patrol'], 900, 1200,
                r'\[PortTest\] patrol: (\d+) passed, (\d+) failed'),
@@ -292,12 +319,20 @@ PROBES = {   # name: (scene ref or None, extra flags, seconds, timeout, summary 
     'meatmas': (HUB, ['-porttest-meatmas'], 90, 240, r'\[PortTest\] meatmas: (\d+) passed, (\d+) failed'),
     'adapters': (HUB, ['-porttest-adapters'], 120, 300, r'\[PortTest\] adapters: (\d+) passed, (\d+) failed'),
     'saveformat': (HUB, ['-porttest-saveformat'], 90, 240, r'\[PortTest\] saveformat: (\d+) passed, (\d+) failed'),
+    'newitems': (HUB, ['-porttest-newitems'], 90, 240, r'\[PortTest\] newitems: (\d+) passed, (\d+) failed'),
+    # on request only: the SPAS-12's feeding measured in semi-automatic (long at the default sizes; the plan, rates, and
+    # sizes are set with --player-arg pairs, -porttest-spasfeed-plan sweep,jitter,table and the others in SpasFeedProbe.cs)
+    'spasfeed': (HUB, ['-porttest-spasfeed'], 9000, 9600, r'\[PortTest\] spasfeed: (\d+) passed, (\d+) failed'),
     'facilitychanges': (HUB, ['-porttest-facility', '-porttest-facilitychanges'], 600, 900, r'\[PortTest\] facilitychanges: (\d+) passed, (\d+) failed'),
     # on request only: the Hub's save and restore end to end (SaveRoundTripProbe.cs, port/REPAIRS.md #160-#165)
     'save': (HUB, ['-porttest-save'], 120, 300, r'\[PortTest\] save: (\d+) passed, (\d+) failed'),
     # on request only (--only texmem): four starts, see run_texmem_probe
     'texmem': (HUB, ['-porttest-texmem'], 240, 420, r'\[PortTest\] texmem: (\d+) passed, (\d+) failed'),
 }
+# the probes of a new build take their subjects from the new build's item list (recomp/dev/new_content.py writes it,
+# default recomp/player/new_items.json; --new-items overrides): -porttest-new-items <file> is added for them
+NEW_ITEMS = os.path.join(HERE, 'new_items.json')
+NEW_ITEM_PROBES = {'newguns', 'knuckles', 'gloves', 'adapters', 'newitems'}
 # a probe's recomp_settings.json, written into its save folder before it starts (the game reads it at boot)
 SEED_SETTINGS = {'texquality': {'version': 1, 'textureQuality': 1}}
 TEXMEM_LEVELS = ('full', 'half', 'quarter', 'eighth')
@@ -307,7 +342,7 @@ SEED_FROM = {'h3modload': os.path.join('h3modsaves', 'userdata')}
 FIRST_OUT = {'h3modsave': 'h3modsaves'}
 ON_REQUEST = {'mods', 'patrol', 'h3mods', 'texmem', 'h3modsave', 'h3modload',
               'langdanishbefore', 'langdanish', 'langturkish', 'langfrench', 'scopedof', 'scopedofbefore',
-              'muzzlelightfacility', 'muzzlepicture', 'muzzlepicturefacility', 'save'}   # never in the default list nor in probes_for(): mods needs files staged for it;
+              'muzzlelightfacility', 'muzzlepicture', 'muzzlepicturefacility', 'save', 'spasfeed'}   # never in the default list nor in probes_for(): mods needs files staged for it;
                                   # texmem starts the game four times and runs a Facility level each time (about 10 minutes);
                                   # patrol takes 7 minutes and depends on the AI's own timing (run it for releases)
                                   # h3mods needs compiled Quest mods staged in the folder's Content (h3mod.py stage)
@@ -633,6 +668,8 @@ def main():
     ap.add_argument('--seed-saves', metavar='DIR', help='the folder (holding SaveData) each probe\'s saves begin as a copy of '
                                                         '(default: the test product\'s folder in LocalLow)')
     ap.add_argument('--player-arg', action='append', default=[], help='one more argument for the player (repeat)')
+    ap.add_argument('--new-items', metavar='FILE', default=NEW_ITEMS,
+                    help='the new build\'s item list for newguns, knuckles, gloves, adapters, newitems (recomp/dev/new_content.py)')
     ap.add_argument('--launcher-data', metavar='DIR',
                     help='run as RecompLauncher does (RECOMPLAUNCHER_DATA=DIR): the saves go to DIR/userdata, and the '
                          'test product\'s LocalLow folder must stay untouched (port/REPAIRS.md #550)')
@@ -686,6 +723,12 @@ def main():
           + (f', begun as a copy of {seed}' if seed else ', begun empty'))
     for extra in a.player_arg:
         for n in names: PROBES[n] = (PROBES[n][0], list(PROBES[n][1]) + [extra]) + tuple(PROBES[n][2:])
+    wanted_list = [n for n in names if n in NEW_ITEM_PROBES]
+    if wanted_list:
+        if not os.path.isfile(a.new_items):
+            print(f'  no new-items list at {a.new_items}: {", ".join(wanted_list)} will fail (make it with recomp/dev/new_content.py)')
+        for n in wanted_list:
+            PROBES[n] = (PROBES[n][0], list(PROBES[n][1]) + ['-porttest-new-items', os.path.abspath(a.new_items)]) + tuple(PROBES[n][2:])
 
     def one(n):
         print(f'[{n}] running ...', flush=True)

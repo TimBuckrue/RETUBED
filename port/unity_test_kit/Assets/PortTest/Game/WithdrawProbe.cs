@@ -15,10 +15,9 @@ namespace PortTest
 {
     // -porttest-withdraw (desktop, no headset; with -porttest-facility so a Facility level with its Vendo exists):
     // the Facility Vendo's resource withdraw ("extract") screen and the bag stacking path of boot_play_1208_174959.log.
-    // The game pauses (timeScale 0) when its window loses focus; the probe blocks that for its run
-    // (Pause.BlockPauseUnpause) unless -porttest-withdraw-allowpause. The game clears the block itself at the end of
-    // every scene load (FLSceneManager's load state machine sets BlockPauseUnpause = false), so the probe sets it again
-    // once the Facility level is up. A paused game stops the pooper between cubes (WaitForSecondsAsync of
+    // The game pauses (timeScale 0) when its window loses focus; the kit's ProbePauseHold keeps the pause off for the
+    // run (every frame, also after the scene loads that clear Pause.BlockPauseUnpause) unless
+    // -porttest-withdraw-allowpause. A paused game stops the pooper between cubes (WaitForSecondsAsync of
     // _timePerPoop runs on scaled time) and keeps IsPooping true, which disables every withdraw button: a step that
     // starts with the pooper still busy fails as such ("the pooper is idle before the step"), with the pause state.
     //
@@ -295,19 +294,12 @@ namespace PortTest
 
         IEnumerator Start()
         {
+            // the pause is held off by the kit's ProbePauseHold (every frame, across scene loads, each unpause logged);
+            // -porttest-withdraw-allowpause leaves it off for this run
             bool holdPause = !Has("-porttest-withdraw-allowpause");
-            bool blockBefore = Pause.BlockPauseUnpause;
-            if (holdPause) { Pause.BlockPauseUnpause = true; Info("pausing on focus loss blocked for the run (Pause.BlockPauseUnpause)"); }
+            if (holdPause) Info(ProbePauseHold.Ensure() ? "pausing on focus loss held off for the run (ProbePauseHold)" : "the pause hold is off for this run");
 
             yield return FindVendo();
-            // the level load cleared the block (FLSceneManager sets BlockPauseUnpause = false when a scene has loaded)
-            if (holdPause)
-            {
-                if (Pause.IsPaused) Info($"the game was paused when the level came up; unpausing for the run");
-                if (Pause.IsPaused) Pause.ForceUnpauseGame();
-                Pause.BlockPauseUnpause = true;
-                Info("pausing on focus loss blocked again after the level load");
-            }
             if (section == null) { Check("a Facility (non-Hub) Vendo with a pooper and a ResourceExtractionSection", false, "see the 'VendOS candidate' / 'after bring-up' lines (run with -porttest-facility)"); }
             else
             {
@@ -340,7 +332,6 @@ namespace PortTest
             }
             yield return StackStep();
 
-            if (holdPause) { try { Pause.BlockPauseUnpause = blockBefore; } catch (Exception) { } }
             Log($"{passed} passed, {failed} failed");
         }
 

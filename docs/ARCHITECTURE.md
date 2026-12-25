@@ -73,7 +73,8 @@ added after the build.
 ## The kit
 
 `port/unity_test_kit` holds our C# that runs inside the player: the boot sequence, the PC VR platform layer that takes
-the place of the Quest platform, controller profiles for PC headsets, the RETUBED settings pages, the spectator camera,
+the place of the Quest platform, controller profiles for PC headsets, the RETUBED settings (the wrist menu's RETUBED tab
+and the ConfiguR pages), the spectator camera,
 and the probes (self-tests started with `-porttest-*` flags that log pass / fail lines). Repairs that need PC-side code
 call into it by name.
 

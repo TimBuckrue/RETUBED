@@ -7,8 +7,9 @@ using UnityEngine;
 
 namespace PortTest
 {
-    // -porttest-gloves (desktop, Hub): the gloves game build v200609 added (Santa Gloves, Slime Gloves, and the slime
-    // colors Gloves_Slime_Blue, _Orange, _Pink), selected the way a player selects gloves: the glove item put in the
+    // -porttest-gloves (desktop, Hub): the wearables a new game build adds, from the new build's item list
+    // (-porttest-new-items, recomp/dev/new_content.py: the items whose probe is "gloves"; for v200609 Santa Gloves, Slime
+    // Gloves, and the slime colors Gloves_Slime_Blue, _Orange, _Pink). Gloves are selected the way a player selects gloves: the glove item put in the
     // player's glove wearable slots (Player.wearableSlots.gloveLeft / gloveRight, WearableSlot.Store), which the
     // GloveSwitcher follows. For each item that is a glove wearable:
     //   item       it spawns with a Storable whose wearable is a Gloves-slot ItemWearableDef with a worn glove prefab
@@ -27,7 +28,7 @@ namespace PortTest
         static void InstallMe() => Install<NewGlovesProbe>("-porttest-gloves");
 
         protected override string Tag => "gloves";
-        static readonly string[] Names = { "Santa Gloves", "Slime Gloves", "Gloves_Slime_Blue", "Gloves_Slime_Orange", "Gloves_Slime_Pink" };
+        string[] Names = new string[0];   // from the new build's item list (the items whose probe is "gloves")
         // controls: gloves that were in the game before v200609, through the same steps, so a probe fault and a new-glove
         // fault tell apart (a control that fails means the steps, not the new gloves)
         static readonly string[] Controls = { "Leather Driving Gloves", "Gloves_Tactical_1" };
@@ -61,6 +62,31 @@ namespace PortTest
             return meshed > 0 && mats > 0 ? $"{rends.Length} renderer(s), {meshed} with a mesh, {mats} with materials" : null;
         }
 
+        // a wearable for another slot (head, face, chest, belt, backpack, ears, outfit): stored in the player's slot of
+        // that kind (WearableSlots.GetSlot), the slot then holds it and wears it (WearableSlot.Worn), and it comes out
+        // again; a listed item with no ItemWearableDef fails
+        IEnumerator OtherWearable(string label, ItemDef def, ItemWearableDef wd)
+        {
+            if (!Check($"{label}: a wearable (an ItemWearableDef)", wd != null, "listed as a wearable")) yield break;
+            var slot = player.wearableSlots.GetSlot(wd.slot);
+            var go = Items.SpawnItem(def, Front(0.5f, 0.1f), Quaternion.identity);
+            var st = go != null ? go.GetComponentInChildren<Storable>() : null;
+            if (!Check($"{label}: spawns as a storable wearable for the {wd.slot} slot, which the player has", st != null && st.wearable != null && slot != null,
+                       $"storable {st != null}, wearable {(st != null && st.wearable != null)}, the player's {wd.slot} slot {(slot != null)}")) { if (go != null) DestroyItem(go); yield break; }
+            var held = slot.Occupied ? slot.GetMainStored() : null;
+            if (held != null) slot.Remove(held);
+            string threw = null;
+            try { if (slot.CanStore(st, true)) slot.Store(st, false, true); else threw = "the slot refuses it"; } catch (Exception e) { threw = Ex(e); }
+            yield return Wait(0.5f);
+            bool worn = slot.Occupied && slot.GetMainStored() == st && slot.Worn != null;
+            Check($"{label}: worn: stored in the player's {wd.slot} slot, the slot holds it and wears it", threw == null && worn,
+                  $"{(threw ?? "stored")}; occupied {slot.Occupied}, holds it {(slot.Occupied && slot.GetMainStored() == st)}, worn {(slot.Worn != null)}");
+            try { if (slot.Occupied) slot.Remove(slot.GetMainStored()); } catch (Exception e) { Log($"INFO {label}: removing threw {Ex(e)}"); }
+            if (held != null) { try { slot.Store(held, false, true); } catch (Exception) { } }
+            yield return Wait(0.2f);
+            DestroyItem(go);
+        }
+
         protected override IEnumerator Run()
         {
             yield return WaitForGame();
@@ -72,6 +98,8 @@ namespace PortTest
             var startR = slotR.Occupied ? slotR.GetMainStored()?.wearable?.Def : null;
             Log($"INFO worn at the start: {(startL != null ? startL.name : "none")} / {(startR != null ? startR.name : "none")}");
             var animL = Left.animator; var animR = Right.animator;
+            Names = ItemsFor(NewItems(), "gloves").Select(x => x.name).ToArray();
+            Log($"INFO the new build's wearables for this probe: {(Names.Length > 0 ? string.Join(", ", Names) : "none")}");
             int tested = 0, controlsOk = 0;
             string controlDefNote = null;
             foreach (var n in Controls.Concat(Names))
@@ -82,7 +110,13 @@ namespace PortTest
                 if (control && def == null) { Log($"INFO {label}: not in the content"); continue; }
                 if (!Check($"{label}: in the content", def != null, "")) continue;
                 bool isGlove = def.TryGetProperty<ItemWearableDef>(out var wd) && wd.slot == ItemWearableDef.Slot.Gloves;
-                if (!isGlove) { Log($"INFO {label}: not a Gloves-slot wearable ({(wd != null ? wd.slot.ToString() : "no wearable")}): a pack or variant item, skipped"); continue; }
+                if (!isGlove)
+                {
+                    if (control) { Log($"INFO {label}: not a Gloves-slot wearable"); continue; }
+                    tested++;
+                    yield return OtherWearable(label, def, wd);
+                    continue;
+                }
                 if (!control) tested++;
                 ClearSlots();
                 yield return Wait(0.3f);
@@ -131,7 +165,7 @@ namespace PortTest
                       worn && shownL != null && shownR != null && inView, $"worn {worn}; left {shownL ?? "NOT drawn"}; right {shownR ?? "NOT drawn"}; in view {inView}");
             }
             Check("controls: at least one older glove goes through the same steps (else the steps are at fault, not the new gloves)", controlsOk > 0, $"{controlsOk} of {Controls.Length}");
-            Check("gloves: at least one of the new items is a glove wearable", tested > 0, $"{tested} of {Names.Length}");
+            Check("wearables: every listed wearable was tested", tested == Names.Length, $"{tested} of {Names.Length}");
             ClearSlots();
             yield return Wait(0.3f);
         }

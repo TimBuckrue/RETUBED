@@ -6,6 +6,8 @@ usage: python port/patches/apply_all.py [--fresh]
                 _analysis/<game build>/pipeline_report/) - for replaying the patches on a newer game build.
   --effects FILE  record what every patch did (files changed, added, removed; what it printed) in FILE, to compare
                 with the record of the last build: python recomp/dev/patch_effects.py <old record> FILE
+  --landing FILE  record where every patch changed the tree (file, type, member, shape) in FILE, to compare with the
+                record of the last build: python recomp/dev/repair_landing.py compare <old record> FILE
 The game build (which Rewind output, binaries and per-build data tables) comes from port/gamever.py.
 Without --fresh, patches are applied to the existing tree (each patch skips itself if already applied).
 """
@@ -40,16 +42,36 @@ if '--effects' in sys.argv:
     sys.path.insert(0, os.path.join(ROOT, 'port'))
     import gamever
     effects = PatchEffects(os.environ.get('PORT_SRC') or SRC)
+landing = None
+if '--landing' in sys.argv:
+    landing_file = os.path.abspath(sys.argv[sys.argv.index('--landing') + 1])
+    sys.path.insert(0, os.path.join(ROOT, 'recomp'))
+    sys.path.insert(0, os.path.join(ROOT, 'port'))
+    import gamever
+    from recomplib.landing import RepairLanding
+    landing = RepairLanding(os.environ.get('PORT_SRC') or SRC)
 failed = []
 env = dict(os.environ, PORT_KEEP_GOING='1') if keep_going else None
 for p in sorted(glob.glob(os.path.join(HERE, '[0-9][0-9][0-9]_*.py'))):
     print('==', os.path.basename(p), flush=True)
+    if landing and not effects:
+        rc = subprocess.call([sys.executable, p], env=env)
+        landing.after(os.path.basename(p))
+        landing.save(landing_file, gamever.VERSION)
+        if rc:
+            if not keep_going:
+                sys.exit(rc)
+            failed.append((os.path.basename(p), rc))
+        continue
     if effects:
         r = subprocess.run([sys.executable, p], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            encoding='utf-8', errors='replace')
         print(r.stdout, end='', flush=True)
         effects.after(os.path.basename(p), r.returncode, r.stdout.splitlines())
         effects.save(effects_file, gamever.VERSION)
+        if landing:
+            landing.after(os.path.basename(p))
+            landing.save(landing_file, gamever.VERSION)
         if r.returncode:
             if not keep_going:
                 sys.exit(r.returncode)

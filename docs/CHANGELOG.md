@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1, 2026-12-25
+
+For game build v200609 ("Update 3 - Meatmas").
+
+- Fixed the SPAS-12 failing to feed in semi-auto at high frame rates.
+- Begun RETUBED settings menu transition to wrist menu.
+- Mods can add their own pages to the RETUBED tab.
+
 ## 0.3.0, 2026-12-24
 
 For game build v200609 ("Update 3 - Meatmas").

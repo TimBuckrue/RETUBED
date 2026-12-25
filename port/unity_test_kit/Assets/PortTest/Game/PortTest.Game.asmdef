@@ -21,7 +21,8 @@
         "Sirenix.Utilities",
         "Sirenix.OdinInspector.Attributes",
         "LoopScrollRect.Runtime",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
     ],
     "autoReferenced": true,
     "allowUnsafeCode": false

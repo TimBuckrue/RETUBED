@@ -34,6 +34,7 @@
 !recomp/audit/**                              # internal audit material (tables of what the patches carry)
 !recomp/export/license_options/**             # templates for the user's license decision, not part of the tree
 !port/patches/*.v200551.*                     # data of the older game build: not needed for the supported build
+!recomp/dev/baselines/landing.*.json          # every repaired game member by name (1.4 MB each, dev/repair_landing.py only): not reviewed for publishing
 # game data the converter's derive stage (recomp/derive) writes from the player's own APK: never published
 !port/patches/050_string_literals.v200609.tsv
 !port/patches/064_string_literal_loads.v200609.tsv
@@ -121,6 +122,7 @@ port/patches/069_hand_edits.v200609.txt                  # R1 (c): 4,282 quoted 
 port/patches/353_ControllerProfiles.cs
 port/patches/550_RecompPaths.cs                # our own helper (#550: user data under RECOMPLAUNCHER_DATA)
 port/patches/573_PortMuzzleLight.cs            # our own helper (#573: the -no-muzzle-flash debug switch)
+port/patches/586_PortCarrierCrossing.cs        # our own helper (#586: the carrier's feed tested at the load crossing)
 port/vendor_patches/*.py
 
 # ---------------------------------------------------------------------------------------------------------------------

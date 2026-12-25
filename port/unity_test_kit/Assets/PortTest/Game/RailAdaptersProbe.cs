@@ -8,9 +8,10 @@ using UnityEngine;
 
 namespace PortTest
 {
-    // -porttest-adapters (desktop, Hub): the attachment adapters game build v200609 added: the four muzzle rail
-    // adapters (MuzzleDevice_RailAdapter_QuadMini, _QuadNormal, _TopMini, _TopNormal) and the bayonet adapter
-    // (Adapter_Bayonet1913Adapter). For each:
+    // -porttest-adapters (desktop, Hub): the mounts a new game build adds, from the new build's item list
+    // (-porttest-new-items, recomp/dev/new_content.py: the items whose probe is "adapters": adapters with a mount of
+    // their own, muzzle devices, attachments, bayonets; for v200609 the four muzzle rail adapters MuzzleDevice_RailAdapter_
+    // QuadMini, _QuadNormal, _TopMini, _TopNormal and the bayonet adapter Adapter_Bayonet1913Adapter). For each:
     //   mount      it fits a mount of one of the host firearms (the first fit found by the mount's own CanFit, over
     //              its slots, the adapter's attach points, and rail positions) and attaches there (Attachment.
     //              DirectAttach, the game's attach without a hand, as a restored save attaches; threaded mounts get
@@ -89,83 +90,96 @@ namespace PortTest
         {
             yield return WaitForGame();
             if (!Check("set-up: the player", player != null, "")) yield break;
-            var specs = new List<(string adapter, string[] hosts, string[] parts)>
-            {
-                ("MuzzleDevice_RailAdapter_QuadMini", MuzzleHosts, RailParts),
-                ("MuzzleDevice_RailAdapter_QuadNormal", MuzzleHosts, RailParts),
-                ("MuzzleDevice_RailAdapter_TopMini", MuzzleHosts, RailParts),
-                ("MuzzleDevice_RailAdapter_TopNormal", MuzzleHosts, RailParts),
-                ("Adapter_Bayonet1913Adapter", RailHosts, Bayonets),
-            };
-            foreach (var (an, hosts, parts) in specs)
-            {
-                var at = Front(0.7f, 0.0f);
-                var ago = Spawn(an, at + Vector3.up * 0.3f);
-                var adapter = ago != null ? ago.GetComponentInChildren<Attachment>() : null;
-                if (!Check($"{an}: spawns as an attachment with a mount of its own", adapter != null && ago.GetComponentsInChildren<AttachmentMount>(true).Length > 0,
-                           ago == null ? "not in the content" : $"Attachment {adapter != null}, mounts {ago.GetComponentsInChildren<AttachmentMount>(true).Length}")) continue;
-                foreach (var rb in ago.GetComponentsInChildren<Rigidbody>()) rb.isKinematic = true;
+            var mine = ItemsFor(NewItems(), "adapters");
+            Log($"INFO the new build's mounts for this probe: {(mine.Count > 0 ? string.Join(", ", mine.Select(x => $"{x.name} ({x.kind})")) : "none")}");
+            foreach (var it in mine) yield return Guarded(it.name, OneMount(it));
+            yield return DestroyAllLeavesFirst(spawned);
+        }
 
-                GameObject host = null; string where = null; string hostName = null;
-                foreach (var h in hosts)
-                {
-                    var hgo = Spawn(h, at);
-                    if (hgo == null) continue;
-                    foreach (var rb in hgo.GetComponentsInChildren<Rigidbody>()) rb.isKinematic = true;
-                    yield return Wait(0.2f);
-                    try { where = AttachAnywhere(adapter, hgo); } catch (Exception e) { where = null; Log($"INFO {an} on {h}: threw {Ex(e)}"); }
-                    if (where != null) { host = hgo; hostName = h; break; }
-                    DestroyItem(hgo); spawned.Remove(hgo);
-                }
-                if (!Check($"{an}: mounts on a host firearm", host != null && adapter.Attached, host != null ? $"{hostName}, {where}" : $"no fit on any of {string.Join(", ", hosts)}")) continue;
+        // one listed mount: an adapter (an attachment with a mount of its own) is mounted on a host and given an
+        // attachment of its own; a muzzle device, an attachment, or a bayonet is mounted on a host. Muzzle devices try the
+        // muzzle hosts first, the rest the rail hosts first (then the other list)
+        IEnumerator OneMount(NewItem it)
+        {
+            string an = it.name;
+            bool adapterKind = it.kind == "mount.adapter";
+            bool muzzle = it.classes != null && it.classes.Contains("MuzzleDevice");
+            var hosts = (muzzle ? MuzzleHosts.Concat(RailHosts) : RailHosts.Concat(MuzzleHosts)).Distinct().ToArray();
+            var parts = RailParts.Concat(Bayonets).ToArray();
+            var at = Front(0.7f, 0.0f);
+            var ago = Spawn(an, at + Vector3.up * 0.3f);
+            var adapter = ago != null ? ago.GetComponentInChildren<Attachment>() : null;
+            int ownMounts = ago != null ? ago.GetComponentsInChildren<AttachmentMount>(true).Length : 0;
+            if (!Check($"{an}: spawns as an attachment{(adapterKind ? " with a mount of its own" : "")} ({it.kind})", adapter != null && (!adapterKind || ownMounts > 0),
+                       ago == null ? "not in the content" : $"Attachment {adapter != null}, mounts {ownMounts}")) { yield return DestroyAllLeavesFirst(spawned); yield break; }
+            foreach (var rb in ago.GetComponentsInChildren<Rigidbody>()) rb.isKinematic = true;
+
+            GameObject host = null; string where = null; string hostName = null;
+            foreach (var h in hosts)
+            {
+                var hgo = Spawn(h, at);
+                if (hgo == null) continue;
+                foreach (var rb in hgo.GetComponentsInChildren<Rigidbody>()) rb.isKinematic = true;
                 yield return Wait(0.2f);
+                try { where = AttachAnywhere(adapter, hgo); } catch (Exception e) { where = null; Log($"INFO {an} on {h}: threw {Ex(e)}"); }
+                if (where != null) { host = hgo; hostName = h; break; }
+                spawned.Remove(hgo);
+                yield return DestroyCompound(hgo);
+            }
+            if (!Check($"{an}: mounts on a host firearm", host != null && adapter.Attached, host != null ? $"{hostName}, {where}" : $"no fit on any of {string.Join(", ", hosts)}")) { yield return DestroyAllLeavesFirst(spawned); yield break; }
+            yield return Wait(0.2f);
 
-                Attachment part = null; string partWhere = null; string partName = null;
+            Attachment part = null; string partWhere = null; string partName = null;
+            if (adapterKind)
+            {
                 foreach (var pn in parts)
                 {
                     var pgo = Spawn(pn, at + Vector3.up * 0.5f);
                     var p = pgo != null ? pgo.GetComponentInChildren<Attachment>() : null;
-                    if (p == null) { if (pgo != null) { DestroyItem(pgo); spawned.Remove(pgo); } continue; }
+                    if (p == null) { if (pgo != null) { spawned.Remove(pgo); yield return DestroyCompound(pgo); } continue; }
                     foreach (var rb in pgo.GetComponentsInChildren<Rigidbody>()) rb.isKinematic = true;
                     yield return null;
                     try { partWhere = AttachAnywhere(p, adapter.gameObject); } catch (Exception e) { partWhere = null; Log($"INFO {pn} on {an}: threw {Ex(e)}"); }
                     if (partWhere != null) { part = p; partName = pn; break; }
-                    DestroyItem(pgo); spawned.Remove(pgo);
+                    spawned.Remove(pgo);
+                    yield return DestroyCompound(pgo);
                 }
-                if (!Check($"{an}: an attachment mounts on the adapter", part != null && part.Attached, part != null ? $"{partName}, {partWhere}" : $"no fit for any of {string.Join(", ", parts)}")) continue;
-
-                // let the whole thing fall and settle
-                var hostFa = host.GetComponentInChildren<FirearmBase>();
-                var hostT = hostFa != null ? hostFa.transform : host.transform;
-                var relA = Rel(hostT, adapter.transform); var relP = Rel(hostT, part.transform);
-                var root = hostT.root.gameObject;
-                foreach (var rb in root.GetComponentsInChildren<Rigidbody>()) { rb.isKinematic = false; rb.useGravity = true; }
-                yield return Wait(1.5f);
-                var nowA = Rel(hostT, adapter.transform); var nowP = Rel(hostT, part.transform);
-                float dA = Vector3.Distance(nowA.position, relA.position), dP = Vector3.Distance(nowP.position, relP.position);
-                float rA = Quaternion.Angle(nowA.rotation, relA.rotation), rP = Quaternion.Angle(nowP.rotation, relP.rotation);
-                Check($"{an}: hold: after falling and settling both are attached and have not moved against the firearm",
-                      adapter.Attached && part.Attached && part.AttachedMount != null && part.AttachedMount.GetComponentInParent<Attachment>() == adapter && dA < 0.005f && dP < 0.005f && rA < 2f && rP < 2f,
-                      $"attached {adapter.Attached} / {part.Attached}; moved {dA * 1000f:F1} mm {rA:F1} deg / {dP * 1000f:F1} mm {rP:F1} deg; the firearm fell {(hostT.position - at).y:F2} m");
-
-                // saved and restored
-                GameObject[] copy = null; string note;
-                try
-                {
-                    var state = ObjectSerialization.SaveObjectState(root);
-                    copy = ObjectSerialization.RestoreObjects(state, at + Forward * 0.6f + Vector3.up * 0.3f, Quaternion.identity);
-                    note = $"{state.Objects.Count} object(s), {state.Affixments.Count} affixment(s) saved, {(copy != null ? copy.Length : 0)} restored";
-                }
-                catch (Exception e) { note = "threw " + Ex(e); }
-                yield return Wait(0.5f);
-                if (copy != null) spawned.AddRange(copy);
-                var cAd = cAdOf(copy, adapter);
-                var cPart = copy?.Where(o => o != null).SelectMany(o => o.GetComponentsInChildren<Attachment>()).FirstOrDefault(a => a != null && a != cAdOf(copy, adapter) && DefOf(a) == DefOf(part));
-                Check($"{an}: save: the restored copy has the adapter and its attachment attached", cAd != null && cAd.Attached && cPart != null && cPart.Attached,
-                      $"{note}; adapter {(cAd != null ? (cAd.Attached ? "attached" : "loose") : "missing")}, attachment {(cPart != null ? (cPart.Attached ? "attached" : "loose") : "missing")}");
-                yield return DestroyAllLeavesFirst(spawned);
-                yield return Wait(0.3f);
+                if (!Check($"{an}: an attachment mounts on the adapter", part != null && part.Attached, part != null ? $"{partName}, {partWhere}" : $"no fit for any of {string.Join(", ", parts)}")) { yield return DestroyAllLeavesFirst(spawned); yield break; }
             }
+
+            // let the whole thing fall and settle
+            var hostFa = host.GetComponentInChildren<FirearmBase>();
+            var hostT = hostFa != null ? hostFa.transform : host.transform;
+            var relA = Rel(hostT, adapter.transform); var relP = part != null ? Rel(hostT, part.transform) : default;
+            var root = hostT.root.gameObject;
+            foreach (var rb in root.GetComponentsInChildren<Rigidbody>()) { rb.isKinematic = false; rb.useGravity = true; }
+            yield return Wait(1.5f);
+            var nowA = Rel(hostT, adapter.transform);
+            float dA = Vector3.Distance(nowA.position, relA.position), rA = Quaternion.Angle(nowA.rotation, relA.rotation);
+            float dP = 0f, rP = 0f;
+            if (part != null) { var nowP = Rel(hostT, part.transform); dP = Vector3.Distance(nowP.position, relP.position); rP = Quaternion.Angle(nowP.rotation, relP.rotation); }
+            bool partOk = part == null || (part.Attached && part.AttachedMount != null && part.AttachedMount.GetComponentInParent<Attachment>() == adapter && dP < 0.005f && rP < 2f);
+            Check($"{an}: hold: after falling and settling {(part != null ? "both are" : "it is")} attached and {(part != null ? "have" : "has")} not moved against the firearm",
+                  adapter.Attached && dA < 0.005f && rA < 2f && partOk,
+                  $"attached {adapter.Attached}{(part != null ? $" / {part.Attached}" : "")}; moved {dA * 1000f:F1} mm {rA:F1} deg{(part != null ? $" / {dP * 1000f:F1} mm {rP:F1} deg" : "")}; the firearm fell {(hostT.position - at).y:F2} m");
+
+            // saved and restored
+            GameObject[] copy = null; string note;
+            try
+            {
+                var state = ObjectSerialization.SaveObjectState(root);
+                copy = ObjectSerialization.RestoreObjects(state, at + Forward * 0.6f + Vector3.up * 0.3f, Quaternion.identity);
+                note = $"{state.Objects.Count} object(s), {state.Affixments.Count} affixment(s) saved, {(copy != null ? copy.Length : 0)} restored";
+            }
+            catch (Exception e) { note = "threw " + Ex(e); }
+            yield return Wait(0.5f);
+            if (copy != null) spawned.AddRange(copy);
+            var cAd = cAdOf(copy, adapter);
+            var cPart = part == null ? null : copy?.Where(o => o != null).SelectMany(o => o.GetComponentsInChildren<Attachment>()).FirstOrDefault(a => a != null && a != cAdOf(copy, adapter) && DefOf(a) == DefOf(part));
+            Check($"{an}: save: the restored copy has {(part != null ? "the adapter and its attachment" : "it")} attached", cAd != null && cAd.Attached && (part == null || (cPart != null && cPart.Attached)),
+                  $"{note}; {an} {(cAd != null ? (cAd.Attached ? "attached" : "loose") : "missing")}{(part != null ? $", attachment {(cPart != null ? (cPart.Attached ? "attached" : "loose") : "missing")}" : "")}");
+            yield return DestroyAllLeavesFirst(spawned);
+            yield return Wait(0.3f);
         }
     }
 }

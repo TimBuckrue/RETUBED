@@ -28,7 +28,8 @@ Paths below are relative to the RETUBED folder, the one with `RETUBED.exe` in it
 - **The game's assemblies.** `recompdata\game\RETUBED_Data\Managed\*.dll`. The game's own code is in
   `Footlong.dll`, `Footlong.*.dll`, `FootlongAI.dll`, and `Assembly-CSharp.dll`.
 - **BepInEx and HarmonyX.** `BepInEx.dll` and `0Harmony.dll` in `recompdata\mods\BepInEx\core`.
-- **Not an API.** The `PortTest.*` assemblies are RETUBED's own. They change between releases.
+- **Not an API.** The `PortTest.*` assemblies are RETUBED's own. They change between releases. The one exception is
+  the `Retubed` namespace in `PortTest.Game.dll`, the wrist menu hook. See [Menus in the game](#menus-in-the-game).
 
 Reference these files where they are. Never copy them into your mod or your repository. Rebuild your plugin after
 each RETUBED update.
@@ -196,6 +197,75 @@ and records more about the game and the PC. Then press **Zip my logs...** on the
 - **The Mods page.** Players select your plugin and press **Settings**. They change a value and press **Save** with
   the game closed. **Defaults** puts back each default.
 - **Folders.** A string setting whose key ends in `Path`, `Folder`, `Dir`, or `Directory` gets **Browse...**.
+
+### Menus in the game
+
+Put your settings on the wrist menu's **RETUBED** tab. A ConfiguR tab in the VendO is for settings that need the VendO.
+Use one page for each mod. Players reach the wrist menu anywhere, and its list stays short.
+
+Mods made with [TubeKit](https://github.com/TimBuckrue/TubeKit) get both menus from TubeKit. The hooks below are for
+plain plugins.
+
+**The wrist menu.** Reference `recompdata\game\RETUBED_Data\Managed\PortTest.Game.dll` and use the `Retubed` namespace.
+It keeps its shape between releases. `WristMenu.PortPagesRequested` is raised once for each wrist menu RETUBED builds,
+after RETUBED's own sections. A plugin that starts later adds to `WristMenu.PortMenus` the same way.
+
+```csharp
+using BepInEx;
+using BepInEx.Configuration;
+using Retubed;
+
+[BepInPlugin("yourname.moonboots", "Moon Boots", "1.0.0")]
+public class MoonBoots : BaseUnityPlugin
+{
+    ConfigEntry<bool> on;
+    ConfigEntry<int> height;
+
+    void Awake()
+    {
+        on = Config.Bind("General", "On", true, "Jump higher.");
+        height = Config.Bind("General", "Height", 2, "Jump height, 1 to 5.");
+        WristMenu.PortPagesRequested += AddPage;
+        foreach (var menu in WristMenu.PortMenus) AddPage(menu);
+    }
+
+    void AddPage(WristMenu.Menu menu)
+    {
+        menu.PortAddPage("moonboots", "Moon Boots");
+        menu.PortAddToggle("moonboots", "Moon Boots", () => on.Value, v => on.Value = v);
+        menu.PortAddSteps("moonboots", "Height", () => new[] { "1x", "2x", "3x", "4x", "5x" },
+                          () => height.Value - 1, i => height.Value = i + 1)
+            .ShownWhen(() => on.Value);
+        menu.PortAddButton("moonboots_reset", "Reset Moon Boots", () => height.Value = 2);
+    }
+}
+```
+
+| Call | What it adds |
+|---|---|
+| `PortAddPage(key, title)` | An entry on the list and a page behind it. The same key returns the same page |
+| `PortAddToggle(key, label, get, set)` | Off and On |
+| `PortAddChoice(key, label, options, get, set)` | Up to four named values. `get` and `set` take the index |
+| `PortAddSteps(key, label, options, get, set)` | A slider in whole steps, one for each option. The read-out is the option's text |
+| `PortAddAction(key, label, press)` | A button on the page |
+| `PortAddLabel(key, text)` | A line of text |
+| `PortAddButton(id, title, press)` | A button on the list itself. `.PortSetOrder(n)` places it among the buttons, lower first |
+| `PortShowPage(page)` | Opens one of your pages, from a button's press for example. False when its entry is hidden |
+
+- **Rows.** `.ShownWhen(func)` hides a row while `func` is false. The rows after it move up. `.EnabledWhen(func, reason)`
+  dims a row, with `reason` in place of its value, such as `"Not during a run"`. A reason given as a
+  `Func<string>` is asked each time the row is drawn.
+- **Values.** The page keeps no value of its own. It calls `get` and `options` each time a row shows, and every quarter
+  second while the page is open. A list can change while the page is open.
+- **Order.** RETUBED's sections come first, then the list buttons by their order and title, then the mods' pages by
+  title.
+- **Errors.** A delegate that throws is logged once. The menu goes on.
+- **Players see it** when they open the wrist menu and press **RETUBED**, the tab left of **Kit**.
+
+**ConfiguR.** `Footlong.VendOS.ConfiguR.ConfiguR.PortPagesRequested` is raised when ConfiguR builds its tabs.
+`PortAddPage(key, title)` adds a tab. `PortAddRow(key, prefab)` adds a row made from one of ConfiguR's own prefabs:
+`PortTogglePrefab`, `PortFreeSliderPrefab`, `PortFixedSliderPrefab`, or `PortSettingButtonPrefab`. Set the row up with the
+widget's own methods, as the game does for its settings. See [port/REPAIRS.md](../port/REPAIRS.md), repairs 400 and 402.
 
 ### Shaders and asset bundles
 

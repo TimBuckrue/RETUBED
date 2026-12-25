@@ -102,6 +102,25 @@ def riol_entries(path, unity_class=False):
                  loadTypes=m['loadTypes'], isUnityClass=unity_class) for m in a.runtime_initialize_methods()]
 
 
+def rewrite_riol(ri_path, sa, managed, files):
+    """RuntimeInitializeOnLoads.json: its entries for assemblies other than `files` (DLL names in `managed`), plus the
+    [RuntimeInitializeOnLoadMethod] entries of `files`, in the player's order (by assembly file name); `sa` is the
+    ScriptingAssemblies.json content. Returns the entries written. Also used by recomp/dev/fast_probes.py after it
+    swaps PortTest.Game.dll."""
+    ri = json.load(open(ri_path, encoding='utf-8'))
+    names = {f[:-4] for f in files}
+    entries = [e for e in ri['root'] if e['assemblyName'] not in names]
+    for f in files:
+        entries += riol_entries(os.path.join(managed, f), unity_class=False)
+    order = {n[:-4] if n.lower().endswith('.dll') else n: i for i, n in enumerate(sa['names'])}
+    keyed = [((e['assemblyName'] + '.dll').lower(), i, e) for i, e in enumerate(entries)]
+    entries = [e for _, _, e in sorted(keyed, key=lambda x: (x[0], x[1]))]
+    missing_asm = sorted({e['assemblyName'] for e in entries if e['assemblyName'] not in order})
+    if missing_asm: sys.exit(f'RuntimeInitializeOnLoads entries for assemblies not in ScriptingAssemblies: {missing_asm}')
+    json.dump({'root': entries}, open(ri_path, 'w', encoding='utf-8'), indent=4)
+    return entries
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--player', required=True)
@@ -209,17 +228,8 @@ def main():
 
     # 4. RuntimeInitializeOnLoads.json: the player's entries for assemblies not replaced + the added assemblies'
     ri_path = os.path.join(out, data, 'RuntimeInitializeOnLoads.json')
-    ri = json.load(open(ri_path, encoding='utf-8'))
     added_names = {f[:-4] for f in added}
-    entries = [e for e in ri['root'] if e['assemblyName'] not in added_names]
-    for f in added:
-        entries += riol_entries(os.path.join(managed, f), unity_class=False)
-    order = {n[:-4] if n.lower().endswith('.dll') else n: i for i, n in enumerate(sa['names'])}
-    keyed = [((e['assemblyName'] + '.dll').lower(), i, e) for i, e in enumerate(entries)]
-    entries = [e for _, _, e in sorted(keyed, key=lambda x: (x[0], x[1]))]
-    missing_asm = sorted({e['assemblyName'] for e in entries if e['assemblyName'] not in order})
-    if missing_asm: sys.exit(f'RuntimeInitializeOnLoads entries for assemblies not in ScriptingAssemblies: {missing_asm}')
-    json.dump({'root': entries}, open(ri_path, 'w', encoding='utf-8'), indent=4)
+    entries = rewrite_riol(ri_path, sa, managed, added)
     n_new = sum(1 for e in entries if e['assemblyName'] in added_names)
 
     # 4b. Burst direct-call stubs (Burst's IL post-processor, player mode): in a player whose lib_burst_generated.dll lacks

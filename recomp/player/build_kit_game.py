@@ -35,19 +35,17 @@ def surface(path):
     return types, methods
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--player', required=True); ap.add_argument('--dlls', required=True); ap.add_argument('--out', required=True)
-    ap.add_argument('--roslyn', required=True); ap.add_argument('--kit', default=os.path.join(ROOT, 'port', 'unity_test_kit'))
-    ap.add_argument('--vendor'); ap.add_argument('--compare')
-    a = ap.parse_args()
-    src_dir = os.path.join(a.kit, 'Assets', 'PortTest', 'Game')
+def build(player, dlls, out, roslyn, kit=None, vendor=None, quiet=False):
+    """compile PortTest.Game against the game DLLs in `dlls` (and `vendor`), the player's Managed folder `player`;
+    returns the DLL's path; exits with the compiler's errors (the first 40) when it fails"""
+    kit = kit or os.path.join(ROOT, 'port', 'unity_test_kit')
+    src_dir = os.path.join(kit, 'Assets', 'PortTest', 'Game')
     asmdef = json.load(open(os.path.join(src_dir, NAME + '.asmdef'), encoding='utf-8-sig'))
     srcs = sorted(glob.glob(os.path.join(src_dir, '**', '*.cs'), recursive=True),
                   key=lambda p: os.path.relpath(p, src_dir).replace(os.sep, '/').upper())
     bad = [os.path.basename(s) for s in srcs if FORBIDDEN.search(open(s, encoding='utf-8-sig').read())]
     if bad: sys.exit(f'{NAME}: needs source generators / IL post-processing now ({", ".join(bad)}): extend this tool')
-    dirs = [os.path.abspath(d) for d in (a.dlls, a.vendor) if d] + [os.path.abspath(a.player)]
+    dirs = [os.path.abspath(d) for d in (dlls, vendor) if d] + [os.path.abspath(player)]
     refs, seen = [], set()
     for d in dirs:
         for f in sorted(glob.glob(os.path.join(d, '*.dll'))):
@@ -59,19 +57,30 @@ def main():
                 continue   # native
             seen.add(n); refs.append((n, f, 'ref'))
     missing = [r for r in asmdef['references'] if r not in seen]
-    if missing: sys.exit(f'{NAME}.asmdef references not found in --dlls / --vendor / --player: {missing}')
+    if missing: sys.exit(f'{NAME}.asmdef references not found in the game DLLs / vendor / player: {missing}')
     desc = C.load_description()
     entry = {'name': NAME, 'references': [], 'generators': []}
-    os.makedirs(a.out, exist_ok=True)
-    out_dll = os.path.join(os.path.abspath(a.out), NAME + '.dll')
-    rsp = os.path.join(a.out, NAME + '.rsp')
+    os.makedirs(out, exist_ok=True)
+    out_dll = os.path.join(os.path.abspath(out), NAME + '.dll')
+    rsp = os.path.join(out, NAME + '.rsp')
     open(rsp, 'w', encoding='utf-8').write(C.response_file(desc, entry, srcs, out_dll, refs, []))
-    csc = dotnet.find_csc(a.roslyn); dotnet.check_csc(csc)
+    csc = dotnet.find_csc(roslyn); dotnet.check_csc(csc)
     r = subprocess.run(['dotnet', csc, '-noconfig', '@' + rsp], capture_output=True, text=True)
     errs = [l for l in (r.stdout + r.stderr).splitlines() if ': error ' in l]
     if r.returncode or errs:
         print('\n'.join(errs[:40]) or r.stdout + r.stderr); sys.exit(f'{NAME}: compile failed ({len(errs)} errors)')
-    print(f'{NAME}: {len(srcs)} files -> {out_dll} ({os.path.getsize(out_dll):,} bytes); {len(refs)} references')
+    if not quiet:
+        print(f'{NAME}: {len(srcs)} files -> {out_dll} ({os.path.getsize(out_dll):,} bytes); {len(refs)} references')
+    return out_dll
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--player', required=True); ap.add_argument('--dlls', required=True); ap.add_argument('--out', required=True)
+    ap.add_argument('--roslyn', required=True); ap.add_argument('--kit', default=os.path.join(ROOT, 'port', 'unity_test_kit'))
+    ap.add_argument('--vendor'); ap.add_argument('--compare')
+    a = ap.parse_args()
+    out_dll = build(a.player, a.dlls, a.out, a.roslyn, a.kit, a.vendor)
     if a.compare:
         t1, m1 = surface(out_dll); t2, m2 = surface(a.compare)
         # Unity's MonoScript table generator and ILPP add their own types (UnitySourceGenerated..., AssemblyTypeRegistry ...);

@@ -18,7 +18,7 @@ files changed, 19 added, 3 removed). The record of that move is in `port/REPAIRS
 
 | Part | What changes | How loudly it breaks |
 |---|---|---|
-| Input checks | hashes, sizes, and build names, pinned in ten places | loud: every tool refuses the new files |
+| Input checks | hashes, sizes, build and version names, pinned in about twenty places (`check_pins.py` lists them) | loud: every tool refuses the new files; the docs, export lists, and probes that name the build are quiet unless `check_pins.py` reads them |
 | Recovered source | changed and new classes; every native address and metadata slot number moves | - |
 | Repairs with an exact text or line anchor (about 160 of 304, and the 596 hand-edit blocks) | the text they look for may have shifted | loud: the patch stops |
 | Repairs of a file that is gone or renamed (153 patches check for their file first) | nothing to repair | **quiet: exit 0** |
@@ -28,67 +28,198 @@ files changed, 19 added, 3 removed). The record of that move is in `port/REPAIRS
 | PC layer (`port/unity_test_kit/Assets/PortTest`) | game types and members it uses by name | compile error for direct use; **quiet for reflection by string** (264 uses) |
 | Content tools | bundle list, scene names, three hand-written layout readers (loading scene, the localization library languages, Unity's shader program blobs for #577) | loud: the first two stop on a layout they do not know; **quiet: #577 counts a program it cannot locate as "not searched" and goes on** (it stops only when it found the out-of-range read and cannot rewrite it). Check with `python recomp/dev/check_tile_clamp.py <footlong.base.hdog>`: "not searched" must be 0; v200599: 6898 vertex programs searched, 36 clamped, 216 reads; v200609: 7018 searched, the same 36 clamped, 216 reads (the content log's "repair #577" line says the same) |
 
+## Before a game update arrives
+
+Keep the tree ready, so that the move starts with the new build's own work:
+
+- `python recomp/dev/check_pins.py` says all pins agree, and `recomp/dev/baselines/` holds the effects and landing
+  records of the supported build (`patch_effects.<build>.json`, `landing.<build>.json`).
+- Disk and memory: plan on about 25 GB free on the drive of the repository (the new build's files, about 3 GB, its
+  decompile, and two converter work folders of about 8 GB each). The recover stage is the part that needs memory; the
+  converter runs as many scoped decompiler runs at once as the free memory allows. Never decompile the whole game.
+- The engine check: `python recomp/dev/build_diff.py <old build folder> <new build folder>` lists the APK entries that
+  differ and says whether `libunity.so` moved. If it did, the empty player, the Unity packages, and
+  `recomp/assemblies.json` move first, before anything below.
+- Get the files of the new build from the store client's install on the PC or from a headset
+  (`python recomp/headset.py extract`; it says the build is not the supported one and copies the files anyway). Keep
+  them in a folder named after the build, `vNNNNNN/`. `build_diff.py` also compares every content container,
+  including the pre-order pack, which `recomp/headset.py` pins: a different pack needs a look before the release.
+
 ## The steps
 
-1. **Get the files** of the new build from a headset: `python recomp/headset.py extract` (it will say the build is
-   not the supported one; the files are still copied). Keep them in a folder named after the build, `vNNNNNN/`.
-
-2. **See what the pins have to become.**
+1. **What the pins have to become.**
 
        python recomp/dev/check_pins.py --apk vNNNNNN/com.rustltd.h3vr2.apk --data vNNNNNN/com.rustltd.h3vr2/footlong.base.hdog --build vNNNNNN
 
-   It lists every place the build is pinned, the value each needs, and the per-build tables that do not exist yet.
-   Change them together at the end (step 9); until then work on the developer side, which takes the build from
-   `port/GAME_VERSION` or `PORT_GAME_VERSION`.
+   It lists every place the build is pinned (the converter, the content conversion, the headset tool, the release
+   builder, the launcher manifest, the derived tables, the export allow-list and the leak scanner, the docs that state
+   the supported build, the probes that expect the game's menu version, the `.gitignore` lines of the build's folders),
+   the value each needs, and the per-build tables that do not exist yet. Change them together at the end (step 9);
+   until then work on the developer side, which takes the build from `port/GAME_VERSION` or `PORT_GAME_VERSION`.
 
-3. **Decompile** the new APK with the pinned Rewind (scoped `--assembly` runs, never the whole game) into
-   `_analysis/<build>/rewind_out`, and compare it with the last build's (`_analysis/tools/tree_diff.py`): the list
-   of changed, added, and removed files is what every later step is read against. If the engine changed (a new Unity
-   version: `libunity.so` differs), stop here: the empty player, the Unity packages, and `recomp/assemblies.json` have
-   to move first.
+2. **Recover and compare first.** Recover the new APK with the pinned decompiler through the converter's own stages
+   (`python _analysis/tools/newbuild/convert_as.py vNNNNNN <apk> --work <work> --out <out> --tools <tools.json>
+   --stages verify,unpack,recover,sanitize`), then compare the recovered source with the last build's with the build
+   numbers masked:
 
-4. **Map the build's numbers**: `_analysis/tools/buildmap/make_build_map.py` writes `000_build_map.<build>.tsv`
-   (native addresses and slot numbers of the new build, mapped to the numbering the patches are written in);
-   `_analysis/tools/literals/make_tables.py` and `recomp/derive` make the string-literal tables.
+       python _analysis/tools/newbuild/real_diff.py _analysis/<old>/rewind_out/src _analysis/<new>/rewind_out/src _analysis/<new>/real_diff
 
-5. **Replay the repairs and keep going**: tell the other sessions first (a fresh replay empties `port/src`), then
+   The changed, added, and removed files (`summary.tsv`, one diff per file) are what every later step is read against.
+   Compare the content too (which bundles changed, `recomp/dev/check_tile_clamp.py` for #577) and read the game's own
+   changelog beside the diffs: it names behavior the diffs only hint at, and a line like "fixed X" can mean that a
+   repair of ours is now done by the game (step 7).
 
-       python port/patches/apply_all.py --fresh --keep-going --effects _analysis/<build>/patch_effects.json
+3. **Split the work into three tracks** that run at the same time, each with its own files:
+   - **Repairs and compile** (this file's steps 4 to 9): `port/patches`, `port/src`, `port/REPAIRS.md`, the per-build
+     tables, the pins, and the existing PC-layer files.
+   - **Content tools**: `recomp/player` (the content conversion, the game settings table
+     `port/unity_test_kit/game_settings.<build>.json`, the pre-order pack, #577's counts).
+   - **What changed and probes**: a written reading of the diffs (new classes, changed behavior, removed members, the
+     save format, a risk map from each changed file to the repairs and probes that touch it) and new probes for the
+     new content, as new files under `port/unity_test_kit/Assets/PortTest` with their lines in `selftest.py`.
+   Each track commits its own files by path; nobody empties `port/src` while another track reads it.
 
-   The patches that stop are listed; the hand edits that no longer match go to
-   `_analysis/<build>/pipeline_report/`, and `_analysis/tools/handedits/why_failed.py` shows the first line that
-   differs for each.
+4. **Map the build's numbers**: `BUILDMAP_VIA=<old> PORT_GAME_VERSION=<new> python
+   _analysis/tools/buildmap/make_build_map.py` writes `000_build_map.<build>.tsv`. Every number it cannot map is new
+   code's: find each one (a string literal the new code loads goes into `recomp/derive/slots.<build>.json`'s list for
+   its table). Then the per-build tables: `recomp/derive/tables.py` writes the derived ones (compare their hashes with
+   the last build's), and the third-party body tables are copies only when those assemblies differ in numbers only in
+   `real_diff`.
 
-6. **Find the repairs that went quiet.** This is the step that did not exist for the last move.
+5. **Replay the repairs and keep going**: `python port/patches/apply_all.py --fresh --keep-going --effects
+   _analysis/<build>/patch_effects.json --landing _analysis/<build>/landing.json` (or the converter's patch stage with
+   `--patch-effects`, which writes both records and takes minutes instead of half an hour). The patches that stop are
+   listed; the hand edits that no longer match go to `_analysis/<build>/pipeline_report/`.
 
-       python recomp/dev/patch_effects.py recomp/dev/baselines/patch_effects.v200609.json _analysis/<build>/patch_effects.json
+6. **Find the repairs that went quiet**, with the two records of the build that works:
 
-   The baseline is what every patch did on the build that works: the files it changed and what it printed. The
-   comparison lists, worst first, the patches that failed, did nothing, skipped, touched fewer files, or printed
-   other counts. Read every line of it; "did nothing" on a file that still exists under another name is a repair
-   that has to be pointed at the new name. (`convert.py --patch-effects` writes the same record to
-   `<work>/patch/effects.json` once the converter accepts the build.)
+       python recomp/dev/patch_effects.py recomp/dev/baselines/patch_effects.<old>.json _analysis/<build>/patch_effects.json
+       python recomp/dev/repair_landing.py recomp/dev/baselines/landing.<old>.json _analysis/<build>/landing.json \
+              --old-src <old sanitize/src> --new-src <new sanitize/src> --changed _analysis/<build>/real_diff/summary.tsv
 
-7. **Check the replaced methods against the changed files.** A patch or hand edit that writes a whole method applies
-   cleanly over a method whose logic changed. Cross-check the methods they replace with the changed-file list of
-   step 3; `_analysis/tools/handedits/async_drift.py` does it for the state machines. Machine-code notes in
-   `port/REPAIRS.md` (58 rows cite addresses) were made on the build named there: a repair whose method changed has
-   to be compared with the new machine code again.
+   The effects record says what each patch did (files, counts, output): read every line, "already applied" on a file
+   the game changed is a finding. The landing record says where each repair landed: MOVED (now in another member or
+   overload: an anchor that found the same text elsewhere), WHOLE ON NEW (it writes a whole member, or rewrites an
+   async member from its state machine, and the game changed that member), GONE / FEWER and MORE, and the repairs in
+   changed files. Every MOVED and WHOLE ON NEW line is read against the game's diff before anything else.
 
-8. **New code**: compile (`python _analysis/compile_gate/ugate.py portsrc_gate`), repair what the new classes need
-   as new numbered patches with a row in `port/REPAIRS.md`, capture the hand edits. Then the PC layer: it compiles
-   against the game, so renamed types show up as errors; the reflection by name does not. Search
-   `port/unity_test_kit/Assets/PortTest` for `GetField(`, `GetMethod(`, `GetProperty(`, and `Type.GetType(` and check
-   each name against the new source (`ShaderWarmup.cs`, `RecompPage.cs`, `RecompSpectatorFx.cs`, `RecompShowcase.cs`
-   hold most of them).
+7. **Re-fit, re-derive, or retire.** A repair whose anchor moved is re-anchored (by shape where the decompiler's
+   counters are involved). A whole-method repair over changed game code is re-derived on the new code: the game's new
+   lines stay as the game has them, and machine-code notes are checked again on the new binary. **A repair the game
+   now does itself is retired with a check of the game's own shape**: the patch stays, prints that it is retired, and
+   stops if the old shape comes back, so it never passes quietly. Hand edits are re-fitted on a base tree (`python
+   _analysis/tools/handedits/make_base.py <dir>`), captured with `capture.py`, anchored, and checked by replaying the
+   table on the base and comparing byte for byte with the edited tree.
 
-9. **Converter and release side**: change the pins `check_pins.py` listed, add the per-build tables, run
-   `check_pins.py` again without arguments until it says all agree. Build from scratch, then:
-   - `python -m unittest` over `recomp/tests` (the hashes of the derived tables in `test_derive.py` are per build);
-   - the self-tests (`recomp/player/selftest.py <game folder>`) and the probes;
-   - a new baseline for the next move: build with `--patch-effects` and copy `<work>/patch/effects.json` to
-     `recomp/dev/baselines/patch_effects.<build>.json`;
-   - play it. New enemies, weapons, and levels are exactly what no probe knows about yet.
+8. **New code and the PC layer**: compile through the converter's compile stage (all assemblies and the kit), repair
+   what the new classes need as new numbered patches with a row in `port/REPAIRS.md`. The reflection by name in the PC
+   layer does not fail to compile: check every name against the new source.
+
+9. **Pins, tables, and the record**: `python _analysis/tools/newbuild/move_pins.py <old> <new>` moves every pin it can
+   derive from the two builds' files (hashes, sizes, build names, version names, the docs, the export lists, the
+   probes' menu version, the `.gitignore` lines); the update's name in the docs is changed by hand. Then
+   `check_pins.py` without arguments until it says all agree, `python -m unittest` in `recomp/tests`, the new
+   baselines (`<work>/patch/effects.json` and `landing.json` of a clean patch stage, copied to
+   `recomp/dev/baselines/` with the build in their names), and the record of the move in `port/REPAIRS.md`, "Game
+   builds".
+
+10. **Release candidate**: build the release zip as for a release and rehearse with it, never with the working tree:
+    the update path as the window does it (an installed older release updated to the candidate, the built game seen
+    as out of date and built again), and a fresh setup from the zip, followed by the whole probe set
+    (`recomp/player/selftest.py`). New weapons, enemies, and levels are what no old probe knows about; their probes
+    come from the third track.
+
+## What cost time in the v200609 move
+
+About 80 minutes from the new build's files to a clean compile of every assembly, then about three hours of testing
+before the release. The testing took longer than the repairs:
+
+- Eight rounds of probe tuning. Most first failures of new probes were their own hand steps (a grip, a hand path, a
+  trigger pulled before the gun was readied), not the game.
+- Five leads that turned out to be the probes' doing or the game's own behavior: a pause when the test window lost
+  focus, pooled effects destroyed by a probe's cleanup, guns spawned with the safety on or the hammer down, and two
+  exceptions the game itself raises after an object is destroyed.
+- By hand: finding where each repair landed (one rewrite had landed in the wrong overload and applied cleanly, two
+  whole-method rewrites had written old logic over new game code), and the pins outside the pin checker (the export
+  allow-list, the leak scanner, the docs, a probe's expected menu version).
+
+What was changed because of it: `recomp/dev/repair_landing.py` and its per-build baseline do the landing check, and
+`check_pins.py` and `move_pins.py` cover the export lists, the scanner, the docs, the probes' menu version, and the
+`.gitignore` lines. `recomp/dev/build_diff.py` answers the engine and content questions in seconds. The withdraw
+probe now checks the state it depends on (the pooper idle, the pause blocked) so that its failure names the cause;
+probes for new content should do the same for what they act on (safety, hammer, the game paused).
+
+## Probes for a new build
+
+**The lists of new content.** `python recomp/dev/new_content.py <old footlong.base.hdog> <new footlong.base.hdog>`
+compares the two builds' content containers entry by entry: new, gone, and changed entries (`--diff` writes them), and
+for each new bundle the game classes it carries. It sorts the new items into kinds and writes
+`recomp/player/new_items.json`:
+
+- firearms by action: self-loading, pump, pump and semi-automatic, breach loading, revolver, bolt action
+- melee items
+- gloves and other wearables
+- mounts: adapters with a mount of their own, muzzle devices, attachments, bayonets
+- store boxes
+- plain items (generic parts only)
+- rooms and scenes
+
+It also lists the classes that are new in the build's code and the changed scene bundles that now carry them. Each
+kind names the probe that takes it, and a class that a dedicated probe is written for routes its bundle to that probe.
+An item or a new class that no probe takes is reported as "new kind, not covered": the `newitems` probe fails on it, so
+a new mechanism cannot pass untested.
+
+`selftest.py` passes the list (`-porttest-new-items`) to these probes, each with fixed controls of older items put
+through the same steps:
+
+- `newguns`: firearms, with a break action, a pump, and a revolver as controls
+- `knuckles`: melee items
+- `gloves`: wearables, with two older gloves as controls
+- `adapters`: mounts
+- `newitems`: store boxes and plain items, and the coverage check
+
+A kind the rules do not know gets a rule in `new_content.py` and a probe before the release.
+
+**What the kit guarantees.** The probes for a new build are written on `NewBuildKit.cs`, whose header lists its rules:
+
+- firearms are readied as the game's own spawner readies them
+- each chamber gets a round of its own
+- hammers are cocked from rest
+- a break action is latched only by its own breech type
+- no bolt is moved by setting its position (that skips the game's chambering)
+- a button goes to the hand the interaction reads
+- teardown removes the leaves first and never touches a destroyed root
+- the pause is held off for the whole run, with every unpause logged
+- every part runs guarded, so one failure names its line and the rest still runs
+- the summary line is always written before the run's time is up
+- a step that falls back on a direct call says FALLBACK and fails the step it replaced
+
+`recomp/tests/test_probe_kit_rules.py` checks the rules that can be read in the source.
+
+**The fast round.** A change in the probes alone does not need a converter rebuild:
+
+- `python recomp/dev/fast_probes.py swap <game folder> --tools <tools.json>` compiles the probes against that folder's
+  own assemblies with the pinned compiler and puts the new `PortTest.Game.dll` in place, with its start-up entries
+  regenerated. It takes seconds. It refuses while a program runs from the folder or its test copies, and refuses a
+  game a release installed unless told to.
+- `python recomp/dev/fast_probes.py check --dlls <work>/compile --player <empty player>/RETUBED_Data/Managed --tools
+  <tools.json>` compiles the probes against a new build's assemblies as soon as its repairs compile, so a renamed member
+  shows up before any game run.
+
+**What only a headset can check.** The feel of new mechanisms (a pump button, a lever, a friction lock), hand poses,
+how new gloves and new items look, sounds, a real hand swipe where a velocity is judged, and anything a person does
+with two hands at once. List them in the release notes' test plan.
+
+**The rule.** A probe is never made to pass by removing a check. A check that cannot be met on the desktop is
+replaced by one that tests the same thing another way, or it stays and fails with the reason.
+
+**What we got wrong in the v200609 move, and what prevents it now.**
+
+- The probes' hand steps were tuned in the game one round at a time, each round waiting for a full rebuild:
+  `fast_probes.py` compiles against the new build's assemblies at once and swaps the probes in seconds.
+- New probes did their own readying, loading, and teardown and met the game's quirks one by one (a shared round object,
+  a hammer never raised, a compound root destroyed under them): the kit does these one way, and its rules are checked.
+- The list of new content was made by hand: `new_content.py` makes it, and an item no probe covers fails the run.
 
 ## Publishing the release so players can update
 

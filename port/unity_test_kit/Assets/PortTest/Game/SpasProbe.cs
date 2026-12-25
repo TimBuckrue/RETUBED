@@ -134,7 +134,7 @@ namespace PortTest
             // ---- pump-mode fire and rack
             if (!LiveChambered(g.fa) || !g.fa.IsCocked())
             {
-                if (g.roundDef != null) g.fa.LoadAllChambers(new RoundData(g.roundDef));
+                if (g.roundDef != null) LoadEachChamber(g.fa, g.roundDef);
                 g.fa.SetHammerCocked(true);
                 Log($"INFO before the pump-mode shot: no live round or no cocked hammer; reloaded and cocked as the game's spawner does: {FireState(g.fa)}");
             }
@@ -150,7 +150,7 @@ namespace PortTest
             Check("pump fire: one stroke of the left hand on the pump chambers a live round from the tube", byHand, $"{rack}; {FireState(g.fa)}");
             if (!byHand)
             {
-                if (g.roundDef != null) g.fa.LoadAllChambers(new RoundData(g.roundDef));
+                if (g.roundDef != null) LoadEachChamber(g.fa, g.roundDef);
                 g.fa.SetHammerCocked(true);
                 Log($"INFO FALLBACK reloaded and cocked as the game's spawner does, so the next check still runs: {FireState(g.fa)}");
             }
