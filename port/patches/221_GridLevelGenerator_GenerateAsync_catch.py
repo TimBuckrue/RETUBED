@@ -11,11 +11,9 @@ ArgumentNullException from SosigDamageRenderer.InitSkin (#222) thrown through St
 Awaitable.PropagateExceptionAndRelease -> GenerateAsync -> RaiseManagedCompletion. With the catch the exception
 completes the Awaitable, GenerateSafe logs it (Debug.LogException) and Generate resets skipAutoUpdates, as compiled. The
 level still does not finish (status stays at the failed step) - the same as the Quest build after such an exception.
-Not rebuilt: three inner catch blocks around the layout creation (0x4F87BB8: LogError "Level layout creation failed. See
-next error for exception." + LogError(e), rethrow), the layout modifiers (0x4F88908: "Level layout modifier {0} in {1}
-failed. ...") and PreBakeHallLighting (0x4F89038: "Error during LevelLayoutCreator.PreBakeLighting. ..."). They only add
-those log lines before the rethrow reaches this catch; rebuilding try regions that span awaits inside the lowered
-state machine is not worth the risk.
+The three inner catch blocks around the layout creation (0x4F87BB8), the layout modifiers (0x4F88908), and
+PreBakeHallLighting (0x4F89038), which log before the rethrow reaches this catch, are put back by #683 (found by the
+machine code comparison sweep, 2026-12-25).
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))

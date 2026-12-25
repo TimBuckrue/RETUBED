@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2, 2026-12-25
+
+For game build v200609 ("Update 3 - Meatmas").
+
+- Fixed break-action guns not making a sound when opened.
+- Fixed the empty Destination line on the Facility scoreboard.
+- Fixed the InVentO sliding the wrong way when paging back.
+- Fixed many smaller differences from the Quest version.
+
 ## 0.3.1, 2026-12-25
 
 For game build v200609 ("Update 3 - Meatmas").

@@ -891,6 +891,49 @@ namespace PortTest
         // trace, every frame of the stroke logs the bolt's previous and current position and each carrier's
         // magazineGrabDisconnected and HighestCarrierPosNrm and its hold-open, so one run shows why a stroke did not
         // chamber (the shell not on the carrier, the return not full, or the carrier's hold-open engaged)
+        // The SPAS-12's pump slid by the left hand with its button (Secondary), waiting on the pump's own state at each
+        // step rather than on time, so a loaded PC's long frames do not cut a step short: the grab is seen by the pump
+        // (its LateUpdate ignores a button already held when the hand arrives), the button press has fully reached
+        // (the pump follows the hand only while the press is at 0.5 or more), the hand moves, the pump arrives (it
+        // chases the hand at a limited speed), and only then is the button let go. toPumpMode: slid back into pump mode
+        // (position 1 or more), else forward into semi-automatic (position 0). Each wait at most 1.5 s; the result names
+        // what was reached.
+        protected IEnumerator SlidePump(SPASPumpHandle pump, GrabPoint grip, Vector3 dirWorld, float dist, bool toPumpMode, Action<string> result)
+        {
+            Func<float> pos = () => Get<float>(pump, "_posNrm");
+            Func<float> press = () => Get<float>(pump, "_buttonPressPosNrm");
+            yield return Grab(Footlong.Input.XRHand.Left, grip.transform);
+            float t0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t0 < 1.5f && !(grip.MainHoldingHand == Left && ReferenceEquals(Get(pump, "_holdingHandPrev"), Left))) yield return null;
+            bool seen = grip.MainHoldingHand == Left && ReferenceEquals(Get(pump, "_holdingHandPrev"), Left);
+            yield return null;
+            SetSecondary(Footlong.Input.XRHand.Left, true);
+            t0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t0 < 1.5f && press() < 0.99f) yield return null;
+            float pressed = press();
+            yield return MoveController(Footlong.Input.XRHand.Left, dirWorld.normalized * dist, 0.4f);
+            Func<bool> arrived = () => toPumpMode ? pos() >= 0.99f : pos() <= 0.01f;
+            t0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t0 < 1.5f && !arrived()) yield return null;
+            // a pump that stopped short (seen 0.94 of the way on a quiet PC): the hand pushes on a little further, as a
+            // player's hand does, up to three times, each time waiting on the pump again
+            int pushes = 0; float shortAt = pos(); bool heldThen = grip.MainHoldingHand == Left;
+            while (!arrived() && pushes < 3)
+            {
+                pushes++;
+                if (grip.MainHoldingHand != Left) { yield return Grab(Footlong.Input.XRHand.Left, grip.transform); yield return null; }
+                yield return MoveController(Footlong.Input.XRHand.Left, dirWorld.normalized * (dist * 0.3f + 0.01f), 0.15f);
+                t0 = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - t0 < 0.6f && !arrived()) yield return null;
+            }
+            float during = pos();
+            SetSecondary(Footlong.Input.XRHand.Left, false);
+            t0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t0 < 1.5f && press() > 0.01f) yield return null;
+            yield return Wait(0.1f);
+            result($"grab seen by the pump {seen}, button press reached {pressed:F2}, pump {during:F2} with the button{(pushes > 0 ? $" (stopped at {shortAt:F2} with the grip held {heldThen}; {pushes} push(es) further)" : "")}, {pos():F2} after (waited {Time.realtimeSinceStartup - t0:F2} s for the release)");
+        }
+
         protected IEnumerator CycleBoltByHand(FirearmBase g, Action<string> result, int boltIndex = 0, CyclicBoltHandle handleOverride = null, GrabPoint gripOverride = null, string trace = null)
         {
             var bolt = g.GetCyclicBolt(boltIndex);
@@ -920,8 +963,23 @@ namespace PortTest
             float maxPos = 0f;
             var move = MoveController(Footlong.Input.XRHand.Left, dir * len, 0.35f);
             while (move.MoveNext()) { maxPos = Mathf.Max(maxPos, bolt.PosNrm); frame("back"); yield return move.Current; }
+            // held back until the bolt has come fully back (waits on the bolt, not on time: a loaded PC gives fewer,
+            // longer frames and the bolt follows the hand late), at least 0.1 s, at most 1 s
             float tw = Time.realtimeSinceStartup;
-            while (Time.realtimeSinceStartup - tw < 0.1f) { maxPos = Mathf.Max(maxPos, bolt.PosNrm); frame("held back"); yield return null; }
+            while (Time.realtimeSinceStartup - tw < 1f && (Time.realtimeSinceStartup - tw < 0.1f || bolt.PosNrm < 0.99f)) { maxPos = Mathf.Max(maxPos, bolt.PosNrm); frame("held back"); yield return null; }
+            // a stroke that stopped short of fully back (seen at 0.96, where the carrier does not lift): the hand pulls a
+            // little further, up to three times, each time waiting on the bolt again; the forward stroke covers it all
+            int extra = 0; float shortAt = bolt.PosNrm;
+            while (bolt.PosNrm < 0.99f && extra < 3)
+            {
+                extra++;
+                var more = MoveController(Footlong.Input.XRHand.Left, dir * 0.02f, 0.1f);
+                while (more.MoveNext()) { maxPos = Mathf.Max(maxPos, bolt.PosNrm); frame("further back"); yield return more.Current; }
+                tw = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - tw < 0.4f && bolt.PosNrm < 0.99f) { maxPos = Mathf.Max(maxPos, bolt.PosNrm); frame("held back"); yield return null; }
+            }
+            len += extra * 0.02f;
+            maxPos = Mathf.Max(maxPos, bolt.PosNrm);
             var back = MoveController(Footlong.Input.XRHand.Left, -dir * len, 0.35f);
             float minPos = 1f;
             while (back.MoveNext()) { minPos = Mathf.Min(minPos, bolt.PosNrm); frame("forward"); yield return back.Current; }
@@ -934,7 +992,7 @@ namespace PortTest
             minPos = Mathf.Min(minPos, bolt.PosNrm);
             Drop(Footlong.Input.XRHand.Left);
             yield return Wait(0.2f);
-            result($"left hand on '{gp.name}' held {held}, the bolt reached {maxPos:F2} and came back to {minPos:F2}, now {bolt.PosNrm:F2}");
+            result($"left hand on '{gp.name}' held {held}, the bolt reached {maxPos:F2}{(extra > 0 ? $" (stopped at {shortAt:F2}; pulled {extra} time(s) further)" : "")} and came back to {minPos:F2}, now {bolt.PosNrm:F2}");
         }
     }
 }

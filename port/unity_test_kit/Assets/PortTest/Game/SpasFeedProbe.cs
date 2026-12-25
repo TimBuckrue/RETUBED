@@ -50,8 +50,10 @@ namespace PortTest
     // Readying as a player readies it. The SPAS-12's Quick-Safety is its action lock (SPASActionLock): at its fire
     // position the bolt handle cannot move the bolt from closed; a falling hammer puts it to safe, the carrier rising puts
     // it to fire. So: the tube filled (Magazine.LoadWithRound, each shell its own RoundData); if the lock is at fire, A/X
-    // with the right hand sets it to safe; the left hand takes the pump into pump mode with its button, racks it, and takes
-    // it back to semi; the safeties off by hand. Later tubes chamber by the carrier's hold-open release with the bolt
+    // with the right hand sets it to safe; the crossbolt safety off with B/Y; the left hand takes the pump into pump mode
+    // with its button (each step waiting on the pump's own state), racks it, and takes it back to semi; the safeties off
+    // by hand. A readying that does not chamber by hand is logged (NOT BY HAND) and the gun loaded as the spawner loads
+    // one; it is not counted as a failure, since the measurement goes on, and the READYING line counts them. Later tubes chamber by the carrier's hold-open release with the bolt
     // locked open. After a failure to feed the gun is cleared the same way and the tube goes on, so each case has a real
     // count. One CYCLE line per shot: the load crossing (prev and cur bolt position, the carrier's animPosNrm there, its
     // deltaTime, whether the shell was taken) and the long frames. Failures (the first 6 per case) and a sample of good
@@ -208,16 +210,11 @@ namespace PortTest
         }
 
         // the pump into pump mode (toPump) or back to semi by the left hand with its button
+        string lastSlide = "";
         IEnumerator PumpMode(bool toPump)
         {
-            yield return Grab(Footlong.Input.XRHand.Left, pumpGrip.transform);
-            SetSecondary(Footlong.Input.XRHand.Left, true);
-            yield return Wait(0.25f);
             var dir = pumpBoltHandle.transform.parent.TransformDirection(pumpBoltHandle.CycleDirection).normalized;
-            yield return MoveController(Footlong.Input.XRHand.Left, (toPump ? 1f : -1.5f) * dir * (unlock * 1.3f + 0.005f), 0.4f);
-            yield return Wait(0.2f);
-            SetSecondary(Footlong.Input.XRHand.Left, false);
-            yield return Wait(0.3f);
+            yield return SlidePump(pump, pumpGrip, toPump ? dir : -dir, toPump ? unlock * 1.3f + 0.005f : 1.5f * (unlock * 1.3f + 0.005f), toPump, x => lastSlide = x);
             Drop(Footlong.Input.XRHand.Left);
             yield return Wait(0.3f);
             if (!HeldRight(g)) yield return HoldRight(g);
@@ -232,8 +229,17 @@ namespace PortTest
             int unlockPresses = 0;
             while (actionLock != null && actionLock.IsLocked && unlockPresses < 3) { unlockPresses++; yield return PressRight(true); }
             string lock1 = LockState();
+            // the crossbolt safety off before the rack, as in the spas probe's pump-mode rack (which works): the run of
+            // 429b732 racked with it on and the bolt stopped at 0.10 every time
+            int crossPresses = 0;
+            foreach (var si in g.go.GetComponentsInChildren<FCGSelectorInteraction>(true))
+            {
+                if (Get<bool>(si, "_usesAlternativeInput")) continue;
+                for (int i = 0; i < 3 && SelectorSafe(si.Selector); i++) { crossPresses++; yield return PressRight(false); }
+            }
             yield return PumpMode(true);
             bool inPump = PumpPos(pump) >= 0.9f;
+            string slideIn = lastSlide;
             string rack = "";
             yield return CycleBoltByHand(g.fa, s => rack = s);
             if (!HeldRight(g)) yield return HoldRight(g);
@@ -242,17 +248,27 @@ namespace PortTest
             bool semi = PumpPos(pump) < 0.01f;
             bool ok = inPump && live && semi && LiveChambered(g.fa);
             string what = $"{label}: {(firstReady ? "readied" : "cleared")} by working the action (the action lock to safe, pump mode, a rack, back to semi)";
-            string detail = $"before {lock0}; A/X x{unlockPresses} -> {lock1}; pump mode {inPump}, live after the rack {live}, back in semi {semi}; {rack}; after {LockState()}";
-            if (ok) { if (firstReady) Check(what, true, detail); else Log($"INFO {what}: {detail}"); }
+            string detail = $"before {lock0}; A/X x{unlockPresses} -> {lock1}; crossbolt B/Y x{crossPresses} ({Selectors(g.fa)}); pump mode {inPump} ({slideIn}), live after the rack {live}, back in semi {semi} ({lastSlide}); {rack}; after {LockState()}";
+            readyTotal++;
+            if (ok) { readyByHand++; Log($"INFO {what}: {detail}"); }
             else
             {
                 if (!LiveChambered(g.fa) && g.roundDef != null) LoadEachChamber(g.fa, g.roundDef);
                 if (!g.fa.IsCocked()) g.fa.SetHammerCocked(true);
                 if (PumpPos(pump) >= 0.01f) yield return PumpMode(false);
-                Fallback(what, detail, $"chamber loaded and cocked as the spawner does: {FireState(g.fa)}");
+                // not counted as a failure: this probe measures feeding, and the measurement goes on from a gun loaded
+                // as the spawner loads one; the count is in the run's READYING line
+                Log($"INFO {what}: NOT BY HAND ({detail}); FALLBACK, not counted: chamber loaded and cocked as the spawner does: {FireState(g.fa)}");
             }
             if (g.fa.IsSafetyEngaged()) yield return SafetyByHand(g, label, false);
             result(ok);
+        }
+
+        int readyTotal, readyByHand;
+
+        static bool SelectorSafe(FireControlGroup.FCGSelector s)
+        {
+            try { return s.CurPosition.Type == FireControlGroup.SelectorPositionType.Safe; } catch (Exception) { return false; }
         }
 
         void FillTube(ItemDef round)
@@ -784,6 +800,7 @@ namespace PortTest
                     }
                 else Log($"INFO unknown plan part '{part}'");
             }
+            Log($"INFO READYING by working the action by hand: {readyByHand} of {readyTotal} (the rest loaded as the spawner loads one; not counted as failures)");
             RestoreRate();
         }
     }

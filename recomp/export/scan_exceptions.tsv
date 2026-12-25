@@ -19,6 +19,7 @@ recomp/tests/test_recomp.py	secret	e6b85e83ef353ea39f3baa6975f63df895863ab7b9c2d
 port/patches/016_Audio_fmod_callbacks.py	vendor-file	1f31043a304db1a50bda900398ea00c6c50272c7a58cad1368402f3d8ace513f	our repair script, named after the FMOD calls it fixes: source text, not a vendor file
 port/patches/066_global_fmod_try_get_event_description.py	vendor-file	02eb190a5d162e3aab39ac1fe68e93f4f92accbdb2a28e1d91d7d177de081728	our repair script named after an FMOD call: source text, not a vendor file
 port/patches/068_Audio_keep_fmod_file_callbacks_alive.py	vendor-file	1baffd29090b65c1a953de320831f36ad782892274205026279b590fe3280635	our repair script named after FMOD callbacks: source text, not a vendor file
+port/patches/723_FmodUsagePanel_UpdateText_columns.py	vendor-file	f1e9b8eec996d414a43d91f7113907e4f38bfb7cbc10caf4d9f24a8e26dec5a0	our repair script named after the game's audio usage panel class: source text, not a vendor file
 port/patches/083_global_fmod_guid_data4.py	vendor-file	7b5f0d7c0ba1c85ca5bc345b93c6d0b47b2473e1d8bbb5ac2b605449a4ae0066	our repair script named after FMOD GUIDs: source text, not a vendor file
 port/patches/318_atmoky_runtime_repairs.py	vendor-file	9ddd2f6b192a13e485287576d016a1f5cb82f0b828b501300e80c7ae998f8712	our repair of the recovered atmoky managed code: source text, not a vendor file
 port/unity_test_kit/Assets/PortTest/Editor/FmodPluginsSetup.cs	vendor-file	b3f3fbf186bc4e0d1351a83e02c8ea0a702d1ef0f19e0394c5fb89eb67cbe84a	our editor script that registers FMOD plugins: source text, not a vendor file
@@ -35,8 +36,8 @@ recomplauncher.json	secret	47839bc5685f3658dc3f44a51eeb40fdc333a5133e7e958269b84
 recomp/release/mods.py	secret	f9f0276038c8713c4c09511c3b04cd6f7bcdda939ee7f98348f4b3cf1ce1c7b6	sha256 pins of the BepInEx release zip and its winhttp.dll (integrity checks of the optional mods download), not keys
 recomp/release/release_pins.json	secret	3c94f4964a0a46ee7d0f3fbfed03780b75bc05853b47c38a35e6875993f3cc8a	sha256 pins of the packages the release zip carries (integrity checks), not keys
 port/unity_test_kit/tools/perf_sampler.py	abs-path	5d48bb59285ff621ab11103cb1ec32ca0b482c08646906483fb61e10b84a4b94	generic tool locations only (the adb install folder and Virtual Desktop's shared log); no user path
-README.md	secret	e3bed27fac956178b60d2d8ee244af3d9a91045e7c98dbcd514d73e693d4b221	the BitTorrent info-hash of the release zip in its magnet link: public by design
-torrents/RETUBED-v0.3.1-Windows-x64.zip.torrent	binary	c5db3e97696671ae2ec5519ad198da327b050546bd6eae5f5fe5500e5a1a1b03	the .torrent of the published release zip (BitTorrent metadata, binary by design)
+README.md	secret	ff4a9225e1c9ef8ed8d0fb9ca988b908d33724f72766d2d4067636ed3a30f4fb	the BitTorrent info-hash of the release zip in its magnet link: public by design
+torrents/RETUBED-v0.3.2-Windows-x64.zip.torrent	binary	d0bafaef4f208182898c4c1028ed11880745c657f2426ef77978f0613e3c80d4	the .torrent of the published release zip (BitTorrent metadata, binary by design)
 docs/media/retubed-facility.webp	oversized	561713153acb2e5d999ed55d4ec8e392d09a234621cffcfc082abae78a2a14ad	a short gameplay clip for the front page (a Facility run), recorded by the project owner
 docs/media/retubed-dynamic.webp	oversized	016e3e371cadefa196441de73571fc6685c66bde298169f5887e40567f526595	a short gameplay clip for the front page (a shooting course with paper targets), recorded by the project owner
 docs/media/retubed-targets.webp	oversized	9035c447070d52772accd6a280978d030a93f9d7e32547beb2ced11583a40928	a short gameplay clip for the front page (paper targets at the indoor range), recorded by the project owner
@@ -44,7 +45,7 @@ docs/media/retubed-more.webp	oversized	242bcb89d883af22cd015b29deaf84bd4e1655a32
 docs/media/retubed-range.webp	oversized	075f84f7f692ffea9ca94725e523201d0c43692bfeabe5ccfb57d111cea5b045	a short gameplay clip for the front page (firing at the sandbox range), recorded by the project owner
 recomp/headset.py	secret	d315ca553ab94e41f724a8bec90770a72bdf91ac2818583beb411b9ae945128d	sha256 of the pre-order pack file of the supported build (an integrity pin, as in convert_content.py), not a key
 recomp/tests/test_gui.py	abs-path	2ced5559b9ec70a1808615be8510f944bf28f6a44e9b78aed64136b5ebfb5da0	the documentation's example unpack folder used as a test value, and a regular expression for a date and time; no real local path
-README.md	abs-path	e3bed27fac956178b60d2d8ee244af3d9a91045e7c98dbcd514d73e693d4b221	the documentation's example unpack folder that the page tells players to unpack into; no real local path
+README.md	abs-path	ff4a9225e1c9ef8ed8d0fb9ca988b908d33724f72766d2d4067636ed3a30f4fb	the documentation's example unpack folder that the page tells players to unpack into; no real local path
 docs/TROUBLESHOOTING.md	abs-path	c2a180d1972f6085f0c8c12d6c458cb7e5df04ece1ae094a1549c295aad918ef	the documentation's example unpack folder; no real local path
 recomp/release/launcher/Retubed.cs	abs-path	af4bbc0f4dd6c4267479e4c13cbddba1101cafa89d6ed45d5a1e9519b6300909	the documentation's example unpack folder in a message to the player; no real local path
 recomp/release/rl_build.py	abs-path	c7b0cbc8367f12f68564e44d17d73ada985bd27dea9f999b1a37b8d0370ac8b2	the documentation's example unpack folder in a message to the player; no real local path

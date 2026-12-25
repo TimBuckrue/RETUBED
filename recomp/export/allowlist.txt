@@ -123,6 +123,8 @@ port/patches/353_ControllerProfiles.cs
 port/patches/550_RecompPaths.cs                # our own helper (#550: user data under RECOMPLAUNCHER_DATA)
 port/patches/573_PortMuzzleLight.cs            # our own helper (#573: the -no-muzzle-flash debug switch)
 port/patches/586_PortCarrierCrossing.cs        # our own helper (#586: the carrier's feed tested at the load crossing)
+port/patches/840_sign_of_zero.v200609.tsv      # decisions per site (file, index, decision): numbers only, from the sweep's evidence script
+port/patches/841_mathf.v200609.tsv             # decisions per site (file, index, function, decision), from the same script
 port/vendor_patches/*.py
 
 # ---------------------------------------------------------------------------------------------------------------------

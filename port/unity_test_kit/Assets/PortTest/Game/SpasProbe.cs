@@ -105,20 +105,16 @@ namespace PortTest
             Check("semi: a second pull fires again", shots >= 1, $"shots {shots}");
 
             // ---- pump mode by the left hand
-            yield return Grab(Footlong.Input.XRHand.Left, pumpGrip.transform);
-            bool leftOnPump = pumpGrip.MainHoldingHand == Left;
-            SetSecondary(Footlong.Input.XRHand.Left, true);
-            yield return Wait(0.25f);
             var dir = boltHandle.transform.parent.TransformDirection(boltHandle.CycleDirection).normalized;
-            yield return MoveController(Footlong.Input.XRHand.Left, dir * (unlock * 1.3f + 0.005f), 0.4f);
-            yield return Wait(0.2f);
-            float during = PumpPos(pump);
-            SetSecondary(Footlong.Input.XRHand.Left, false);
-            yield return Wait(0.3f);
+            string slide = "";
+            yield return SlidePump(pump, pumpGrip, dir, unlock * 1.3f + 0.005f, true, x => slide = x);
+            bool leftOnPump = pumpGrip.MainHoldingHand == Left;
+            float t1 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t1 < 1f && !(barrel.gasPortFactor < 0.01f && boltHandle.enabled)) yield return null;
             float pumpPos = PumpPos(pump);
             bool handOk = pumpPos >= 0.9f && barrel.gasPortFactor < 0.01f && boltHandle.enabled;
             Check("pump mode: the left hand on the pump, B/Y pressed, pump slid back, button let go: pump position 1 or more, gas port closed, bolt handle enabled",
-                  handOk, $"left hand on the pump {leftOnPump}; pump {during:F2} with the button, {pumpPos:F2} after; gas port {barrel.gasPortFactor:F2}; bolt handle enabled {boltHandle.enabled}");
+                  handOk, $"left hand on the pump {leftOnPump}; {slide}; gas port {barrel.gasPortFactor:F2}; bolt handle enabled {boltHandle.enabled}");
             if (!handOk)
             {
                 Drop(Footlong.Input.XRHand.Left);
@@ -155,6 +151,8 @@ namespace PortTest
                 Log($"INFO FALLBACK reloaded and cocked as the game's spawner does, so the next check still runs: {FireState(g.fa)}");
             }
             if (!HeldRight(g)) yield return HoldRight(g);
+            // a rack that does not lift the carrier leaves the action lock where the falling hammer put it (safe)
+            if (g.fa.IsSafetyEngaged()) yield return SafetyByHand(g, "pump fire", false);
             yield return PullTrigger(g.fa, 1.5f, n => shots = n);
             Check("pump fire: a pull after racking fires again", shots >= 1, $"shots {shots}");
 
@@ -194,15 +192,12 @@ namespace PortTest
 
             // ---- back to semi by the hand
             if (!HeldRight(g)) yield return HoldRight(g);
-            yield return Grab(Footlong.Input.XRHand.Left, pumpGrip.transform);
-            SetSecondary(Footlong.Input.XRHand.Left, true);
-            yield return Wait(0.25f);
-            yield return MoveController(Footlong.Input.XRHand.Left, -dir * (unlock * 1.5f + 0.01f), 0.4f);
-            yield return Wait(0.2f);
-            SetSecondary(Footlong.Input.XRHand.Left, false);
-            yield return Wait(0.4f);
+            string slideBack = "";
+            yield return SlidePump(pump, pumpGrip, -dir, unlock * 1.5f + 0.01f, false, x => slideBack = x);
+            float t2 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t2 < 1f && Mathf.Abs(barrel.gasPortFactor - gasStart) >= 0.01f) yield return null;
             Check("back: button, pump forward, button let go: pump at 0 and the gas port open again", PumpPos(pump) < 0.01f && Mathf.Abs(barrel.gasPortFactor - gasStart) < 0.01f,
-                  $"pump {PumpPos(pump):F2}, gas port {barrel.gasPortFactor:F2}, bolt handle enabled {boltHandle.enabled}");
+                  $"{slideBack}; pump {PumpPos(pump):F2}, gas port {barrel.gasPortFactor:F2}, bolt handle enabled {boltHandle.enabled}");
             Drop(Footlong.Input.XRHand.Left);
             yield return Wait(0.3f);
             DropAll();

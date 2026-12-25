@@ -6403,6 +6403,2847 @@
    "said": [
     "586: CyclicBolt - 2 breech loads at the crossing run inside PortCarrierCrossing.Begin / End; MagazineCarrierLifter - the blend kept per step, PortAnimPosAtCrossing, IsWithinChamberableRange tests the crossing"
    ]
+  },
+  "600_EventTracker_sosig_filter.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/EventTracker.cs": -7
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "600: EventTracker.IsEventValid - a found sosig goes on to the IsNot test, as in v200609"
+   ]
+  },
+  "601_FacilityMap3D_construct_in_one_call.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FacilityMap3D.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "601: FacilityMap3D.ConstructMap calls NextFrameAsync without awaiting it (2 sites)"
+   ]
+  },
+  "602_global_ref_locals_before_labels.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Platforms.Meta/Footlong/Platforms/Meta/MetaPlatform.cs": 0,
+    "Footlong/Footlong/BoltCatchInteraction.cs": 0,
+    "Footlong/Footlong/FacilityScoreboard.cs": 0,
+    "Footlong/Footlong/FirearmModules/BreakActionHingePhysical.cs": 0,
+    "Footlong/Footlong/GrabPoint.cs": 0,
+    "Footlong/Footlong/Input.cs": 0,
+    "Footlong/Footlong/Player.cs": 0,
+    "I2.Runtime/I2/Loc/HindiFixer.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "602: ref locals declared after a label moved to their block's start: 16 in 8 files"
+   ]
+  },
+  "603_InVentO_ChangePage_direction.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/InVentO.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "603: InVentO.ChangePage gives direction -1 for an earlier page"
+   ]
+  },
+  "604_MagazinePalming_regrab_index.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/MagazinePalming.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "604: MagazinePalming.Update reads the other palming's index before StopMagPalming"
+   ]
+  },
+  "605_SosigLinkManagerVerticalSlice_despawn.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/SosigLinkManagerVerticalSlice.cs": -8
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "605: SosigLinkManagerVerticalSlice.DespawnCoroutine waits, then destroys the sosig once it is out of sight"
+   ]
+  },
+  "606_SosigLinkVerticalSlice_collision_hit.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/SosigLinkVerticalSlice.cs": -3
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "606: SosigLinkVerticalSlice.OnCollisionEnter passes the normal and the relative velocity"
+   ]
+  },
+  "607_WienRpediaPageView_link_copy.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/VendOS/WienRpedia/WienRpediaPageView.cs": -17
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "607: WienRpediaPageView.UpdateVisibleDefs copies each link whole"
+   ]
+  },
+  "608_GridShifterGraph_closest_point_column.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/GridShifterGraph.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "608: GridShifterGraph.ClosestPointOnEnabledGraphLocal advances the column past disabled edges"
+   ]
+  },
+  "609_MenuDropdownInput_enum_captions.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/MenuDropdownInput.cs": -3
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "609: MenuDropdownInput.Setup names 3 enum values by their own types"
+   ]
+  },
+  "610_SL_Manager_step_button_component.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/SL_Manager.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "610: SL_Manager.SetupStepButtons asks for SL_StepButton"
+   ]
+  },
+  "613_ResolveHitsJob_event_time_depth_shards.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Ballistics/Footlong/Ballistics/ResolveHitsJob.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "613: ResolveHitsJob - event time CurTime minus the remaining step, the seed kept for every hit, shards from the old state"
+   ]
+  },
+  "620_GraphicsSetter_renderScale_as.py": {
+   "rc": 0,
+   "changed": {
+    "Assembly-CSharp/GraphicsSetter.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "620: GraphicsSetter.delayedSetting takes the pipeline asset with as (1 site)"
+   ]
+  },
+  "621_ScenePaletteResources_GetValues_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Assembly-CSharp/Technie/ScenePalette/ScenePaletteResources.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "621: ScenePaletteResources.PopulateLookupMap casts the enum values (1 site)"
+   ]
+  },
+  "622_LinkElement_Try_IsNaN.py": {
+   "rc": 0,
+   "changed": {
+    "BrewedInk.MarkdownSupport/BrewedInk/MarkdownSupport/LinkElement.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "622: LinkElement.Try returns the NaN test of the first width (1 site)"
+   ]
+  },
+  "623_TweenManager_GetSequence_cast.py": {
+   "rc": 0,
+   "changed": {
+    "DOTween/DG/Tweening/Core/TweenManager.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "623: TweenManager.GetSequence casts the pooled sequence right after Pop (1 site)"
+   ]
+  },
+  "624_LinearDecoder_first_waypoint_read.py": {
+   "rc": 0,
+   "changed": {
+    "DOTween/DG/Tweening/Plugins/Core/PathCore/LinearDecoder.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "624: LinearDecoder.SetTimeToLengthTables reads the first waypoint before the count test (3 reads moved)"
+   ]
+  },
+  "625_Path_GetDrawPoints_length_first.py": {
+   "rc": 0,
+   "changed": {
+    "DOTween/DG/Tweening/Plugins/Core/PathCore/Path.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "625: Path.GetDrawPoints reads the waypoint count before the type test (2 lines)"
+   ]
+  },
+  "626_StringPluginExtensions_ScrambleChars_swap.py": {
+   "rc": 0,
+   "changed": {
+    "DOTween/DG/Tweening/Plugins/StringPluginExtensions.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "626: StringPluginExtensions.ScrambleChars swaps with one random index (2 stores)"
+   ]
+  },
+  "627_AILinkedComponent_Get_cast.py": {
+   "rc": 0,
+   "changed": {
+    "FootlongAI/Footlong/AI/AILinkedComponent.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "627: AILinkedComponent.Get<T> casts the component (1 site)"
+   ]
+  },
+  "628_Audio_occlusion_linecast_bank_language.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Audio.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "628: Audio makes one occlusion linecast and dereferences the audio language setting (2 sites)"
+   ]
+  },
+  "629_Challenge_Manager_sweep_p01.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Challenge_Manager.cs": -231
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "629: Challenge_Manager repaired in 5 methods (GetBaySpawnPoint, CompleteChallenge, OnDrawGizmos, EditChallenge, SaveChallenge)"
+   ]
+  },
+  "630_DetachablePlug_PluggedIn_one_tween.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/DetachablePlug.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "630: DetachablePlug.PluggedIn makes one rotate tween (1 read, 2 stores)"
+   ]
+  },
+  "634_SosigBody_nan_pain_and_joint_links.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/AI/SosigBody.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "634: SosigBody - TookDamage logs NaN pain for a NaN value, UpdateJoints reads each link first (2 sites)"
+   ]
+  },
+  "635_SosigBrain_GetMyWeapons_placeholder.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/AI/SosigBrain.cs": -5
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "635: SosigBrain.GetMyWeapons - placeholder arm and its exit-state local removed (1 site)"
+   ]
+  },
+  "636_AIManager_SosigPreload_Release_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/AIManager.cs": -11
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "636: AIManager.SosigPreload.Release - MoveNext rebuilt with its catch and finally (1 method)"
+   ]
+  },
+  "637_ActionLock_Update_bolt_dereference.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/ActionLock.cs": -3
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "637: ActionLock.Update - UpdateCyclic gets the bolt's positions, a null bolt throws (1 site)"
+   ]
+  },
+  "638_ProjectileCbHitSend_impact_effect_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/Ballistics/ProjectileCbHitSend.cs": 6
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "638: ProjectileCbHitSend.Distribute - the default impact effect spawn caught as in the game (1 site)"
+   ]
+  },
+  "639_BreachLoadingFirearm_cock_range_module_read.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/BreachLoadingFirearm.cs": 2
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "639: BreachLoadingFirearm.Update - both cock ranges read their module first (2 sites)"
+   ]
+  },
+  "640_CHIP_RestoreState_cast_first.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/CHIP.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "640: CHIP.RestoreState - the saved state is cast before StoredItems is cleared (1 site)"
+   ]
+  },
+  "641_CampaignItem_delegate_castclass.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/CampaignItem.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "641: CampaignItem - Setup and OnDestroy cast the delegate (2 sites)"
+   ]
+  },
+  "642_ColliderBoundsCache_capsule_segment_max.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/ColliderBoundsCache.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "642: ColliderBoundsCache.CalculateCapsule - Mathf.Max operand order as in the game (1 site)"
+   ]
+  },
+  "643_DailyRun_info_and_results_catches.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/DailyRun.cs": 20
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "643: DailyRun - played read inside GetDailyRunInfo's catch, GetDailyRunResults rebuilt with its two catches (2 methods)"
+   ]
+  },
+  "644_DebugSettings_SendDebugReport_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/DebugSettings.cs": 18
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "644: DebugSettings.SendDebugReport - MoveNext rebuilt with its two catches and both loops' finally (1 method)"
+   ]
+  },
+  "645_EventFilter_GetFilteredPrepositions.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/EventFilter.cs": -272
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "645: EventFilter.GetFilteredPrepositions - rebuilt, every object type returns its list (1 method)"
+   ]
+  },
+  "646_EventTracker_identity_empty_data_and_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/EventTracker.cs": -5
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "646: EventTracker.IsEventValid - empty identity data throws NullReferenceException, catch placeholders removed (2 sites)"
+   ]
+  },
+  "649_Facility_PlayerDied_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/Facility.cs": 7
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "649: Facility.PlayerDied runs OnRunFinished inside try / catch (1 block)"
+   ]
+  },
+  "650_FacilityFreePlayScreen_handler_casts.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FacilityFreePlayScreen.cs": -8
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "650: FacilityFreePlayScreen.Start casts its 3 combined handlers before storing them"
+   ]
+  },
+  "651_FacilityMap3D_UpdateExploration_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FacilityMap3D.cs": 17
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "651: FacilityMap3D.UpdateExploration has its exploration catch and the builder's catch (2 handlers)"
+   ]
+  },
+  "652_FacilityScore_GetBonusScore_weather_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FacilityScore.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "652: FacilityScore.GetBonusScore casts the weather asset before its null test"
+   ]
+  },
+  "653_FacilityScoreboard_loot_catch_campaign_null.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FacilityScoreboard.cs": -5
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "653: FacilityScoreboard: Start shows the loot grid inside try / catch, SetUpCampaignScoreboard throws on a null level (2 sites)"
+   ]
+  },
+  "654_FetchQuest_Start_length_first.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FetchQuest.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "654: FetchQuest.Start takes the objectives length before GetAsset"
+   ]
+  },
+  "655_Barrel_muzzle_handler_casts.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FirearmModules/Barrel.cs": -16
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "655: Barrel casts its 4 combined and removed muzzle handlers before storing them (2 methods)"
+   ]
+  },
+  "656_BreakActionHingePhysical_Init_handler_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FirearmModules/BreakActionHingePhysical.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "656: BreakActionHingePhysical.Init casts the combined barrel handler before storing it"
+   ]
+  },
+  "657_CyclicBolt_round_cast_breech_span.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FirearmModules/CyclicBolt.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "657: CyclicBolt: RestoreState casts the saved round first, UpdateRoundTransform takes the z span on both paths (2 sites)"
+   ]
+  },
+  "658_CyclicBoltHandle_BoltTargetPos_finally.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FirearmModules/CyclicBoltHandle.cs": -5
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "658: CyclicBoltHandle.BoltTargetPos: the finally only disposes, no placeholder left (1 branch, 1 note removed)"
+   ]
+  },
+  "659_FireControlGroup_UpdateCyclic_bolt_pos_first.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FirearmModules/FireControlGroup.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "659: FireControlGroup.UpdateCyclic reads the bolt position before the range test"
+   ]
+  },
+  "660_Hammer_UpdateGrabPoint_remap_span.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FirearmModules/Hammer.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "660: Hammer.UpdateGrabPoint takes both remap spans on both paths (2 sites)"
+   ]
+  },
+  "661_GridStorage_RestoreState_items_reread.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/GridStorage.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "661: GridStorage.RestoreState reads the saved items again after every item"
+   ]
+  },
+  "662_HallwayContents_prop_cache_light_color.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/HallwayContents.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "662: HallwayContents: Prop.GetItem caches in place, SpawnInvisibleLights reads the color first (2 sites)"
+   ]
+  },
+  "666_Haptic_missing_controller_throws.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/Haptic.cs": -3
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "666: Haptic: the Quest impulse branch has no device null test (1), StopHaptics guards only #192's state (1)"
+   ]
+  },
+  "667_FacilityMenuPage_SetLoadout_loadouts_read.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/HubMenu/FacilityMenuPage.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "667: FacilityMenuPage.SetLoadout dereferences the loadouts array first (1)"
+   ]
+  },
+  "668_IMenuLinkableObject_EnumData_values_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/IMenuLinkableObject.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "668: IMenuLinkableObject.EnumData.Init casts the enum values (1)"
+   ]
+  },
+  "669_LevelLayoutUtils_loot_catch_and_null_reads.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/LevelLayoutUtils.cs": 18
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "669: LevelLayoutUtils: Spawn catches and logs (1), EdgesToHallways reads b.id first (1), TryToSpawnItemInContainer reads the entry class first (1)"
+   ]
+  },
+  "670_LinkedObjectMenuField_BaseZero_slider_delegate_casts.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/LinkedObjectMenuField_BaseZero.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "670: LinkedObjectMenuField_BaseZero casts the slider delegates (6)"
+   ]
+  },
+  "671_MagazineCarrierLifter_RestoreState_cast_first.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/MagazineCarrierLifter.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "671: MagazineCarrierLifter.RestoreState casts each round asset before its null test (1)"
+   ]
+  },
+  "672_MagazinePalming_delegate_casts_hand_read.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/MagazinePalming.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "672: MagazinePalming casts the compound body delegates (6), reads the hand before the handedness test (1)"
+   ]
+  },
+  "673_Math_GetTrajectoryWithAngle_nan_fallback.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/Math.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "673: Math.GetTrajectoryWithAngle falls back when either term is NaN (1)"
+   ]
+  },
+  "674_MeleeBlade_ChangeCutToSlice_joint_as.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/MeleeBlade.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "674: MeleeBlade.ChangeCutToSlice takes the joint with a type test (4 casts removed)"
+   ]
+  },
+  "675_MenuToggleableVisuals_OnValidate_state_default.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/MenuToggleableVisuals.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "675: MenuToggleableVisuals.ToggleableObject.OnValidate fills new states with State.Default (1)"
+   ]
+  },
+  "680_OnlineServices_BeginAuth_exception_handling.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/OnlineServices.cs": 79
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "680: OnlineServices.BeginAuth (authentication catch in 4 pieces, profile update catch in 4 pieces, outer catch)"
+   ]
+  },
+  "681_OpticAnimatedComponent_delegate_casts.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/OpticAnimatedComponent.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "681: OpticAnimatedComponent.Awake and OnDestroy cast 10 delegate results before storing them"
+   ]
+  },
+  "682_OverlappingGrabPoint_delegate_casts.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/OverlappingGrabPoint.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "682: OverlappingGrabPoint.Start casts 2 delegate results before storing them"
+   ]
+  },
+  "683_GridLevelGenerator_async_exception_handling.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/GridLevelGenerator.cs": 94
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "683: GridLevelGenerator (Load catch and finally, GenerateAsync 3 inner catches, RealizeHallChunks and UpdateRuntimeLighting catches)"
+   ]
+  },
+  "684_LevelLayoutCreator_grid_gizmos.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/LevelLayoutCreator.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "684: LevelLayoutCreator.DrawLevelGridGizmos (hallway row, room box depth, note removed)"
+   ]
+  },
+  "685_LevelLayoutCreatorBigRandom_PreBake_layer_check.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/LevelLayoutCreatorBigRandom.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "685: LevelLayoutCreatorBigRandom.PreBakeHallLighting reads the first layer before the hall assets"
+   ]
+  },
+  "686_LevelLayoutCreatorBitmap_PostGenerate_layer_check.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/LevelLayoutCreatorBitmap.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "686: LevelLayoutCreatorBitmap.PostGenerateLevel reads the first layer before the hall contents"
+   ]
+  },
+  "687_LevelLayoutCreatorHabs_hall_noise_foreach_finally.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/LevelLayoutCreatorHabs.cs": 6
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "687: LevelLayoutCreatorHabs.CreateLevelLayout disposes the hall noise enumerator in a finally"
+   ]
+  },
+  "690_LevelLayoutCreatorLinear2Layer_PreBakeHallLighting_layer_check.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/LevelLayoutCreatorLinear2Layer.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "690: LevelLayoutCreatorLinear2Layer.PreBakeHallLighting reads layer 0 first (1 line)"
+   ]
+  },
+  "691_LevelLayoutCreatorLoop_PreBakeHallLighting_layer_check.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/LevelLayoutCreatorLoop.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "691: LevelLayoutCreatorLoop.PreBakeHallLighting reads layer 0 first (1 line)"
+   ]
+  },
+  "692_LevelLayoutCreatorSimpleBranch_PreBakeHallLighting_layer_check.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/LevelLayoutCreatorSimpleBranch.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "692: LevelLayoutCreatorSimpleBranch.PreBakeHallLighting reads layer 0 first (1 line)"
+   ]
+  },
+  "693_LevelLayoutCreatorSimpleLinear_PreBakeHallLighting_layer_check.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/LevelLayoutCreatorSimpleLinear.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "693: LevelLayoutCreatorSimpleLinear.PreBakeHallLighting reads layer 0 first (1 line)"
+   ]
+  },
+  "694_LootPoint_SpawnLootAsync_catch_and_size_order.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/LootPoint.cs": 3
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "694: LootPoint.SpawnLootAsync has its catch, TryPackLoot compares with CompareTo (2 sites)"
+   ]
+  },
+  "695_RoomProfile_Entrance_coord_and_hole_vertices.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/RoomProfile.cs": 2
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "695: RoomProfile.Entrance: GetCoordOutsideEntrance returns the sum, CalculateHoleTriangles reads each corner once (2 sites)"
+   ]
+  },
+  "696_PROccludable_event_casts_and_renderer_filter.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PROcclusion/PROccludable.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "696: PROccludable: event casts and renderer filter as the machine code (3 sites)"
+   ]
+  },
+  "697_PhysicsUtility_MomentOfInertia_rethrow.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PhysicsUtility.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "697: PhysicsUtility.MomentOfInertia rethrows with the stack trace kept (1 site)"
+   ]
+  },
+  "698_Platform_InitializePlatform_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/Platform.cs": 13
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "698: Platform.InitializePlatform has its catch and the builder catch (MoveNext rebuilt)"
+   ]
+  },
+  "699_Player_detected_volatile_and_iterator_rethrows.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/Player.cs": 2
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "699: Player: _detected volatile, two iterator rethrows keep the stack trace (3 sites)"
+   ]
+  },
+  "700_PlayerRadiationReceiver_slots_finally_placeholder.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PlayerRadiationReceiver.cs": -5
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "700: PlayerRadiationReceiver.UpdateRadiationIntensity: placeholder else and its note removed"
+   ]
+  },
+  "701_Pocket_RestoreState_cast_first.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/Pocket.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "701: Pocket.RestoreState casts the state right after the null test (2 lines)"
+   ]
+  },
+  "702_FacilitySosig_GrindAndReplace_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/ProcGen/FacilitySosig.cs": 4
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "702: FacilitySosig.GrindAndReplace has its catch and the builder catch"
+   ]
+  },
+  "705_QDMuzzleInteraction_restore_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/QDMuzzleInteraction.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "705: QDMuzzleInteraction.RestoreState casts first (1 site), Awake casts the combined OnShot (1 site)"
+   ]
+  },
+  "706_RevolverEjectorTrigger_player_hand.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/RevolverEjectorTrigger.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "706: RevolverEjectorTrigger.OnTriggerEnter dereferences the player (1 site)"
+   ]
+  },
+  "707_Scanr_bootup_frame_and_rethrow.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/Scanr.cs": -4
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "707: Scanr.UpdateDisplay reads the boot-up frame on both paths (1 site), UpdateVFX rethrows (1 site)"
+   ]
+  },
+  "708_SecuritySystem_responder_compare.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/SecuritySystem.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "708: SecuritySystem responder comparer uses Single.CompareTo (1 site)"
+   ]
+  },
+  "709_SelfLoadingFirearmChamberIndicator_bolt_read.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/SelfLoadingFirearmChamberIndicator.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "709: SelfLoadingFirearmChamberIndicator.Update reads the bolt position before the range test (1 site)"
+   ]
+  },
+  "710_ExternalReferenceKeyedDictionaryConverter_casts.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/Serialization/ExternalReferenceKeyedDictionaryConverter.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "710: ExternalReferenceKeyedDictionaryConverter: 3 casts, Current read once per entry (1 site)"
+   ]
+  },
+  "711_ObjectSerialization_restore_errors.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/Serialization/ObjectSerialization.cs": 17
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "711: ObjectSerialization: RestoreObjects lookup and profile read (2 sites), try/catch in RestoreObjectsAsync and RestoreScene (2)"
+   ]
+  },
+  "712_SavedPlayerState_GetEquippedItems_dead_placeholder.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/Serialization/SavedPlayerState.cs": -7
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "712: SavedPlayerState.GetEquippedItems MoveNext: dead placeholder, its local, and the note removed (1 site)"
+   ]
+  },
+  "713_ShootYourWayOut_TargetHit_one_tween.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/ShootYourWayOut.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "713: ShootYourWayOut.TargetHit keeps one right door tween (1 read, 2 stores)"
+   ]
+  },
+  "714_SosigGun_TryToFire_bounds_throw.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/SosigGun.cs": -7
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "714: SosigGun.TryToFire bounds-failure label throws IndexOutOfRangeException (1 site, note removed)"
+   ]
+  },
+  "715_SosigHands_Init_damage_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/SosigHands.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "715: SosigHands.Init casts the combined onTakeDamage (1 site)"
+   ]
+  },
+  "716_SosigSkeleton_CalculateBounds_rethrow.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/SosigSkeleton.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "716: SosigSkeleton.CalculateBounds ends the sample and rethrows in its handler (1 site)"
+   ]
+  },
+  "720_SosigVerticalSlice_aim_blend_lerp.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/SosigVerticalSlice.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "720: SosigVerticalSlice.Update blends the aiming hand with Quaternion.Lerp (1 site)"
+   ]
+  },
+  "721_StartupLoadingScreen_LoadingSequence_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/StartupLoadingScreen.cs": 7
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "721: StartupLoadingScreen.LoadingSequence catches and logs a failed boot (1 handler)"
+   ]
+  },
+  "722_StickyShoe_RipOutOfHand_holding_hands.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/StickyShoe.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "722: StickyShoe.RipOutOfHand reads Interactable.holdingHands again (1 line)"
+   ]
+  },
+  "723_FmodUsagePanel_UpdateText_columns.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/TempScripts/FmodUsagePanel.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "723: FmodUsagePanel.UpdateText formats its 3 usage columns on this (note removed)"
+   ]
+  },
+  "724_RenderDebugToggler_PrintDebugData_row_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/TempScripts/RenderDebugToggler.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "724: RenderDebugToggler.PrintDebugData casts each table child before its hidden test (2 lines)"
+   ]
+  },
+  "725_SoundTester_cctor_castclass.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/TempScripts/SoundTester.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "725: SoundTester..cctor casts the enum values array (1 site)"
+   ]
+  },
+  "726_Extensions_cctor_casts_and_spawner_check.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/VendOS/Extensions.cs": 4
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "726: Extensions..cctor casts 5 enum arrays; GetMetadata checks the spawner def before its return (1 site)"
+   ]
+  },
+  "727_ItemSpawner_InitializeProvider_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/VendOS/ItemSpawner/ItemSpawner.cs": 16
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "727: ItemSpawner.InitializeProvider has its 2 handlers (LogError, SetException)"
+   ]
+  },
+  "728_VaultSceneSavePanel_ScanLoadout_object_count.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/VendOS/ItemSpawner/VaultSceneSavePanel.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "728: VaultSceneSavePanel.ScanLoadout prints the object count from the list (1 site)"
+   ]
+  },
+  "729_RecyclrCapacityPanel_UpdateCurrencyValues_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/VendOS/RecyclR/RecyclrCapacityPanel.cs": 16
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "729: RecyclrCapacityPanel.UpdateCurrencyValues has its 2 handlers (OperationCanceledException, SetException)"
+   ]
+  },
+  "730_WienRpedia_ApplyState_tag_view_initialize.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/VendOS/WienRpedia/WienRpedia.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "730: WienRpedia.ApplyState calls _tagView.Initialize() (1 line)"
+   ]
+  },
+  "731_VfxManager_Start_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/VfxManager.cs": 11
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "731: VfxManager.Start has the builder's catch (SetException)"
+   ]
+  },
+  "732_WearableMenuSlot_def_check_and_menu_read.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/WearableMenuSlot.cs": 7
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "732: WearableMenuSlot.UpdateVisuals checks the stored def (1 site); Clicked reads menu after RemoveFromSlot (1 site)"
+   ]
+  },
+  "733_WeenieMeathack_Update_enable_step_nan.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/WeenieMeathack.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "733: WeenieMeathack.Update takes the machine code's arms for NaN (2 compares)"
+   ]
+  },
+  "734_WorkOrderButton_SetupButton_display_read.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/WorkOrderButton.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "734: WorkOrderButton.SetupButton reads the selected work order before the condition (1 site)"
+   ]
+  },
+  "741_WorkOrderDataSource_ReturnObject_cleanup.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/WorkOrders/WorkOrderDataSource.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "741: WorkOrderDataSource.ReturnObject cleans up the found item (1 site)"
+   ]
+  },
+  "742_WristMenuNotificationPanel_HandleActivitiesChanged_finally.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/WristMenuNotificationPanel.cs": -20
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "742: WristMenuNotificationPanel.HandleActivitiesChanged disposes the second enumerator in a finally (1 method)"
+   ]
+  },
+  "743_WristMenuStatusEffectIcon_Setup_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/WristMenuStatusEffectIcon.cs": 15
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "743: WristMenuStatusEffectIcon.Setup runs its body in the try / catch and the builder's catch (1 method)"
+   ]
+  },
+  "744_GridShifterGraph_row_and_column_steps.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/GridShifterGraph.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "744: GridShifterGraph advances the index on every path (3 sites)"
+   ]
+  },
+  "745_BezierQuadratic_GetSecondDerivativeVec_t.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/BezierQuadratic.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "745: BezierQuadratic.GetSecondDerivativeVec passes t (1 site)"
+   ]
+  },
+  "746_ConstrainedDelaunaySloan_AddConstraints_edges_read.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/ConstrainedDelaunaySloan.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "746: ConstrainedDelaunaySloan.AddConstraints reads the edges before the count test (1 site)"
+   ]
+  },
+  "747_CutMeshWithPlane_triangle_corners.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/CutMeshWithPlane.cs": -14
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "747: CutMeshWithPlane passes the real corners (12 arguments in CutMesh, 2 in FillHoles; 14 never-set locals removed)"
+   ]
+  },
+  "748_EarClippingHoleMethods_FindReflectVertices_step.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/EarClippingHoleMethods.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "748: EarClippingHoleMethods.FindReflectVertices advances the index on both paths (1 site)"
+   ]
+  },
+  "749_HalfEdgeFace3_GetEdges_next_read.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/HalfEdgeFace3.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "749: HalfEdgeFace3.GetEdges reads the next edge before the counter test (1 site)"
+   ]
+  },
+  "750_HalfEdgeHelpMethods_early_vertex_reads.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/HalfEdgeHelpMethods.cs": 3
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "750: HalfEdgeHelpMethods reads the three vertices where the machine code checks them (3 sites)"
+   ]
+  },
+  "751_MarchingSquares_GenerateMesh_square_read.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/MarchingSquares.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "751: MarchingSquares.GenerateMesh reads each square from the grid (1 read, 2 uses)"
+   ]
+  },
+  "752_SquareGrid_ctor_arrays.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/Marching_Squares/SquareGrid.cs": -63
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "752: SquareGrid builds its control node and square grids (1 constructor)"
+   ]
+  },
+  "753_Shapes_Arrow_head_triangle.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/MeshAlgorithms/Shapes.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "753: Shapes.Arrow adds the head triangle (1 site)"
+   ]
+  },
+  "754_MeshSimplification_QEM_start_quadric_and_nan.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/MeshSimplification_QEM.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "754: MeshSimplification_QEM passes the start quadric and tests z for NaN (2 sites)"
+   ]
+  },
+  "758_MyQuaternion_rotated_vectors.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/MyQuaternion.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "758: MyQuaternion returns the rotated vector in 5 members (Forward, Right, Up, two RotateVector)"
+   ]
+  },
+  "759_OrientedPlane3_position_normal.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/OrientedPlane3.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "759: OrientedPlane3.Position and Normal return the transform's vectors (2 getters)"
+   ]
+  },
+  "760_RemoveUnwantedTriangles_opposite_edges.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/RemoveUnwantedTriangles.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "760: RemoveFlatTetrahedrons links the new triangle through the mesh data (3 calls)"
+   ]
+  },
+  "761_SutherlandHodgmanModified_clip_adds.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/SutherlandHodgmanModified.cs": -58
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "761: ClipPolygonInverted adds with List.Add in all four edge cases"
+   ]
+  },
+  "762_TransformBetweenDataStructures_triangle_indices.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/_TransformBetweenDataStructures.cs": -31
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "762: Triangle3ToMesh adds the three indices with List.Add (1 block)"
+   ]
+  },
+  "763_KinematicCharacterMotor_velocity_nan_z.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/KinematicCharacterController/KinematicCharacterMotor.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "763: UpdatePhase1 resets a velocity whose z is NaN (2 tests)"
+   ]
+  },
+  "764_MeshCutter_Box_Contains_inverse_row.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/MeshCutter.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "764: Box.Contains reads m30 and m31 from the inverse matrix (2 reads moved)"
+   ]
+  },
+  "765_PlayerHitVFXController_timer_after_null_check.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/PlayerHitVFXController.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "765: HandlePlayerHit resets animTimer after the vignette store (1 line moved)"
+   ]
+  },
+  "766_ReflectorProbe_ClearOvertime_mirror.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Reflector/ReflectorProbe.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "766: ClearOvertime makes the mirror texture active on its second step (1 line)"
+   ]
+  },
+  "767_SL_Category_subcategory_length_first.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/SL_Category.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "767: UpdateLessonButtons reads the sub-category length before the header flag (1 argument)"
+   ]
+  },
+  "768_SL_Lesson_condition_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/SL_Lesson.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "768: LessonScript casts the step's update condition to ICondition (1 site)"
+   ]
+  },
+  "769_SL_StepButton_LoadStep_parent_call.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/SL_StepButton.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "769: SL_StepButton.LoadStep calls the parent lesson (1 method)"
+   ]
+  },
+  "772_BackwardRayJob_cast_sample_finally.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Ballistics/Footlong/Ballistics/BackwardRayJob.cs": 4
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "772: BackwardRayJob.Execute ends the cast sample in a finally (1 try/finally, 100 lines covered)"
+   ]
+  },
+  "773_BallisticFreezeSystem_OnUpdate_finally.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Ballistics/Footlong/Ballistics/BallisticFreezeSystem.cs": 24
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "773: BallisticFreezeSystem.OnUpdate disposes its two lists and two query enumerators in finally blocks (4 try/finally)"
+   ]
+  },
+  "774_ProjectileEvent_InsideCollider_unchecked.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Ballistics/Footlong/Ballistics/ProjectileEvent.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "774: ProjectileEvent.InsideCollider returns the object unchecked (1 site)"
+   ]
+  },
+  "775_ProjectileMaterialStack_Collider_unchecked.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Ballistics/Footlong/Ballistics/ProjectileMaterialStack.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "775: ProjectileMaterialStack.Collider returns the object unchecked (1 site)"
+   ]
+  },
+  "776_RaycastHitComparer_CompareTo.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Ballistics/Footlong/Ballistics/RaycastHitComparer.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "776: RaycastHitComparer.Compare returns float.CompareTo of the rounded distances (1 site)"
+   ]
+  },
+  "777_ItemDb_RegenerateDb_finally.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Content.Definitions/Footlong/Content/ItemDb.cs": -32
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "777: ItemDb.RegenerateDb runs its two loops as try/finally (36 and 10 loop lines, the time log after them)"
+   ]
+  },
+  "778_PackedFile_header_length.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Content.System/Footlong/Content/PackedFile.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "778: PackedFile reads the fifth header byte before the signature test (TryGetFileEntries, GetFileEntries)"
+   ]
+  },
+  "779_MetaPlatform_placeholders.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Platforms.Meta/Footlong/Platforms/Meta/MetaPlatform.cs": -45
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "779: MetaPlatform placeholders replaced (29 sites in BeginInstallDlc, InitializeAsync, ThreadWorker, GetOVRHandTracking)"
+   ]
+  },
+  "780_ScoreSync_PrimeInternalAsync_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Platforms.Meta/ScoreSync.cs": 15
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "780: ScoreSync.PrimeInternalAsync logs a failed prime and faults the task through the builder (2 try/catch)"
+   ]
+  },
+  "783_EndUpdates_enumerator_Current.py": {
+   "rc": 0,
+   "changed": {
+    "FootlongAI/Footlong/AI/EndUpdates.cs": -2
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "783: EndUpdates enumerators: 2 Current getters return the resolved chunk element"
+   ]
+  },
+  "784_SensorCortex_UpdateDatabase_forgotten_finally.py": {
+   "rc": 0,
+   "changed": {
+    "FootlongAI/Footlong/AI/SensorCortex.cs": 6
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "784: SensorCortex.UpdateDatabase disposes forgotten in a finally (1 try, 1 Dispose moved)"
+   ]
+  },
+  "785_UpdateSensorsSystem_child_pick_state.py": {
+   "rc": 0,
+   "changed": {
+    "FootlongAI/Footlong/AI/UpdateSensorsSystem.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "785: UpdateSensorsSystem child pick takes the index from the state before the step (1 site)"
+   ]
+  },
+  "786_Example_LocalizedString_Start_placeholder.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/Example_LocalizedString.cs": -2
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "786: Example_LocalizedString.Start: 1 placeholder and its note removed"
+   ]
+  },
+  "787_GoogleLanguages_GetPluralType_rule8.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/GoogleLanguages.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "787: GoogleLanguages.GetPluralType rule 8 sets num before IL_044d (1 line)"
+   ]
+  },
+  "788_GoogleTranslation_GetQueryResult_length_test.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/GoogleTranslation.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "788: GoogleTranslation.GetQueryResult: 1 placeholder test replaced, note removed"
+   ]
+  },
+  "789_I2BasePersistentStorage_resolved_file_name.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/I2BasePersistentStorage.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "789: I2BasePersistentStorage: 4 methods keep and log the resolved name (LoadFile, SaveFile, HasFile, DeleteFile)"
+   ]
+  },
+  "790_LanguageSourceData_import_unload_owner.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/LanguageSourceData.cs": -10
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "790: LanguageSourceData: row cell 1, header cell 1, return 1, count order 1, unload finally 1, owner as 2"
+   ]
+  },
+  "791_LocalizationManager_FindObjectsOfTypeAll_casts.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/LocalizationManager.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "791: LocalizationManager: 2 FindObjectsOfTypeAll results cast"
+   ]
+  },
+  "792_RTLFixerTool_RemoveTashkeel_shadda_index.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/RTLFixerTool.cs": 3
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "792: RTLFixerTool.RemoveTashkeel: 3 shadda jumps use the tested index"
+   ]
+  },
+  "796_JSONArray_iterator_fault_handlers.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/SimpleJSON/JSONArray.cs": -2
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "796: JSONArray 2 iterator fault handler(s) run Dispose before the rethrow"
+   ]
+  },
+  "797_JSONClass_iterator_fault_handlers.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/SimpleJSON/JSONClass.cs": -2
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "797: JSONClass 2 iterator fault handler(s) run Dispose before the rethrow"
+   ]
+  },
+  "798_JSONNode_DeepChilds_fault_handler.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/SimpleJSON/JSONNode.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "798: JSONNode DeepChilds fault handler runs Dispose before the rethrow (1 site, 1 note removed)"
+   ]
+  },
+  "799_StringObfucator_password_length_first.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/StringObfucator.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "799: StringObfucator.XoREncode reads the password length before the empty-input test (1 site)"
+   ]
+  },
+  "800_ColumnGroupAttribute_cast_once_first.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.OdinInspector.Attributes/Sirenix/OdinInspector/ColumnGroupAttribute.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "800: ColumnGroupAttribute.CombineValuesWith casts the other attribute once at entry (2 sites)"
+   ]
+  },
+  "801_ColumnSize_ToString_base.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.OdinInspector.Attributes/Sirenix/OdinInspector/ColumnSize.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "801: ColumnSize.ToString calls base.ToString for an unknown column type (1 site)"
+   ]
+  },
+  "802_ResponsiveButtonGroupAttribute_null_test.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.OdinInspector.Attributes/Sirenix/OdinInspector/ResponsiveButtonGroupAttribute.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "802: ResponsiveButtonGroupAttribute.CombineValuesWith tests the parameter for null (1 site)"
+   ]
+  },
+  "803_ArchitectureInfo_platform_bit.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/ArchitectureInfo.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "803: ArchitectureInfo.SetRuntimePlatform shifts the platform bit for platforms up to 19 (1 site)"
+   ]
+  },
+  "804_ArrayFormatterLocator_cast_and_rethrow.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/ArrayFormatterLocator.cs": -2
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "804: ArrayFormatterLocator.TryGetFormatter 3 casts and 3 rethrows inside their catch"
+   ]
+  },
+  "805_ColorBlockFormatterLocator_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/ColorBlockFormatterLocator.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "805: ColorBlockFormatterLocator.TryGetFormatter casts the created formatter (1 site)"
+   ]
+  },
+  "806_DebugContext_volatile_fields.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/DebugContext.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "806: DebugContext 3 fields volatile"
+   ]
+  },
+  "807_DelegateFormatterLocator_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/DelegateFormatterLocator.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "807: DelegateFormatterLocator.TryGetFormatter casts the created formatter (1 site)"
+   ]
+  },
+  "810_FormatterLocator_GetFormatterInstance_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/FormatterLocator.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "810: FormatterLocator.GetFormatterInstance casts the created formatter (1 site)"
+   ]
+  },
+  "811_GenericCollectionFormatterLocator_TryGetFormatter_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/GenericCollectionFormatterLocator.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "811: GenericCollectionFormatterLocator.TryGetFormatter casts the created formatter (1 site)"
+   ]
+  },
+  "812_ISerializableFormatterLocator_TryGetFormatter_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/ISerializableFormatterLocator.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "812: ISerializableFormatterLocator.TryGetFormatter casts the created formatter (1 site)"
+   ]
+  },
+  "813_KeyframeFormatter_cctor_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/KeyframeFormatter.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "813: KeyframeFormatter static constructor casts the emitted formatter (1 site)"
+   ]
+  },
+  "814_SelfFormatterLocator_TryGetFormatter_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/SelfFormatterLocator.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "814: SelfFormatterLocator.TryGetFormatter casts the created formatter (1 site)"
+   ]
+  },
+  "815_UnitySerializationUtility_prefab_data_and_finally.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/UnitySerializationUtility.cs": -32
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "815: UnitySerializationUtility.DeserializeUnityObject tests the prefab data after the copy (1 site) and ends the byte path's three regions with finally (3 sites)"
+   ]
+  },
+  "816_TypeExtensions_nan_comparers_and_cast_finally.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/Utilities/TypeExtensions.cs": -11
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "816: TypeExtensions compares two NaN values equal (2 sites) and GetCastMethod disposes its second loop in a finally (1 site)"
+   ]
+  },
+  "817_WeakColorBlockFormatter_Serialize_one_read.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/WeakColorBlockFormatter.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "817: WeakColorBlockFormatter.SerializeImplementation reads each color once (4 sites)"
+   ]
+  },
+  "818_WeakGenericCollectionFormatter_Serialize_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/WeakGenericCollectionFormatter.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "818: WeakGenericCollectionFormatter.SerializeImplementation casts the value (1 site)"
+   ]
+  },
+  "819_WeakListFormatter_Deserialize_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/WeakListFormatter.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "819: WeakListFormatter.DeserializeImplementation casts the created list (1 site)"
+   ]
+  },
+  "820_WeakQueueFormatter_Deserialize_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/WeakQueueFormatter.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "820: WeakQueueFormatter.DeserializeImplementation casts the value to ICollection (1 site)"
+   ]
+  },
+  "821_WeakSelfFormatterFormatter_casts.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/WeakSelfFormatterFormatter.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "821: WeakSelfFormatterFormatter casts the value to ISelfFormatter (2 sites)"
+   ]
+  },
+  "822_WeakSerializableFormatter_constructor_lambda_cast.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization/Sirenix/Serialization/WeakSerializableFormatter.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "822: WeakSerializableFormatter constructor lambda casts the uninitialized object (1 site)"
+   ]
+  },
+  "825_DefaultLoggers_volatile_unityLogger.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization.Config/Sirenix/Serialization/DefaultLoggers.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "825: DefaultLoggers.unityLogger is volatile (1 declaration)"
+   ]
+  },
+  "826_GlobalSerializationConfig_box_padding.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Serialization.Config/Sirenix/Serialization/GlobalSerializationConfig.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "826: GlobalSerializationConfig.OnInspectorGUI assigns the box padding (1 line)"
+   ]
+  },
+  "827_DeepReflection_array_step_as.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Utilities/Sirenix/Utilities/DeepReflection.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "827: DeepReflection SlowGetMemberValue / SlowSetMemberValue use as Array (2 sites)"
+   ]
+  },
+  "828_TypeExtensions_nan_comparers_cast_finally.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Utilities/Sirenix/Utilities/TypeExtensions.cs": -56
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "828: TypeExtensions Float/DoubleEqualityComparer treat two NaNs as equal (2), GetCastMethod second loop in a try/finally (1)"
+   ]
+  },
+  "829_QuickHull3D_setPoints_index_after_point.py": {
+   "rc": 0,
+   "changed": {
+    "TechniePhysicsCreator/Technie/PhysicsCreator/QHull/QuickHull3D.cs": -9
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "829: QuickHull3D.setPoints stores the index after the point (2 overloads)"
+   ]
+  },
+  "830_RigidColliderCreator_UpdateCollider_as.py": {
+   "rc": 0,
+   "changed": {
+    "TechniePhysicsCreator/Technie/PhysicsCreator/RigidColliderCreator.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "830: RigidColliderCreator.UpdateCollider uses as for the found collider (11 sites on 11 lines)"
+   ]
+  },
+  "831_SphereUtils_ExactSphere4_recovered.py": {
+   "rc": 0,
+   "changed": {
+    "TechniePhysicsCreator/Technie/PhysicsCreator/SphereUtils.cs": -77
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "831: SphereUtils.ExactSphere4 computed from the machine code (body of 61 lines, no placeholder left)"
+   ]
+  },
+  "832_Utils_CreateSkewableTRS_parent_matrix.py": {
+   "rc": 0,
+   "changed": {
+    "TechniePhysicsCreator/Technie/PhysicsCreator/Utils.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "832: Utils.CreateSkewableTRS multiplies the parent matrix (1 product, 1 unused declaration removed)"
+   ]
+  },
+  "840_global_sign_of_zero.py": {
+   "rc": 0,
+   "changed": {
+    "DOTween/DG/Tweening/Core/DOTweenUtils.cs": 0,
+    "DOTween/DG/Tweening/Core/Easing/EaseManager.cs": 0,
+    "DOTween/DG/Tweening/Core/Easing/Flash.cs": 0,
+    "DOTween/DG/Tweening/DOTween.cs": 0,
+    "DOTween/DG/Tweening/Plugins/DoublePlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/FloatPlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/IntPlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/LongPlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/QuaternionPlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/RectOffsetPlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/StringPlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/UintPlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/UlongPlugin.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/BackwardRayJob.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/Dynamics.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/McDrag.cs": 0,
+    "Footlong.Content.Definitions/Footlong/Content/Extensions.cs": 0,
+    "Footlong/DetachablePlug.cs": 0,
+    "Footlong/Footlong/AI/SosigBehavior.cs": 0,
+    "Footlong/Footlong/AI/SosigBehaviorCombat.cs": 0,
+    "Footlong/Footlong/AI/SosigBody.cs": 0,
+    "Footlong/Footlong/AI/SosigBrain.cs": 0,
+    "Footlong/Footlong/AI/SosigLink.cs": 0,
+    "Footlong/Footlong/AI/SosigLocomotor.cs": 0,
+    "Footlong/Footlong/ARStockFrictionLock.cs": 0,
+    "Footlong/Footlong/ActionLockInteraction.cs": 0,
+    "Footlong/Footlong/AdjustableGasSystem.cs": 0,
+    "Footlong/Footlong/AerodynamicSimple.cs": 0,
+    "Footlong/Footlong/Attachment.cs": 0,
+    "Footlong/Footlong/AttachmentMount.cs": 0,
+    "Footlong/Footlong/AxisUtils.cs": 0,
+    "Footlong/Footlong/BackgroundFader.cs": 0,
+    "Footlong/Footlong/BackpackCarryWeightDisplay.cs": 0,
+    "Footlong/Footlong/BackpackWorldLockedDisplay.cs": 0,
+    "Footlong/Footlong/Ballistics/ProjectileCbImpact.cs": 0,
+    "Footlong/Footlong/BoltActionFirearm.cs": 0,
+    "Footlong/Footlong/BoltCatchInteraction.cs": 0,
+    "Footlong/Footlong/BoxGridRenderer.cs": 0,
+    "Footlong/Footlong/BreachLoadingFirearm.cs": 0,
+    "Footlong/Footlong/CoinSlot.cs": 0,
+    "Footlong/Footlong/ConfigurableRespawningBullseye.cs": 0,
+    "Footlong/Footlong/ContainerHingedLid.cs": 0,
+    "Footlong/Footlong/DoorSlidingPhysical.cs": 0,
+    "Footlong/Footlong/EditorScreenshotTool.cs": 0,
+    "Footlong/Footlong/EditorScreenshotViewfinder.cs": 0,
+    "Footlong/Footlong/FDebug.cs": 0,
+    "Footlong/Footlong/FacilityMap3D.cs": 0,
+    "Footlong/Footlong/FacilityScoreboard.cs": 0,
+    "Footlong/Footlong/FirearmAiming.cs": 0,
+    "Footlong/Footlong/FirearmBase.cs": 0,
+    "Footlong/Footlong/FirearmModules/BoltAction.cs": 0,
+    "Footlong/Footlong/FirearmModules/BoltCatch.cs": 0,
+    "Footlong/Footlong/FirearmModules/BreakActionHingePhysical.cs": 0,
+    "Footlong/Footlong/FirearmModules/Chamber.cs": 0,
+    "Footlong/Footlong/FirearmModules/CyclicBolt.cs": 0,
+    "Footlong/Footlong/FirearmModules/CyclicBoltHandle.cs": 0,
+    "Footlong/Footlong/FirearmModules/DerringerLinearBarrel.cs": 0,
+    "Footlong/Footlong/FirearmModules/FallingBlock.cs": 0,
+    "Footlong/Footlong/FirearmModules/FireControlGroup.cs": 0,
+    "Footlong/Footlong/FirearmModules/Hammer.cs": 0,
+    "Footlong/Footlong/FirearmModules/RollingBlock.cs": 0,
+    "Footlong/Footlong/FirearmModules/RotatingHammer.cs": 0,
+    "Footlong/Footlong/FirearmModules/SelectorSwitch.cs": 0,
+    "Footlong/Footlong/FirearmStock.cs": 0,
+    "Footlong/Footlong/FogManager.cs": 0,
+    "Footlong/Footlong/FoldingSight.cs": 0,
+    "Footlong/Footlong/FoldingStock.cs": 0,
+    "Footlong/Footlong/GizmoExtensions.cs": 0,
+    "Footlong/Footlong/GlitchyMapDisplay.cs": 0,
+    "Footlong/Footlong/GoopJiggle.cs": 0,
+    "Footlong/Footlong/GrabPoint.cs": 0,
+    "Footlong/Footlong/GravSinkExplosion.cs": 0,
+    "Footlong/Footlong/GridStorage.cs": 0,
+    "Footlong/Footlong/HandAnimator.cs": 0,
+    "Footlong/Footlong/IMenuLinkableObject.cs": 0,
+    "Footlong/Footlong/IStorage.cs": 0,
+    "Footlong/Footlong/InVentO.cs": 0,
+    "Footlong/Footlong/Input.cs": 0,
+    "Footlong/Footlong/InteractionAphysical.cs": 0,
+    "Footlong/Footlong/InteractionHand.cs": 0,
+    "Footlong/Footlong/ItemDestroyerGate.cs": 0,
+    "Footlong/Footlong/Laser.cs": 0,
+    "Footlong/Footlong/LaserEmitterRandomLinear.cs": 0,
+    "Footlong/Footlong/LedSign.cs": 0,
+    "Footlong/Footlong/LevelMapDisplay.cs": 0,
+    "Footlong/Footlong/LinkedObjectMenuField_BaseZero.cs": 0,
+    "Footlong/Footlong/LinkedObjectMenu_FixedSlider.cs": 0,
+    "Footlong/Footlong/LinkedObjectMenu_FreeSlider.cs": 0,
+    "Footlong/Footlong/LocomotionController.cs": 0,
+    "Footlong/Footlong/LongPressButton.cs": 0,
+    "Footlong/Footlong/Magazine.cs": 0,
+    "Footlong/Footlong/MagazineCarrierLifter.cs": 0,
+    "Footlong/Footlong/MagazinePalming.cs": 0,
+    "Footlong/Footlong/MagazineRelease.cs": 0,
+    "Footlong/Footlong/MagazineReleaseTrigger.cs": 0,
+    "Footlong/Footlong/MagazineWell.cs": 0,
+    "Footlong/Footlong/Mapr.cs": 0,
+    "Footlong/Footlong/Math.cs": 0,
+    "Footlong/Footlong/MeatmasGiftSpawner.cs": 0,
+    "Footlong/Footlong/MeleeBlade.cs": 0,
+    "Footlong/Footlong/MeleeWeapon.cs": 0,
+    "Footlong/Footlong/MenuToggleableVisuals.cs": 0,
+    "Footlong/Footlong/MultiGrabInstance.cs": 0,
+    "Footlong/Footlong/MusicController.cs": 0,
+    "Footlong/Footlong/MusicIntensityController.cs": 0,
+    "Footlong/Footlong/MuzzleDevice.cs": 0,
+    "Footlong/Footlong/MuzzleFlashRenderer.cs": 0,
+    "Footlong/Footlong/NPCDialogBox.cs": 0,
+    "Footlong/Footlong/OpticAnimatedComponent.cs": 0,
+    "Footlong/Footlong/PCG/LevelLayoutCreatorLinear2Layer.cs": 0,
+    "Footlong/Footlong/PCG/LootPoint.cs": 0,
+    "Footlong/Footlong/PCG/PropPoint.cs": 0,
+    "Footlong/Footlong/PROcclusion/PROcclusionRoom.cs": 0,
+    "Footlong/Footlong/PaperTargetDisplay.cs": 0,
+    "Footlong/Footlong/ParticlesOnGrid.cs": 0,
+    "Footlong/Footlong/PauseMenu.cs": 0,
+    "Footlong/Footlong/PhysicsButton.cs": 0,
+    "Footlong/Footlong/Player.cs": 0,
+    "Footlong/Footlong/PlayerMirrorBody.cs": 0,
+    "Footlong/Footlong/Pocket.cs": 0,
+    "Footlong/Footlong/Port_SynthCoil.cs": 0,
+    "Footlong/Footlong/QDMuzzleInteraction.cs": 0,
+    "Footlong/Footlong/RaycastCharacterController.cs": 0,
+    "Footlong/Footlong/Recoil.cs": 0,
+    "Footlong/Footlong/ReflectionProbeLookup.cs": 0,
+    "Footlong/Footlong/ReflexSight.cs": 0,
+    "Footlong/Footlong/ReportToYourSupervisor.cs": 0,
+    "Footlong/Footlong/ResourcePooper.cs": 0,
+    "Footlong/Footlong/RetractableLever.cs": 0,
+    "Footlong/Footlong/Revolver.cs": 0,
+    "Footlong/Footlong/RevolverSpeedloader.cs": 0,
+    "Footlong/Footlong/RotaryKnobAphysical.cs": 0,
+    "Footlong/Footlong/RotaryNumberDisplay.cs": 0,
+    "Footlong/Footlong/RotateMenuCardinal.cs": 0,
+    "Footlong/Footlong/RoundChamberingAnimation.cs": 0,
+    "Footlong/Footlong/RoundInsertAnimator.cs": 0,
+    "Footlong/Footlong/SPASPumpHandle.cs": 0,
+    "Footlong/Footlong/Scanr.cs": 0,
+    "Footlong/Footlong/Scope.cs": 0,
+    "Footlong/Footlong/ScopeMagnificationWheel.cs": 0,
+    "Footlong/Footlong/Scope_ScopeCamera.cs": 0,
+    "Footlong/Footlong/SecCardSlot.cs": 0,
+    "Footlong/Footlong/SecuritySystem.cs": 0,
+    "Footlong/Footlong/SharedUI/CarouselScrollRect.cs": 0,
+    "Footlong/Footlong/SimpleGun.cs": 0,
+    "Footlong/Footlong/SkorpionRateReducer.cs": 0,
+    "Footlong/Footlong/SosigGrinder.cs": 0,
+    "Footlong/Footlong/SosigGun.cs": 0,
+    "Footlong/Footlong/SosigHands.cs": 0,
+    "Footlong/Footlong/SosigLinkManagerVerticalSlice.cs": 0,
+    "Footlong/Footlong/SosigNPCConversationRuntime.cs": 0,
+    "Footlong/Footlong/SosigSpawnerGun.cs": 0,
+    "Footlong/Footlong/SosigVerticalSlice.cs": 0,
+    "Footlong/Footlong/StickyShoe.cs": 0,
+    "Footlong/Footlong/StoreBox.cs": 0,
+    "Footlong/Footlong/StripperClip.cs": 0,
+    "Footlong/Footlong/StripperClipSocket.cs": 0,
+    "Footlong/Footlong/TempScripts/ReflectionProbeTest.cs": 0,
+    "Footlong/Footlong/TextureScroll.cs": 0,
+    "Footlong/Footlong/ThrowAligner.cs": 0,
+    "Footlong/Footlong/ThumbSwitchModule.cs": 0,
+    "Footlong/Footlong/TippyTerminal.cs": 0,
+    "Footlong/Footlong/TurretFloorCeiling.cs": 0,
+    "Footlong/Footlong/UIVolume.cs": 0,
+    "Footlong/Footlong/VectorExtensions.cs": 0,
+    "Footlong/Footlong/VendOS/FivR/FivR.cs": 0,
+    "Footlong/Footlong/VendOS/UI/FixedVendOSSlider.cs": 0,
+    "Footlong/Footlong/Vendo.cs": 0,
+    "Footlong/Footlong/VfxManager.cs": 0,
+    "Footlong/Footlong/Volume.cs": 0,
+    "Footlong/Footlong/WearableMenu.cs": 0,
+    "Footlong/Footlong/WearableMenuPocket.cs": 0,
+    "Footlong/Footlong/WearableSlot.cs": 0,
+    "Footlong/Footlong/Weenie.cs": 0,
+    "Footlong/Footlong/WeenieMeathack.cs": 0,
+    "Footlong/Footlong/WiggleJoint.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/BezierCubic.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/BezierQuadratic.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/IterativeHullAlgorithm3D.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/MeshAlgorithms/Shapes.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/MeshSimplification_QEM.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/MyVector2.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/MyVector3.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/QuickhullAlgorithm2D.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/SutherlandHodgman.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/_Intersections.cs": 0,
+    "Footlong/KinematicCharacterController/KinematicCharacterMotor.cs": 0,
+    "Footlong/MeshCutter.cs": 0,
+    "Footlong/PhysicsInteractionObject.cs": 0,
+    "Footlong/SHTools/RawSphericalHarmonicsL2.cs": 0,
+    "Footlong/SHTools/SHMatrix.cs": 0,
+    "Footlong/TargetMovement.cs": 0,
+    "Footlong/TestAlgorithmsHelpMethods.cs": 0,
+    "Sirenix.Utilities/Sirenix/Utilities/ColorExtensions.cs": 0,
+    "Sirenix.Utilities/Sirenix/Utilities/MathUtilities.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/FaceAlignmentBoxFitter.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/QHull/QuickHull3D.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/Rigid/Hull.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "840: 749 subtractions from zero became negations in 198 files"
+   ]
+  },
+  "841_global_mathf.py": {
+   "rc": 0,
+   "changed": {
+    "DOTween/DG/Tweening/Core/DOTweenUtils.cs": 0,
+    "DOTween/DG/Tweening/Core/Easing/EaseManager.cs": 0,
+    "DOTween/DG/Tweening/Core/Easing/Flash.cs": 0,
+    "DOTween/DG/Tweening/Core/TweenManager.cs": 0,
+    "DOTween/DG/Tweening/DOTween.cs": 0,
+    "DOTween/DG/Tweening/Plugins/CircleOptions.cs": 0,
+    "DOTween/DG/Tweening/Plugins/CirclePlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/Core/PathCore/CatmullRomDecoder.cs": 0,
+    "DOTween/DG/Tweening/Plugins/Core/PathCore/CubicBezierDecoder.cs": 0,
+    "DOTween/DG/Tweening/Plugins/Core/PathCore/LinearDecoder.cs": 0,
+    "DOTween/DG/Tweening/Plugins/QuaternionPlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/RectOffsetPlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/RectPlugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/Vector2Plugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/Vector3Plugin.cs": 0,
+    "DOTween/DG/Tweening/Plugins/Vector4Plugin.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/BackwardRayJob.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/Dynamics.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/InfoTrailExtractionSystem.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/McDrag.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/ProjectileEnvironment.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/ProjectileEvent.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/ProjectileShape.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/ResolveFlightJob.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/VfxTrailExtractionSystem.cs": 0,
+    "Footlong.Ballistics/Footlong/Ballistics/VfxTrailRenderData.cs": 0,
+    "Footlong.Content.Definitions/Footlong/Content/LootFilters/FirearmFilter.cs": 0,
+    "Footlong.Content.Definitions/Footlong/Content/LootFilters/RoundContainerFilter.cs": 0,
+    "Footlong.Content.Definitions/Footlong/Content/LootPatternDef.cs": 0,
+    "Footlong/Audio.cs": 0,
+    "Footlong/BladeMenu_ItemSpawner.cs": 0,
+    "Footlong/Challenge_Manager.cs": 0,
+    "Footlong/Dampener.cs": 0,
+    "Footlong/DebugMenu.cs": 0,
+    "Footlong/DelaunayTriangulation.cs": 0,
+    "Footlong/DetachablePlug.cs": 0,
+    "Footlong/DetachablePlugSocket.cs": 0,
+    "Footlong/Footlong/AI/ArmedComp.cs": 0,
+    "Footlong/Footlong/AI/NavMeshLinkExtension.cs": 0,
+    "Footlong/Footlong/AI/SosigBehavior.cs": 0,
+    "Footlong/Footlong/AI/SosigBehaviorCombat.cs": 0,
+    "Footlong/Footlong/AI/SosigBehaviorEnterGrinder.cs": 0,
+    "Footlong/Footlong/AI/SosigBehaviorFlee.cs": 0,
+    "Footlong/Footlong/AI/SosigBehaviorInvestigateSound.cs": 0,
+    "Footlong/Footlong/AI/SosigBehaviorSquad.cs": 0,
+    "Footlong/Footlong/AI/SosigBehaviorTestRunInCircle.cs": 0,
+    "Footlong/Footlong/AI/SosigBody.cs": 0,
+    "Footlong/Footlong/AI/SosigBrain.cs": 0,
+    "Footlong/Footlong/AI/SosigLink.cs": 0,
+    "Footlong/Footlong/AI/SosigLocomotor.cs": 0,
+    "Footlong/Footlong/AI/SosigNaniteGrowths.cs": 0,
+    "Footlong/Footlong/AIAwarenessVerticalSlice.cs": 0,
+    "Footlong/Footlong/AIManager.cs": 0,
+    "Footlong/Footlong/ARStockFrictionLock.cs": 0,
+    "Footlong/Footlong/AdjustableGasSystem.cs": 0,
+    "Footlong/Footlong/AerodynamicSimple.cs": 0,
+    "Footlong/Footlong/AphysicalButton.cs": 0,
+    "Footlong/Footlong/Attachment.cs": 0,
+    "Footlong/Footlong/AttachmentMount.cs": 0,
+    "Footlong/Footlong/BoxGridRenderer.cs": 0,
+    "Footlong/Footlong/ChaffExplosion.cs": 0,
+    "Footlong/Footlong/Challenge/ChallengeSelection/HoloScrollButton.cs": 0,
+    "Footlong/Footlong/Chronograph.cs": 0,
+    "Footlong/Footlong/ColliderBoundsCache.cs": 0,
+    "Footlong/Footlong/ComplexTarget.cs": 0,
+    "Footlong/Footlong/ConfigurableRespawningBullseye.cs": 0,
+    "Footlong/Footlong/ConstraintGroup.cs": 0,
+    "Footlong/Footlong/ContainerHingedLid.cs": 0,
+    "Footlong/Footlong/DamageCalculator.cs": 0,
+    "Footlong/Footlong/DeterministicRandom.cs": 0,
+    "Footlong/Footlong/DoorSlidingPhysical.cs": 0,
+    "Footlong/Footlong/DropCalculator.cs": 0,
+    "Footlong/Footlong/EditorScreenshotTool.cs": 0,
+    "Footlong/Footlong/EditorScreenshotViewfinder.cs": 0,
+    "Footlong/Footlong/EventTracker.cs": 0,
+    "Footlong/Footlong/ExperienceManager.cs": 0,
+    "Footlong/Footlong/ExplodingSosig.cs": 0,
+    "Footlong/Footlong/FCGLeverSelectorInteraction.cs": 0,
+    "Footlong/Footlong/FCGSelectorInteraction.cs": 0,
+    "Footlong/Footlong/FDebug.cs": 0,
+    "Footlong/Footlong/Facility.cs": 0,
+    "Footlong/Footlong/FacilityMap3D.cs": 0,
+    "Footlong/Footlong/FacilityScoreDisplay.cs": 0,
+    "Footlong/Footlong/FakeSky.cs": 0,
+    "Footlong/Footlong/FirearmAiming.cs": 0,
+    "Footlong/Footlong/FirearmBase.cs": 0,
+    "Footlong/Footlong/FirearmModules/Barrel.cs": 0,
+    "Footlong/Footlong/FirearmModules/BoltAction.cs": 0,
+    "Footlong/Footlong/FirearmModules/CyclicBolt.cs": 0,
+    "Footlong/Footlong/FirearmModules/CyclicBoltHandle.cs": 0,
+    "Footlong/Footlong/FirearmModules/DerringerLinearBarrel.cs": 0,
+    "Footlong/Footlong/FirearmModules/FallingBlock.cs": 0,
+    "Footlong/Footlong/FirearmModules/FireControlGroup.cs": 0,
+    "Footlong/Footlong/FirearmModules/Hammer.cs": 0,
+    "Footlong/Footlong/FirearmModules/RotatingHammer.cs": 0,
+    "Footlong/Footlong/FirearmModules/Safety.cs": 0,
+    "Footlong/Footlong/FirearmModules/Trapdoor.cs": 0,
+    "Footlong/Footlong/FlightStraightener.cs": 0,
+    "Footlong/Footlong/FogManager.cs": 0,
+    "Footlong/Footlong/FogVolume.cs": 0,
+    "Footlong/Footlong/FoldingStock.cs": 0,
+    "Footlong/Footlong/ForceExplosion.cs": 0,
+    "Footlong/Footlong/ForemeatController.cs": 0,
+    "Footlong/Footlong/FragExplosion.cs": 0,
+    "Footlong/Footlong/GaussianRandom.cs": 0,
+    "Footlong/Footlong/GestureRecognition.cs": 0,
+    "Footlong/Footlong/GizmoExtensions.cs": 0,
+    "Footlong/Footlong/GlitchyMapDisplay.cs": 0,
+    "Footlong/Footlong/GlovesFloppyFingers.cs": 0,
+    "Footlong/Footlong/GoopJiggle.cs": 0,
+    "Footlong/Footlong/GrabPoint.cs": 0,
+    "Footlong/Footlong/GrabSwapper.cs": 0,
+    "Footlong/Footlong/GravSinkExplosion.cs": 0,
+    "Footlong/Footlong/HandCollider.cs": 0,
+    "Footlong/Footlong/HandGrenade.cs": 0,
+    "Footlong/Footlong/HandPanel.cs": 0,
+    "Footlong/Footlong/HandTrackingDriver.cs": 0,
+    "Footlong/Footlong/HingeFlopTest.cs": 0,
+    "Footlong/Footlong/HitRippleQuad.cs": 0,
+    "Footlong/Footlong/IMenuLinkableObject.cs": 0,
+    "Footlong/Footlong/IStorage.cs": 0,
+    "Footlong/Footlong/Interactable.cs": 0,
+    "Footlong/Footlong/InteractionAphysical.cs": 0,
+    "Footlong/Footlong/InteractionHand.cs": 0,
+    "Footlong/Footlong/KeepPlayerCentered.cs": 0,
+    "Footlong/Footlong/KeyItem.cs": 0,
+    "Footlong/Footlong/Ladder.cs": 0,
+    "Footlong/Footlong/LaserEmitterRandomLinear.cs": 0,
+    "Footlong/Footlong/LedSign.cs": 0,
+    "Footlong/Footlong/LevelLayoutUtils.cs": 0,
+    "Footlong/Footlong/LevelMapDisplay.cs": 0,
+    "Footlong/Footlong/LilSmokie.cs": 0,
+    "Footlong/Footlong/LinkedObjectMenu_FreeSlider.cs": 0,
+    "Footlong/Footlong/LinkedObjectMenu_ScopeReticleElement.cs": 0,
+    "Footlong/Footlong/LocomotionController.cs": 0,
+    "Footlong/Footlong/Magazine.cs": 0,
+    "Footlong/Footlong/MagazinePalming.cs": 0,
+    "Footlong/Footlong/MagazineWell.cs": 0,
+    "Footlong/Footlong/Mapr.cs": 0,
+    "Footlong/Footlong/Math.cs": 0,
+    "Footlong/Footlong/MeatmasTreeOrnament.cs": 0,
+    "Footlong/Footlong/MeleeBlade.cs": 0,
+    "Footlong/Footlong/MeleeWeapon.cs": 0,
+    "Footlong/Footlong/MenuGun.cs": 0,
+    "Footlong/Footlong/MenuLinkedObjectController.cs": 0,
+    "Footlong/Footlong/MenuToggleableVisuals.cs": 0,
+    "Footlong/Footlong/MovementSolver.cs": 0,
+    "Footlong/Footlong/MuzzleFlashRenderer.cs": 0,
+    "Footlong/Footlong/NaniteCube.cs": 0,
+    "Footlong/Footlong/OnboardingQuest.cs": 0,
+    "Footlong/Footlong/OneHandedAimingFirearm.cs": 0,
+    "Footlong/Footlong/OverlayRenderer.cs": 0,
+    "Footlong/Footlong/PCG/GeneratedLevel.cs": 0,
+    "Footlong/Footlong/PCG/Graph.cs": 0,
+    "Footlong/Footlong/PCG/GridLightmap.cs": 0,
+    "Footlong/Footlong/PCG/LevelLayoutCreatorLoop.cs": 0,
+    "Footlong/Footlong/PCG/LootPoint.cs": 0,
+    "Footlong/Footlong/PCG/RoomInstance.cs": 0,
+    "Footlong/Footlong/PCG/RoomPlan.cs": 0,
+    "Footlong/Footlong/PROcclusion/PROcclusion.cs": 0,
+    "Footlong/Footlong/PaperTarget.cs": 0,
+    "Footlong/Footlong/PaperTargetDisplay.cs": 0,
+    "Footlong/Footlong/ParticlesFlyToHands.cs": 0,
+    "Footlong/Footlong/ParticlesOnGrid.cs": 0,
+    "Footlong/Footlong/PauseMenu.cs": 0,
+    "Footlong/Footlong/PhysicsUtility.cs": 0,
+    "Footlong/Footlong/Player.cs": 0,
+    "Footlong/Footlong/PlayerMirror.cs": 0,
+    "Footlong/Footlong/PlayerRadiationReceiver.cs": 0,
+    "Footlong/Footlong/Pocket.cs": 0,
+    "Footlong/Footlong/PopTarget.cs": 0,
+    "Footlong/Footlong/PowerupCapsule.cs": 0,
+    "Footlong/Footlong/PracticalChallengeHandPanel.cs": 0,
+    "Footlong/Footlong/PracticalShootingChallenge.cs": 0,
+    "Footlong/Footlong/ProcGen/LootSpawning.cs": 0,
+    "Footlong/Footlong/ProcGenLoadingUI.cs": 0,
+    "Footlong/Footlong/ProcGenWorkOrderManager.cs": 0,
+    "Footlong/Footlong/PulseMine.cs": 0,
+    "Footlong/Footlong/RaycastCharacterController.cs": 0,
+    "Footlong/Footlong/Recoil.cs": 0,
+    "Footlong/Footlong/ReflexSight.cs": 0,
+    "Footlong/Footlong/ResetEventFilterGroup.cs": 0,
+    "Footlong/Footlong/Revolver.cs": 0,
+    "Footlong/Footlong/RevolverEjectorTrigger.cs": 0,
+    "Footlong/Footlong/RevolverSpeedloader.cs": 0,
+    "Footlong/Footlong/RewardPopup.cs": 0,
+    "Footlong/Footlong/RotaryNumberDisplay.cs": 0,
+    "Footlong/Footlong/RotateMenuCardinal.cs": 0,
+    "Footlong/Footlong/RoundChamberingAnimation.cs": 0,
+    "Footlong/Footlong/RoundLoadTrigger.cs": 0,
+    "Footlong/Footlong/SPASPumpHandle.cs": 0,
+    "Footlong/Footlong/Scanr.cs": 0,
+    "Footlong/Footlong/Scope.cs": 0,
+    "Footlong/Footlong/ScopeMagnificationWheel.cs": 0,
+    "Footlong/Footlong/ScopeRotatingPrismLever.cs": 0,
+    "Footlong/Footlong/Scope_ScopeCamera.cs": 0,
+    "Footlong/Footlong/SecurityNode.cs": 0,
+    "Footlong/Footlong/SecuritySystem.cs": 0,
+    "Footlong/Footlong/SharedUI/CarouselScrollRect.cs": 0,
+    "Footlong/Footlong/SharedUI/UIProximitySensor.cs": 0,
+    "Footlong/Footlong/SharedUI/UIPulser.cs": 0,
+    "Footlong/Footlong/SimpleFlyingRobit.cs": 0,
+    "Footlong/Footlong/SimpleItemSpawner.cs": 0,
+    "Footlong/Footlong/SimpleObjectImpactController.cs": 0,
+    "Footlong/Footlong/SimpleSignSpinner.cs": 0,
+    "Footlong/Footlong/SkorpionRateReducer.cs": 0,
+    "Footlong/Footlong/Sl_Lesson_ControllersHands.cs": 0,
+    "Footlong/Footlong/SosigGrinder.cs": 0,
+    "Footlong/Footlong/SosigGun.cs": 0,
+    "Footlong/Footlong/SosigHands.cs": 0,
+    "Footlong/Footlong/SosigLinkManagerVerticalSlice.cs": 0,
+    "Footlong/Footlong/SosigLinkVerticalSlice.cs": 0,
+    "Footlong/Footlong/SosigNPCConversationRuntime.cs": 0,
+    "Footlong/Footlong/SosigSkeleton.cs": 0,
+    "Footlong/Footlong/SosigVerticalSlice.cs": 0,
+    "Footlong/Footlong/SosigWearableDamageTransfer.cs": 0,
+    "Footlong/Footlong/Spinnable.cs": 0,
+    "Footlong/Footlong/StartupLoadingScreen.cs": 0,
+    "Footlong/Footlong/StickyShoe.cs": 0,
+    "Footlong/Footlong/StoreBox.cs": 0,
+    "Footlong/Footlong/StripperClip.cs": 0,
+    "Footlong/Footlong/StripperClipSocket.cs": 0,
+    "Footlong/Footlong/SurfaceMaterial.cs": 0,
+    "Footlong/Footlong/TangentSight.cs": 0,
+    "Footlong/Footlong/TargeHitFeedback.cs": 0,
+    "Footlong/Footlong/TeleportArc.cs": 0,
+    "Footlong/Footlong/TempScripts/TempPokeButton.cs": 0,
+    "Footlong/Footlong/TextureScroll.cs": 0,
+    "Footlong/Footlong/ThrowAligner.cs": 0,
+    "Footlong/Footlong/Throwable.cs": 0,
+    "Footlong/Footlong/TippyToy.cs": 0,
+    "Footlong/Footlong/TrappedNPC.cs": 0,
+    "Footlong/Footlong/TurretBase.cs": 0,
+    "Footlong/Footlong/TurretFloorCeiling.cs": 0,
+    "Footlong/Footlong/VelocityEstimator.cs": 0,
+    "Footlong/Footlong/VendOS/Easing/Easing.cs": 0,
+    "Footlong/Footlong/VendOS/Extensions.cs": 0,
+    "Footlong/Footlong/VendOS/ItemSpawner/ItemSpawnerFillableInfo.cs": 0,
+    "Footlong/Footlong/VendOS/RecyclR/RecyclrCapacityPanel.cs": 0,
+    "Footlong/Footlong/VendOS/UI/FixedVendOSSlider.cs": 0,
+    "Footlong/Footlong/VendOS/UI/FreeVendOSSlider.cs": 0,
+    "Footlong/Footlong/VendOS/WienRpedia/WienRpediaDefinitionList.cs": 0,
+    "Footlong/Footlong/VfxManager.cs": 0,
+    "Footlong/Footlong/VirtualJoint.cs": 0,
+    "Footlong/Footlong/VoltExplosion.cs": 0,
+    "Footlong/Footlong/Volume.cs": 0,
+    "Footlong/Footlong/Weenie.cs": 0,
+    "Footlong/Footlong/WeenieMeathack.cs": 0,
+    "Footlong/Footlong/WeenieModuleBuffing.cs": 0,
+    "Footlong/Footlong/WeenieModuleExploding.cs": 0,
+    "Footlong/Footlong/WristMenuManager.cs": 0,
+    "Footlong/GlowBillboard.cs": 0,
+    "Footlong/GridShifterGraph.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/BezierCubic.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/HalfEdge3.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/HalfEdgeData3.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/InterpolationHelpMethods.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/InterpolationTransform.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/MathUtility.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/MeshAlgorithms/Shapes.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/MyVector2.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/MyVector3.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/RemoveUnwantedTriangles.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/_Geometry.cs": 0,
+    "Footlong/Habrador_Computational_Geometry/_Interpolation.cs": 0,
+    "Footlong/InteractionTester.cs": 0,
+    "Footlong/KinematicCharacterController/KinematicCharacterMotor.cs": 0,
+    "Footlong/Marblesuit/SimpleBlobShadow.cs": 0,
+    "Footlong/MeshCutter.cs": 0,
+    "Footlong/PerfMonitor.cs": 0,
+    "Footlong/PhysicsInteractionObject.cs": 0,
+    "Footlong/SHTools/RawSphericalHarmonicsL2.cs": 0,
+    "Footlong/SHTools/SHMatrix.cs": 0,
+    "Footlong/SHTools/SHUtility.cs": 0,
+    "Footlong/SL_Lesson.cs": 0,
+    "Footlong/SettingsMenuController.cs": 0,
+    "Footlong/TargetMovement.cs": 0,
+    "Footlong/TestAlgorithmsHelpMethods.cs": 0,
+    "Footlong/Toast.cs": 0,
+    "Footlong/UiInteractorsManager.cs": 0,
+    "FootlongAI/Footlong/AI/AIGizmos.cs": 0,
+    "FootlongAI/Footlong/AI/ShapeSampling.cs": 0,
+    "FootlongAI/Footlong/AI/UpdateSensorsSystem.cs": 0,
+    "I2.Runtime/I2/Loc/I2BasePersistentStorage.cs": 0,
+    "Sirenix.Utilities/Sirenix/Utilities/ColorExtensions.cs": 0,
+    "Sirenix.Utilities/Sirenix/Utilities/MathUtilities.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/ConstructionPlane.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/CutEdge.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/Face.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/FaceAlignmentBoxFitter.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/HullSimplifier.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/MeshCutter.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/Rigid/Hull.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/RotatedCapsule.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/SphereUtils.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/TriangleBucket.cs": 0,
+    "TechniePhysicsCreator/Technie/PhysicsCreator/Utils.cs": 0,
+    "atmoky.truespatialfmod.runtime/AtmokyOcclusionProbeGroup.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "841: 1266 double Math calls became MathF calls in 298 files"
+   ]
+  },
+  "842_global_delegate_casts.py": {
+   "rc": 0,
+   "changed": {
+    "DOTween/DG/Tweening/Core/DOTweenExternalCommand.cs": 0,
+    "Footlong/Challenge.cs": 0,
+    "Footlong/Footlong/AI/SosigBehaviorCombat.cs": 0,
+    "Footlong/Footlong/AI/SosigBrain.cs": 0,
+    "Footlong/Footlong/AI/SosigLink.cs": 0,
+    "Footlong/Footlong/ATM.cs": 0,
+    "Footlong/Footlong/Attachment.cs": 0,
+    "Footlong/Footlong/AttachmentMountedMeshSwap.cs": 0,
+    "Footlong/Footlong/Bag.cs": 0,
+    "Footlong/Footlong/BagExtraObjects.cs": 0,
+    "Footlong/Footlong/BoltActionFirearm.cs": 0,
+    "Footlong/Footlong/BreachLoadingFirearm.cs": 0,
+    "Footlong/Footlong/Challenge/ChallengeSelection/HoloPanel.cs": 0,
+    "Footlong/Footlong/Climbable.cs": 0,
+    "Footlong/Footlong/CoinLock.cs": 0,
+    "Footlong/Footlong/DebugSettings.cs": 0,
+    "Footlong/Footlong/DoorOneWayLocked.cs": 0,
+    "Footlong/Footlong/FacilityArcadeMenu.cs": 0,
+    "Footlong/Footlong/FacilityCampaignScreen.cs": 0,
+    "Footlong/Footlong/FetchQuest.cs": 0,
+    "Footlong/Footlong/FirearmAiming.cs": 0,
+    "Footlong/Footlong/FirearmModules/Barrel.cs": 0,
+    "Footlong/Footlong/FirearmModules/BoltAction.cs": 0,
+    "Footlong/Footlong/FirearmModules/DerringerLinearBarrel.cs": 0,
+    "Footlong/Footlong/FrostedGlassRenderer.cs": 0,
+    "Footlong/Footlong/GenericWorkOrderScript.cs": 0,
+    "Footlong/Footlong/GrillWeather.cs": 0,
+    "Footlong/Footlong/HandGrenade.cs": 0,
+    "Footlong/Footlong/Interactable.cs": 0,
+    "Footlong/Footlong/Laser.cs": 0,
+    "Footlong/Footlong/LevelFancyDropDown.cs": 0,
+    "Footlong/Footlong/LevelGridItem.cs": 0,
+    "Footlong/Footlong/LevelLayoutUtils.cs": 0,
+    "Footlong/Footlong/LinkedObjectMenuField_ColorArray.cs": 0,
+    "Footlong/Footlong/LinkedObjectMenuField_FloatInt.cs": 0,
+    "Footlong/Footlong/LinkedObjectMenuField_FloatIntArray.cs": 0,
+    "Footlong/Footlong/LinkedObjectMenuField_ReflexReticle.cs": 0,
+    "Footlong/Footlong/LinkedObjectMenuField_ScopeReticle.cs": 0,
+    "Footlong/Footlong/LinkedObjectMenuField_TextureArray.cs": 0,
+    "Footlong/Footlong/LoadoutFancyDropDown.cs": 0,
+    "Footlong/Footlong/LoadoutGridItem.cs": 0,
+    "Footlong/Footlong/Magazine.cs": 0,
+    "Footlong/Footlong/MagazineRelease.cs": 0,
+    "Footlong/Footlong/MagazineReleaseTrigger.cs": 0,
+    "Footlong/Footlong/MagazineWell.cs": 0,
+    "Footlong/Footlong/MagazineWellCollisionSensor.cs": 0,
+    "Footlong/Footlong/MeleeWeapon.cs": 0,
+    "Footlong/Footlong/MenuLinkedObjectController.cs": 0,
+    "Footlong/Footlong/PCG/RoomPlan.cs": 0,
+    "Footlong/Footlong/Player.cs": 0,
+    "Footlong/Footlong/ProcGenWorkOrderScript.cs": 0,
+    "Footlong/Footlong/RaycastCharacterController.cs": 0,
+    "Footlong/Footlong/ReflexSight.cs": 0,
+    "Footlong/Footlong/Scope.cs": 0,
+    "Footlong/Footlong/SelectionList_2.cs": 0,
+    "Footlong/Footlong/SharedUI/CarouselScrollRect.cs": 0,
+    "Footlong/Footlong/SosigDamageResistBuffTest.cs": 0,
+    "Footlong/Footlong/SosigStatBuffTest.cs": 0,
+    "Footlong/Footlong/SosigVerticalSlice.cs": 0,
+    "Footlong/Footlong/Spinnable.cs": 0,
+    "Footlong/Footlong/Storable.cs": 0,
+    "Footlong/Footlong/StructuredLearning/CategoryPanel/CertificationCategoryPanelLessonButton.cs": 0,
+    "Footlong/Footlong/StructuredLearning/CategoryPanel/InfoPanel.cs": 0,
+    "Footlong/Footlong/TargeHitFeedback.cs": 0,
+    "Footlong/Footlong/TextField.cs": 0,
+    "Footlong/Footlong/Throwable.cs": 0,
+    "Footlong/Footlong/TrappedNPC.cs": 0,
+    "Footlong/Footlong/VendOS/ItemSpawner/DirectoryFilterButton.cs": 0,
+    "Footlong/Footlong/VendOS/ItemSpawner/DirectoryItemSpawnerPage.cs": 0,
+    "Footlong/Footlong/VendOS/ItemSpawner/DirectoryViewButton.cs": 0,
+    "Footlong/Footlong/VirtualJoint.cs": 0,
+    "Footlong/Footlong/WikiManager.cs": 0,
+    "Footlong/Footlong/WorkOrders/WorkOrderDataSource.cs": 0,
+    "Footlong/Footlong/WristMenuStateButton.cs": 0,
+    "Sirenix.OdinInspector.Attributes/Sirenix/OdinInspector/SelfValidationResultItemExtensions.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "842: delegate results cast instead of converted with as: 157 in 75 files"
+   ]
+  },
+  "843_SL_Manager_Start_dead_dispatch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/SL_Manager.cs": -29
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "843: SL_Manager.Start without the dead dispatch search; Start and OnDestroy read the settings singleton once (2 methods)"
+   ]
+  },
+  "844_Challenge_Manager_dead_dispatch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Challenge_Manager.cs": -153
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "844: Challenge_Manager without the dead dispatch searches (5 methods)"
+   ]
+  },
+  "845_WorkOrderManager_dead_dispatch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/WorkOrderManager.cs": -62
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "845: WorkOrderManager without the dead dispatch searches (2 methods)"
+   ]
+  },
+  "846_Meta_Utils_GetAwaiter_generic.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Platforms.Meta/Footlong/Platforms/Meta/Utils.cs": -3
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "846: Meta Utils.GetAwaiter<T> stores and reads the closure's completion source (2 placeholders, 2 locals, 1 note)"
+   ]
+  },
+  "847_DeepReflection_CreateWeakInstanceValueGetter_generic.py": {
+   "rc": 0,
+   "changed": {
+    "Sirenix.Utilities/Sirenix/Utilities/DeepReflection.cs": -17
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "847: DeepReflection.CreateWeakInstanceValueGetter<TResult> stores the slow getter and its lambda returns the value (3 placeholders, 1 note)"
+   ]
+  },
+  "848_ItemSosigWearableDef_LinkMaterialOverride_by_ref.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Content.Definitions/Footlong/Content/ItemSosigWearableDef.cs": -7
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "848: ItemSosigWearableDef.LinkMaterialOverride calls GetAsset on the field (4 branches)"
+   ]
+  },
+  "849_GridLevelGenerator_GenerateAsync_result_after_catch.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/PCG/GridLevelGenerator.cs": 2
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "849: GridLevelGenerator.GenerateAsync sets its result after the outer catch"
+   ]
+  },
+  "850_HallTileLightProbes_transform_first.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/HallTileLightProbes.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "850: HallTileLightProbes.GetWorldSpaceProbePosition reads the transform first"
+   ]
+  },
+  "851_LevelLayoutUtils_InjectRoom_first_entrance.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/LevelLayoutUtils.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "851: LevelLayoutUtils.InjectRoom reads the first entrance before the first layer"
+   ]
+  },
+  "852_FacilityMap3D_WriteExploration_vertex_read.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/FacilityMap3D.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "852: FacilityMap3D.MapMeshRoom.WriteExploration reaches the vertex before the falloff test"
+   ]
+  },
+  "853_SosigNPCConversationRuntime_story_order_data_check.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/SosigNPCConversationRuntime.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "853: the story work order predicate dereferences the data first"
+   ]
+  },
+  "854_CallbackNotification_translation_first.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/CallbackNotification.cs": 1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "854: CallbackNotification fetches the translation before reading MainTranslation"
+   ]
+  },
+  "855_SosigLinkManagerVerticalSlice_UpdateJoints_link_check.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Footlong/SosigLinkManagerVerticalSlice.cs": 4
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "855: SosigLinkManagerVerticalSlice.UpdateJoints null-checks every link"
+   ]
+  },
+  "860_WeightedRandomSelector_BuildCumulativeDistribution_last.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/WeightedRandomSelector_1.cs": -1
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "860: WeightedRandomSelector.RandomMath.BuildCumulativeDistribution(float[]) sets the last element (1 placeholder replaced)"
+   ]
+  },
+  "861_ScoreSync_Await_SetStateMachine.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong.Platforms.Meta/ScoreSync.cs": -10
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "861: ScoreSync.<Await>d__8.SetStateMachine calls the builder only (4 placeholders and the note removed)"
+   ]
+  },
+  "862_ResourceManager_LoadFromResources_catch_path.py": {
+   "rc": 0,
+   "changed": {
+    "I2.Runtime/I2/Loc/ResourceManager.cs": 0
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "862: ResourceManager.LoadFromResources logs the path in its catch (1 placeholder replaced)"
+   ]
+  },
+  "863_Heap_SortUp.py": {
+   "rc": 0,
+   "changed": {
+    "Footlong/Habrador_Computational_Geometry/Heap_1.cs": -72
+   },
+   "added": [],
+   "removed": [],
+   "said": [
+    "863: Heap<T>.SortUp rebuilt (its placeholders replaced by the loop)"
+   ]
   }
  }
 }

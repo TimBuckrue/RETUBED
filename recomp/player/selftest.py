@@ -217,7 +217,14 @@ the game's own boot and the kit's probes (port/unity_test_kit/Assets/PortTest/Ga
   The new-build probes newguns, knuckles, gloves, adapters, newitems take their subjects from the new build's item list
   (recomp/dev/new_content.py; default recomp/player/new_items.json, --new-items FILE): -porttest-new-items <file>.
   spasfeed   on request only: the SPAS-12's feeding in semi-automatic measured (failures to feed by round, display and
-             frame rate, uneven frames, and left-hand case; the load crossing of every cycle), with box-fed controls
+             frame rate, uneven frames, and left-hand case; the load crossing of every cycle), with box-fed controls;
+             -porttest-spasfeed-crossing off|on|both turns repair #586 off or on for each case (both: each case twice)
+  sweeprepairs  Hub, then the certification range: proof of the sweep's repairs 600 to 610 (the sosig filter, the
+             break-open sound, InVentO's page direction, the WienRpedia's definitions, the settings dropdowns' captions,
+             the lessons' step buttons, and a quick part for the packages' pure-logic repairs: I2's plurals, spreadsheet
+             import, query result, and file load, Odin's NaN comparers, the motor's NaN velocity, the hit effect, the plug
+             tween), each check meant to fail on a game without the repair
+  sweeprepairsfacility  on request only: repair 601 in a Facility run (the 3D map built in one call)
   save       on request only: the Hub's save and restore end to end (SaveRoundTripProbe.cs, port/REPAIRS.md #160-#165)
 Each probe passes when its summary line says 0 failed (lodrender: p == t), the player exits without "Crash!!!", and
 (boot) a scene became active. Exceptions in the log are counted and shown.
@@ -321,8 +328,14 @@ PROBES = {   # name: (scene ref or None, extra flags, seconds, timeout, summary 
     'saveformat': (HUB, ['-porttest-saveformat'], 90, 240, r'\[PortTest\] saveformat: (\d+) passed, (\d+) failed'),
     'newitems': (HUB, ['-porttest-newitems'], 90, 240, r'\[PortTest\] newitems: (\d+) passed, (\d+) failed'),
     # on request only: the SPAS-12's feeding measured in semi-automatic (long at the default sizes; the plan, rates, and
-    # sizes are set with --player-arg pairs, -porttest-spasfeed-plan sweep,jitter,table and the others in SpasFeedProbe.cs)
+    # sizes are set with --player-arg pairs, -porttest-spasfeed-plan sweep,jitter,table and the others in SpasFeedProbe.cs;
+    # -porttest-spasfeed-crossing off|on|both turns repair #586 off or on for each case, both runs each case twice)
     'spasfeed': (HUB, ['-porttest-spasfeed'], 9000, 9600, r'\[PortTest\] spasfeed: (\d+) passed, (\d+) failed'),
+    # the sweep's repairs 600 to 610 (SweepRepairsProbe.cs): the Hub checks, then a transition to the certification range
+    'sweeprepairs': (HUB, ['-porttest-sweeprepairs'], 300, 540, r'\[PortTest\] sweeprepairs: (\d+) passed, (\d+) failed'),
+    # on request only: repair 601 in a Facility run started by FacilityAutopilot
+    'sweeprepairsfacility': (HUB, ['-porttest-facility', '-porttest-sweeprepairs', '-porttest-sweeprepairs-facility'], 600, 900,
+                             r'\[PortTest\] sweeprepairs: (\d+) passed, (\d+) failed'),
     'facilitychanges': (HUB, ['-porttest-facility', '-porttest-facilitychanges'], 600, 900, r'\[PortTest\] facilitychanges: (\d+) passed, (\d+) failed'),
     # on request only: the Hub's save and restore end to end (SaveRoundTripProbe.cs, port/REPAIRS.md #160-#165)
     'save': (HUB, ['-porttest-save'], 120, 300, r'\[PortTest\] save: (\d+) passed, (\d+) failed'),
@@ -342,7 +355,8 @@ SEED_FROM = {'h3modload': os.path.join('h3modsaves', 'userdata')}
 FIRST_OUT = {'h3modsave': 'h3modsaves'}
 ON_REQUEST = {'mods', 'patrol', 'h3mods', 'texmem', 'h3modsave', 'h3modload',
               'langdanishbefore', 'langdanish', 'langturkish', 'langfrench', 'scopedof', 'scopedofbefore',
-              'muzzlelightfacility', 'muzzlepicture', 'muzzlepicturefacility', 'save', 'spasfeed'}   # never in the default list nor in probes_for(): mods needs files staged for it;
+              'muzzlelightfacility', 'muzzlepicture', 'muzzlepicturefacility', 'save', 'spasfeed',
+              'sweeprepairsfacility'}   # never in the default list nor in probes_for(): mods needs files staged for it;
                                   # texmem starts the game four times and runs a Facility level each time (about 10 minutes);
                                   # patrol takes 7 minutes and depends on the AI's own timing (run it for releases)
                                   # h3mods needs compiled Quest mods staged in the folder's Content (h3mod.py stage)
