@@ -47,154 +47,154 @@ using System.Windows.Forms;
 // it is shown (the comment says with what). Lines the save tool (recomp/headset.py) prints are shown as it prints them.
 internal static class SavesText
 {
-    public const string Title = "Saves";                                     // the page's title
-    public const string RowPc = "THIS PC";                                   // the upper row's title
-    public const string RowQuest = "QUEST";                                  // the lower row's title
-    public const string RowVenture = "VENTURE";                              // the same while it shows Venture
-    public const string RowFile = "FROM FILE";                               // the same while it shows saves found in a file
-    public const string RowFolder = "FROM FOLDER";                           // the same, found in a folder
-    public const string ThisPc = "this PC";                                  // in sentences: the PC
-    public const string TheHeadset = "the headset";                          // in sentences: the Quest
-    public const string Venture = "Venture";                                 // in sentences: Venture
-    public const string Quest = "Quest";                                     // the small tag of a dragged Quest card
-    public const string Found = "found";                                     // the same, a found card
-    public const string Looking = "Looking for saves...";                    // the panel while it first reads the slots
-    public const string Refreshing = "Refreshing...";                        // the same, later
-    public const string Searching = "Looking for saves in {0}...";           // {0}: the picked folder or file
-    public const string Incomplete = "This RETUBED folder is incomplete. {0} is missing. Unpack the RETUBED zip again.";  // {0}: the file
-    public const string NoTool = "The save tool could not start. {0}";       // {0}: Windows' reason
-    public const string NotRead = "The slots could not be read.";            // a row that could not be read
-    public const string Failed = "Something went wrong";                     // panel headline
-    public const string Close = "Close";                                     // button
-    public const string NotConnected = "not connected";                      // the Quest row's info, top right
-    public const string NotInstalled = "The game is not installed on this headset.";  // the Quest row's problem
-    public const string QuestInfo = "{0}, game build {1}";                   // the Quest row's info; {0}: the model, {1}: the build
-    public const string Unsupported = ", unsupported";                       // added to it when the build is not the one RETUBED converts
-    public const string NoVentureSaves = "Venture has no saves of the game.";  // the Venture row's problem
-    public const string VentureInfo = "Venture on this PC";                  // the Venture row's info
-    public const string VentureBuild = "Venture on this PC, game build {0}"; // the same with its build; {0}: the build
-    public const string Done = "Done";                                       // panel headline
-    public const string Ok = "OK";                                           // button
-    public const string Cancel = "Cancel";                                   // button
-    public const string Move = "Move";                                       // button
-    public const string Swap = "Swap";                                       // button
-    public const string Copy = "Copy";                                       // button
-    public const string Overwrite = "Overwrite";                             // button
-    public const string SlotOn = "Slot {0} on {1}";                          // {0}: the slot, {1}: ThisPc, TheHeadset, or Venture
-    public const string SlotFrom = "Slot {0} from {1}";                      // a found save; {0}: the slot, {1}: the file or folder
-    public const string Arrow = "   >   ";                                   // between the two in a copy or a move
-    public const string SwapArrow = "   <>   ";                              // between the two in a swap
-    public const string Newer = "The save you would replace is NEWER";       // panel headline
-    public const string NewerThere = "{0} has a save from {1}.";             // its lines; {0}: ThisPc..., {1}: when it was saved
-    public const string NewerYours = "You are copying a save from {0}.";     // {0}: when it was saved
-    public const string NewerLoses = "This replaces newer progress with older progress.";
-    public const string NewerBackup = "The newer save is backed up first.";
-    public const string KeepNewer = "Keep the newer save";                   // button
-    public const string ReplaceOlder = "Replace it with the older one";      // button
-    public const string CopyTitle = "Copy this save?";                       // panel headline, the slot is empty
-    public const string OverwriteTitle = "Overwrite this save?";             // panel headline, the slot holds a save
-    public const string Saved = "Saved {0}";                                 // {0}: when
-    public const string TargetEmpty = "The target slot is empty.";
-    public const string Replaces = "It replaces the save from {0}. That save is backed up first.";  // {0}: when it was saved
-    public const string VaultToo = "The Vault is copied too.";
-    public const string Copying = "Copying slot {0} to {1}...";              // {0}: the slot, {1}: ThisPc...
-    public const string CopiedTo = "Slot {0} from {1} is now in slot {2} on {3}.";  // {0} slot, {1} from, {2} slot, {3} to
-    public const string OldBackedUp = "The old save is backed up on this PC.";
-    public const string ChooseOnHeadset = "Put the headset on, start the game, and choose Slot {0}.";  // {0}: the slot
-    public const string ChooseOnPc = "Start the game and choose Slot {0}.";  // {0}: the slot
-    public const string ChooseInVenture = "Start the game in Venture and choose Slot {0}.";  // {0}: the slot
-    public const string NewerSomething = "Something you would replace is NEWER";  // panel headline (the save tool's lines follow)
-    public const string KeepNewerShort = "Keep the newer";                   // button
-    public const string ReplaceOlderShort = "Replace with the older";        // button
-    public const string NothingCopied = "Nothing was copied";                 // panel headline (the save tool's lines follow)
-    public const string NothingChanged = "Nothing was changed";              // panel headline
-    public const string MoveTitle = "Move this save?";                       // panel headline
-    public const string MovesTo = "The save moves to the empty slot {0}.";   // {0}: the slot
-    public const string SwapTitle = "Swap these two saves?";                 // panel headline
-    public const string SlotSaved = "Slot {0}, saved {1}";                   // {0}: the slot, {1}: when
-    public const string SwapText = "They trade places. Both are backed up first.";
-    public const string Moving = "Moving slot {0} to slot {1} on {2}...";    // {0}, {1}: slots, {2}: ThisPc...
-    public const string Swapping = "Swapping slot {0} and slot {1} on {2}...";
-    public const string Moved = "The save from slot {0} is now in slot {1} on {2}.";
-    public const string Swapped = "Slot {0} and slot {1} on {2} have traded places.";
-    public const string OldStateBackedUp = "The old state is backed up on this PC.";
-    public const string NoVentureTitle = "No Venture saves found";           // panel headline
-    public const string VentureIs = "Venture is the Quest emulator for PC.";
-    public const string NoSavesIn = "No saves found in {0}.";                // {0}: the folder
-    public const string PlayVentureOnce = "Play the game in Venture once, then press Refresh.";
-    public const string UndoTitle = "Put back the saves from before?";       // panel headline
-    public const string UndoText = "This undoes the last change on {0}.";    // {0}: ThisPc...
-    public const string UndoBackup = "The current saves are backed up first.";
-    public const string PutBack = "Put back";                                // button
-    public const string PuttingBack = "Putting the saves back on {0}...";    // {0}: ThisPc...
-    public const string DropMove = "move here";                              // on a card while a card is dragged over it
-    public const string DropSwap = "swap";
-    public const string DropCopy = "copy here";
-    public const string DropOverwrite = "overwrite";
-    public const string NewGame = "New game";                                // an empty slot's card
-    public const string Stats = "XP: {0}\nLevel: {1}\nCertifications: {2}\nWork Orders: {3}\nPlaytime: {4}";  // a card, as the game shows it
-    public const string RunInProgress = "Facility Run in Progress";          // a card, as the game shows it
-    public const string CardSaved = "saved {0}";                             // a card's foot; {0}: when
-    public const string Slot = "Slot {0}";                                   // a card's name; {0}: 1, 2, 3
-    public const string HintFound = "Drag a found save onto a slot above to put it there.";      // found saves shown, nothing selected
-    public const string HintFoundDrag = "Drop it on a slot above to put it there.";              // the same, dragging
-    public const string HintDragging = "Drop it on the other device to copy it, or on the same device to swap.";  // dragging
-    public const string Hint = "Drag a save to the other device to copy it, or within a device to swap.";       // nothing selected
-    public const string HintSelected = "Click a slot on {0} to copy slot {1} there.";             // a save selected; {0}: the other device, {1}: the slot
-    public const string ConnectQuest = "{0} Connect the Quest by USB, allow USB debugging, and press Refresh.";  // amber, the Quest row not read; {0}: its problem
-    public const string VentureMissing = "The game was not found in Venture. Start it there once, then press Refresh.";  // amber
-    public const string RunningPc = "The game is running on this PC. Quit it before changing saves.";  // amber
-    public const string RunningQuest = "The game is open on the headset. Quit it before changing its saves.";  // amber
-    public const string RunningVenture = "Venture is running the game. Quit it before changing its saves.";   // amber
-    public const string Back = "Back";                                       // button
-    public const string Refresh = "Refresh";                                 // button
-    public const string VaultOn = "Vault copied";                            // button: the Vault goes along with a copy or an export
-    public const string VaultOff = "Vault not copied";                       // the same button, off
-    public const string FromQuest = "From Quest";                            // button: the lower row shows the Quest again
-    public const string FromVenture = "From Venture";                        // button: the lower row shows Venture
-    public const string FromFile = "From a folder or file...";               // button: saves from a folder or a backup file
-    public const string DestPc = "This PC";                                  // the three buttons that choose where found saves go
-    public const string DestQuest = "Quest";
-    public const string DestVenture = "Venture";
-    public const string UndoPc = "Undo last on PC";                          // button
-    public const string UndoQuest = "Undo last on Quest";                    // button
-    public const string UndoVenture = "Undo last on Venture";                // button
-    public const string Footer = "Replaced, moved, or deleted saves are backed up on this PC first.";  // under the buttons
-    public const string PickTitle = "Import saves";                          // panel headline, before the file browser
-    public const string PickText = "Pick a folder with saves, or a backup file.";
-    public const string PickFolder = "Folder...";                            // button
-    public const string PickFile = "File...";                                // button
-    public const string PickFolderHelp = "Pick the folder that holds the saves.";  // the folder browser's line
-    public const string PickFileTitle = "Pick a backup file";                // the file browser's title
-    public const string PickFilter = "Backups (*.zip, *.tar, *.tar.gz, *.tgz)|*.zip;*.tar;*.tar.gz;*.tgz;*.gz|All files (*.*)|*.*";
-    public const string NothingFoundTitle = "Nothing to import";             // panel headline (one of the Why lines follows)
-    public const string WhyNone = "No saves of the game were found there.";
-    public const string WhyMissing = "That folder or file is not there anymore.";
-    public const string WhyUnreadable = "That file could not be read. Pick a folder, a .zip file, or a .tar file.";
-    public const string WhyTooMany = "That holds too many files to search. Pick the backup itself or a folder closer to the saves.";
-    public const string WhyTooBig = "That holds files far larger than any save. Nothing was taken from it.";
-    public const string WhyDamaged = "The saves there are damaged and cannot be used. Pick another backup.";
-    public const string WhyOtherGame = "The backups there are of another game. Pick a backup of this game.";
-    public const string WhyBackupsNone = "The backup files there hold no saves of the game. Pick another folder or backup.";
-    public const string WhyBackupsUnreadable = "The backup files there could not be read. Make a new backup, or pick another one.";
-    public const string WhyBackupsUntried = "The newest backups there could not be used. To use an older one, pick its file.";
-    public const string FileMade = "{0}, made {1}";                          // the found row's info for a backup file; {0}: its name, {1}: when it was made
-    public const string NotAllTitle = "Not every save is shown";             // panel headline
-    public const string BackupNewest = "The newest of the {0} backups there is shown. To use another, pick its file.";  // {0}: how many
-    public const string BackupOlder = "Newer backups there could not be used, so an older one is shown.";
-    public const string MoreInside = "There are more saves inside. The newest are shown.";
-    public const string Damaged = "Some saves in it are damaged and are left out.";
-    public const string Export = "Export";                                   // button over a selected card
-    public const string Delete = "Delete";                                   // button over a selected card
-    public const string ExportName = "{0} slot {1} {2}.zip";                 // the file name offered; {0}: ExportPc..., {1}: the slot, {2}: its date
-    public const string ExportPc = "RETUBED";
-    public const string ExportQuest = "Quest";
-    public const string ExportVenture = "Venture";
-    public const string ExportFilter = "Zip files (*.zip)|*.zip";
-    public const string Exporting = "Saving slot {0}...";                    // {0}: the slot
-    public const string Exported = "Slot {0} from {1} is saved in {2}.";     // {0}: the slot, {1}: ThisPc..., {2}: the file name
-    public const string NothingSaved = "Nothing was saved";                  // panel headline (the save tool's lines follow)
-    public const string Deleting = "Deleting slot {0} on {1}...";            // {0}: the slot, {1}: ThisPc...
+    public static string Title { get { return Lang.T("SavesText.Title", "Saves"); } }                                     // the page's title
+    public static string RowPc { get { return Lang.T("SavesText.RowPc", "THIS PC"); } }                                   // the upper row's title
+    public static string RowQuest { get { return Lang.T("SavesText.RowQuest", "QUEST"); } }                                  // the lower row's title
+    public static string RowVenture { get { return Lang.T("SavesText.RowVenture", "VENTURE"); } }                              // the same while it shows Venture
+    public static string RowFile { get { return Lang.T("SavesText.RowFile", "FROM FILE"); } }                               // the same while it shows saves found in a file
+    public static string RowFolder { get { return Lang.T("SavesText.RowFolder", "FROM FOLDER"); } }                           // the same, found in a folder
+    public static string ThisPc { get { return Lang.T("SavesText.ThisPc", "this PC"); } }                                  // in sentences: the PC
+    public static string TheHeadset { get { return Lang.T("SavesText.TheHeadset", "the headset"); } }                          // in sentences: the Quest
+    public static string Venture { get { return Lang.T("SavesText.Venture", "Venture"); } }                                 // in sentences: Venture
+    public static string Quest { get { return Lang.T("SavesText.Quest", "Quest"); } }                                     // the small tag of a dragged Quest card
+    public static string Found { get { return Lang.T("SavesText.Found", "found"); } }                                     // the same, a found card
+    public static string Looking { get { return Lang.T("SavesText.Looking", "Looking for saves..."); } }                    // the panel while it first reads the slots
+    public static string Refreshing { get { return Lang.T("SavesText.Refreshing", "Refreshing..."); } }                        // the same, later
+    public static string Searching { get { return Lang.T("SavesText.Searching", "Looking for saves in {0}..."); } }           // {0}: the picked folder or file
+    public static string Incomplete { get { return Lang.T("SavesText.Incomplete", "This RETUBED folder is incomplete. {0} is missing. Unpack the RETUBED zip again."); } }  // {0}: the file
+    public static string NoTool { get { return Lang.T("SavesText.NoTool", "The save tool could not start. {0}"); } }       // {0}: Windows' reason
+    public static string NotRead { get { return Lang.T("SavesText.NotRead", "The slots could not be read."); } }            // a row that could not be read
+    public static string Failed { get { return Lang.T("SavesText.Failed", "Something went wrong"); } }                     // panel headline
+    public static string Close { get { return Lang.T("SavesText.Close", "Close"); } }                                     // button
+    public static string NotConnected { get { return Lang.T("SavesText.NotConnected", "not connected"); } }                      // the Quest row's info, top right
+    public static string NotInstalled { get { return Lang.T("SavesText.NotInstalled", "The game is not installed on this headset."); } }  // the Quest row's problem
+    public static string QuestInfo { get { return Lang.T("SavesText.QuestInfo", "{0}, game build {1}"); } }                   // the Quest row's info; {0}: the model, {1}: the build
+    public static string Unsupported { get { return Lang.T("SavesText.Unsupported", ", unsupported"); } }                       // added to it when the build is not the one RETUBED converts
+    public static string NoVentureSaves { get { return Lang.T("SavesText.NoVentureSaves", "Venture has no saves of the game."); } }  // the Venture row's problem
+    public static string VentureInfo { get { return Lang.T("SavesText.VentureInfo", "Venture on this PC"); } }                  // the Venture row's info
+    public static string VentureBuild { get { return Lang.T("SavesText.VentureBuild", "Venture on this PC, game build {0}"); } } // the same with its build; {0}: the build
+    public static string Done { get { return Lang.T("SavesText.Done", "Done"); } }                                       // panel headline
+    public static string Ok { get { return Lang.T("SavesText.Ok", "OK"); } }                                           // button
+    public static string Cancel { get { return Lang.T("SavesText.Cancel", "Cancel"); } }                                   // button
+    public static string Move { get { return Lang.T("SavesText.Move", "Move"); } }                                       // button
+    public static string Swap { get { return Lang.T("SavesText.Swap", "Swap"); } }                                       // button
+    public static string Copy { get { return Lang.T("SavesText.Copy", "Copy"); } }                                       // button
+    public static string Overwrite { get { return Lang.T("SavesText.Overwrite", "Overwrite"); } }                             // button
+    public static string SlotOn { get { return Lang.T("SavesText.SlotOn", "Slot {0} on {1}"); } }                          // {0}: the slot, {1}: ThisPc, TheHeadset, or Venture
+    public static string SlotFrom { get { return Lang.T("SavesText.SlotFrom", "Slot {0} from {1}"); } }                      // a found save; {0}: the slot, {1}: the file or folder
+    public static string Arrow { get { return Lang.T("SavesText.Arrow", "   >   "); } }                                   // between the two in a copy or a move
+    public static string SwapArrow { get { return Lang.T("SavesText.SwapArrow", "   <>   "); } }                              // between the two in a swap
+    public static string Newer { get { return Lang.T("SavesText.Newer", "The save you would replace is NEWER"); } }       // panel headline
+    public static string NewerThere { get { return Lang.T("SavesText.NewerThere", "{0} has a save from {1}."); } }             // its lines; {0}: ThisPc..., {1}: when it was saved
+    public static string NewerYours { get { return Lang.T("SavesText.NewerYours", "You are copying a save from {0}."); } }     // {0}: when it was saved
+    public static string NewerLoses { get { return Lang.T("SavesText.NewerLoses", "This replaces newer progress with older progress."); } }
+    public static string NewerBackup { get { return Lang.T("SavesText.NewerBackup", "The newer save is backed up first."); } }
+    public static string KeepNewer { get { return Lang.T("SavesText.KeepNewer", "Keep the newer save"); } }                   // button
+    public static string ReplaceOlder { get { return Lang.T("SavesText.ReplaceOlder", "Replace it with the older one"); } }      // button
+    public static string CopyTitle { get { return Lang.T("SavesText.CopyTitle", "Copy this save?"); } }                       // panel headline, the slot is empty
+    public static string OverwriteTitle { get { return Lang.T("SavesText.OverwriteTitle", "Overwrite this save?"); } }             // panel headline, the slot holds a save
+    public static string Saved { get { return Lang.T("SavesText.Saved", "Saved {0}"); } }                                 // {0}: when
+    public static string TargetEmpty { get { return Lang.T("SavesText.TargetEmpty", "The target slot is empty."); } }
+    public static string Replaces { get { return Lang.T("SavesText.Replaces", "It replaces the save from {0}. That save is backed up first."); } }  // {0}: when it was saved
+    public static string VaultToo { get { return Lang.T("SavesText.VaultToo", "The Vault is copied too."); } }
+    public static string Copying { get { return Lang.T("SavesText.Copying", "Copying slot {0} to {1}..."); } }              // {0}: the slot, {1}: ThisPc...
+    public static string CopiedTo { get { return Lang.T("SavesText.CopiedTo", "Slot {0} from {1} is now in slot {2} on {3}."); } }  // {0} slot, {1} from, {2} slot, {3} to
+    public static string OldBackedUp { get { return Lang.T("SavesText.OldBackedUp", "The old save is backed up on this PC."); } }
+    public static string ChooseOnHeadset { get { return Lang.T("SavesText.ChooseOnHeadset", "Put the headset on, start the game, and choose Slot {0}."); } }  // {0}: the slot
+    public static string ChooseOnPc { get { return Lang.T("SavesText.ChooseOnPc", "Start the game and choose Slot {0}."); } }  // {0}: the slot
+    public static string ChooseInVenture { get { return Lang.T("SavesText.ChooseInVenture", "Start the game in Venture and choose Slot {0}."); } }  // {0}: the slot
+    public static string NewerSomething { get { return Lang.T("SavesText.NewerSomething", "Something you would replace is NEWER"); } }  // panel headline (the save tool's lines follow)
+    public static string KeepNewerShort { get { return Lang.T("SavesText.KeepNewerShort", "Keep the newer"); } }                   // button
+    public static string ReplaceOlderShort { get { return Lang.T("SavesText.ReplaceOlderShort", "Replace with the older"); } }        // button
+    public static string NothingCopied { get { return Lang.T("SavesText.NothingCopied", "Nothing was copied"); } }                 // panel headline (the save tool's lines follow)
+    public static string NothingChanged { get { return Lang.T("SavesText.NothingChanged", "Nothing was changed"); } }              // panel headline
+    public static string MoveTitle { get { return Lang.T("SavesText.MoveTitle", "Move this save?"); } }                       // panel headline
+    public static string MovesTo { get { return Lang.T("SavesText.MovesTo", "The save moves to the empty slot {0}."); } }   // {0}: the slot
+    public static string SwapTitle { get { return Lang.T("SavesText.SwapTitle", "Swap these two saves?"); } }                 // panel headline
+    public static string SlotSaved { get { return Lang.T("SavesText.SlotSaved", "Slot {0}, saved {1}"); } }                   // {0}: the slot, {1}: when
+    public static string SwapText { get { return Lang.T("SavesText.SwapText", "They trade places. Both are backed up first."); } }
+    public static string Moving { get { return Lang.T("SavesText.Moving", "Moving slot {0} to slot {1} on {2}..."); } }    // {0}, {1}: slots, {2}: ThisPc...
+    public static string Swapping { get { return Lang.T("SavesText.Swapping", "Swapping slot {0} and slot {1} on {2}..."); } }
+    public static string Moved { get { return Lang.T("SavesText.Moved", "The save from slot {0} is now in slot {1} on {2}."); } }
+    public static string Swapped { get { return Lang.T("SavesText.Swapped", "Slot {0} and slot {1} on {2} have traded places."); } }
+    public static string OldStateBackedUp { get { return Lang.T("SavesText.OldStateBackedUp", "The old state is backed up on this PC."); } }
+    public static string NoVentureTitle { get { return Lang.T("SavesText.NoVentureTitle", "No Venture saves found"); } }           // panel headline
+    public static string VentureIs { get { return Lang.T("SavesText.VentureIs", "Venture is the Quest emulator for PC."); } }
+    public static string NoSavesIn { get { return Lang.T("SavesText.NoSavesIn", "No saves found in {0}."); } }                // {0}: the folder
+    public static string PlayVentureOnce { get { return Lang.T("SavesText.PlayVentureOnce", "Play the game in Venture once, then press Refresh."); } }
+    public static string UndoTitle { get { return Lang.T("SavesText.UndoTitle", "Put back the saves from before?"); } }       // panel headline
+    public static string UndoText { get { return Lang.T("SavesText.UndoText", "This undoes the last change on {0}."); } }    // {0}: ThisPc...
+    public static string UndoBackup { get { return Lang.T("SavesText.UndoBackup", "The current saves are backed up first."); } }
+    public static string PutBack { get { return Lang.T("SavesText.PutBack", "Put back"); } }                                // button
+    public static string PuttingBack { get { return Lang.T("SavesText.PuttingBack", "Putting the saves back on {0}..."); } }    // {0}: ThisPc...
+    public static string DropMove { get { return Lang.T("SavesText.DropMove", "move here"); } }                              // on a card while a card is dragged over it
+    public static string DropSwap { get { return Lang.T("SavesText.DropSwap", "swap"); } }
+    public static string DropCopy { get { return Lang.T("SavesText.DropCopy", "copy here"); } }
+    public static string DropOverwrite { get { return Lang.T("SavesText.DropOverwrite", "overwrite"); } }
+    public static string NewGame { get { return Lang.T("SavesText.NewGame", "New game"); } }                                // an empty slot's card
+    public static string Stats { get { return Lang.T("SavesText.Stats", "XP: {0}\nLevel: {1}\nCertifications: {2}\nWork Orders: {3}\nPlaytime: {4}"); } }  // a card, as the game shows it
+    public static string RunInProgress { get { return Lang.T("SavesText.RunInProgress", "Facility Run in Progress"); } }          // a card, as the game shows it
+    public static string CardSaved { get { return Lang.T("SavesText.CardSaved", "saved {0}"); } }                             // a card's foot; {0}: when
+    public static string Slot { get { return Lang.T("SavesText.Slot", "Slot {0}"); } }                                   // a card's name; {0}: 1, 2, 3
+    public static string HintFound { get { return Lang.T("SavesText.HintFound", "Drag a found save onto a slot above to put it there."); } }      // found saves shown, nothing selected
+    public static string HintFoundDrag { get { return Lang.T("SavesText.HintFoundDrag", "Drop it on a slot above to put it there."); } }              // the same, dragging
+    public static string HintDragging { get { return Lang.T("SavesText.HintDragging", "Drop it on the other device to copy it, or on the same device to swap."); } }  // dragging
+    public static string Hint { get { return Lang.T("SavesText.Hint", "Drag a save to the other device to copy it, or within a device to swap."); } }       // nothing selected
+    public static string HintSelected { get { return Lang.T("SavesText.HintSelected", "Click a slot on {0} to copy slot {1} there."); } }             // a save selected; {0}: the other device, {1}: the slot
+    public static string ConnectQuest { get { return Lang.T("SavesText.ConnectQuest", "{0} Connect the Quest by USB, allow USB debugging, and press Refresh."); } }  // amber, the Quest row not read; {0}: its problem
+    public static string VentureMissing { get { return Lang.T("SavesText.VentureMissing", "The game was not found in Venture. Start it there once, then press Refresh."); } }  // amber
+    public static string RunningPc { get { return Lang.T("SavesText.RunningPc", "The game is running on this PC. Quit it before changing saves."); } }  // amber
+    public static string RunningQuest { get { return Lang.T("SavesText.RunningQuest", "The game is open on the headset. Quit it before changing its saves."); } }  // amber
+    public static string RunningVenture { get { return Lang.T("SavesText.RunningVenture", "Venture is running the game. Quit it before changing its saves."); } }   // amber
+    public static string Back { get { return Lang.T("SavesText.Back", "Back"); } }                                       // button
+    public static string Refresh { get { return Lang.T("SavesText.Refresh", "Refresh"); } }                                 // button
+    public static string VaultOn { get { return Lang.T("SavesText.VaultOn", "Vault copied"); } }                            // button: the Vault goes along with a copy or an export
+    public static string VaultOff { get { return Lang.T("SavesText.VaultOff", "Vault not copied"); } }                       // the same button, off
+    public static string FromQuest { get { return Lang.T("SavesText.FromQuest", "From Quest"); } }                            // button: the lower row shows the Quest again
+    public static string FromVenture { get { return Lang.T("SavesText.FromVenture", "From Venture"); } }                        // button: the lower row shows Venture
+    public static string FromFile { get { return Lang.T("SavesText.FromFile", "From a folder or file..."); } }               // button: saves from a folder or a backup file
+    public static string DestPc { get { return Lang.T("SavesText.DestPc", "This PC"); } }                                  // the three buttons that choose where found saves go
+    public static string DestQuest { get { return Lang.T("SavesText.DestQuest", "Quest"); } }
+    public static string DestVenture { get { return Lang.T("SavesText.DestVenture", "Venture"); } }
+    public static string UndoPc { get { return Lang.T("SavesText.UndoPc", "Undo last on PC"); } }                          // button
+    public static string UndoQuest { get { return Lang.T("SavesText.UndoQuest", "Undo last on Quest"); } }                    // button
+    public static string UndoVenture { get { return Lang.T("SavesText.UndoVenture", "Undo last on Venture"); } }                // button
+    public static string Footer { get { return Lang.T("SavesText.Footer", "Replaced, moved, or deleted saves are backed up on this PC first."); } }  // under the buttons
+    public static string PickTitle { get { return Lang.T("SavesText.PickTitle", "Import saves"); } }                          // panel headline, before the file browser
+    public static string PickText { get { return Lang.T("SavesText.PickText", "Pick a folder with saves, or a backup file."); } }
+    public static string PickFolder { get { return Lang.T("SavesText.PickFolder", "Folder..."); } }                            // button
+    public static string PickFile { get { return Lang.T("SavesText.PickFile", "File..."); } }                                // button
+    public static string PickFolderHelp { get { return Lang.T("SavesText.PickFolderHelp", "Pick the folder that holds the saves."); } }  // the folder browser's line
+    public static string PickFileTitle { get { return Lang.T("SavesText.PickFileTitle", "Pick a backup file"); } }                // the file browser's title
+    public static string PickFilter { get { return Lang.T("SavesText.PickFilter", "Backups (*.zip, *.tar, *.tar.gz, *.tgz)|*.zip;*.tar;*.tar.gz;*.tgz;*.gz|All files (*.*)|*.*"); } }
+    public static string NothingFoundTitle { get { return Lang.T("SavesText.NothingFoundTitle", "Nothing to import"); } }             // panel headline (one of the Why lines follows)
+    public static string WhyNone { get { return Lang.T("SavesText.WhyNone", "No saves of the game were found there."); } }
+    public static string WhyMissing { get { return Lang.T("SavesText.WhyMissing", "That folder or file is not there anymore."); } }
+    public static string WhyUnreadable { get { return Lang.T("SavesText.WhyUnreadable", "That file could not be read. Pick a folder, a .zip file, or a .tar file."); } }
+    public static string WhyTooMany { get { return Lang.T("SavesText.WhyTooMany", "That holds too many files to search. Pick the backup itself or a folder closer to the saves."); } }
+    public static string WhyTooBig { get { return Lang.T("SavesText.WhyTooBig", "That holds files far larger than any save. Nothing was taken from it."); } }
+    public static string WhyDamaged { get { return Lang.T("SavesText.WhyDamaged", "The saves there are damaged and cannot be used. Pick another backup."); } }
+    public static string WhyOtherGame { get { return Lang.T("SavesText.WhyOtherGame", "The backups there are of another game. Pick a backup of this game."); } }
+    public static string WhyBackupsNone { get { return Lang.T("SavesText.WhyBackupsNone", "The backup files there hold no saves of the game. Pick another folder or backup."); } }
+    public static string WhyBackupsUnreadable { get { return Lang.T("SavesText.WhyBackupsUnreadable", "The backup files there could not be read. Make a new backup, or pick another one."); } }
+    public static string WhyBackupsUntried { get { return Lang.T("SavesText.WhyBackupsUntried", "The newest backups there could not be used. To use an older one, pick its file."); } }
+    public static string FileMade { get { return Lang.T("SavesText.FileMade", "{0}, made {1}"); } }                          // the found row's info for a backup file; {0}: its name, {1}: when it was made
+    public static string NotAllTitle { get { return Lang.T("SavesText.NotAllTitle", "Not every save is shown"); } }             // panel headline
+    public static string BackupNewest { get { return Lang.T("SavesText.BackupNewest", "The newest of the {0} backups there is shown. To use another, pick its file."); } }  // {0}: how many
+    public static string BackupOlder { get { return Lang.T("SavesText.BackupOlder", "Newer backups there could not be used, so an older one is shown."); } }
+    public static string MoreInside { get { return Lang.T("SavesText.MoreInside", "There are more saves inside. The newest are shown."); } }
+    public static string Damaged { get { return Lang.T("SavesText.Damaged", "Some saves in it are damaged and are left out."); } }
+    public static string Export { get { return Lang.T("SavesText.Export", "Export"); } }                                   // button over a selected card
+    public static string Delete { get { return Lang.T("SavesText.Delete", "Delete"); } }                                   // button over a selected card
+    public static string ExportName { get { return Lang.T("SavesText.ExportName", "{0} slot {1} {2}.zip"); } }                 // the file name offered; {0}: ExportPc..., {1}: the slot, {2}: its date
+    public static string ExportPc { get { return Lang.T("SavesText.ExportPc", "RETUBED"); } }
+    public static string ExportQuest { get { return Lang.T("SavesText.ExportQuest", "Quest"); } }
+    public static string ExportVenture { get { return Lang.T("SavesText.ExportVenture", "Venture"); } }
+    public static string ExportFilter { get { return Lang.T("SavesText.ExportFilter", "Zip files (*.zip)|*.zip"); } }
+    public static string Exporting { get { return Lang.T("SavesText.Exporting", "Saving slot {0}..."); } }                    // {0}: the slot
+    public static string Exported { get { return Lang.T("SavesText.Exported", "Slot {0} from {1} is saved in {2}."); } }     // {0}: the slot, {1}: ThisPc..., {2}: the file name
+    public static string NothingSaved { get { return Lang.T("SavesText.NothingSaved", "Nothing was saved"); } }                  // panel headline (the save tool's lines follow)
+    public static string Deleting { get { return Lang.T("SavesText.Deleting", "Deleting slot {0} on {1}..."); } }            // {0}: the slot, {1}: ThisPc...
 }
 
 // How full the Delete button is, from how long it has been held. Pure, so it can be tested on its own
@@ -499,7 +499,7 @@ internal sealed class SavesView : Control
             questSide.GameRunning = Get(hs, "game_running", false);
             if (!Get(hs, "connected", false))
             {
-                questSide.Problem = Get(hs, "message", "No headset found.");
+                questSide.Problem = Lang.Tr(Get(hs, "message", "No headset found."));
                 questSide.Info = SavesText.NotConnected;
                 ReadSlots(questSide, null);
             }

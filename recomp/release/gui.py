@@ -32,6 +32,8 @@ With --saves, quest, venture and pick also bring over the saves the Venture emul
                           the window puts it in place
   check                   look on the release page now
   set --updates on|off    the update setting
+  set --lang CODE         the language of the window and of the sentences gui.py and modman.py show in it (a code
+                          from status "lang": "en", "zh-CN"; saved in <data>\\launcher.json; RETUBED_LANG wins)
   set --play-past V       RETUBED.exe --play, the update page: Play pressed for version V (not asked again for it)
   playcheck               what RETUBED.exe --play does (reads only what is on disk, never waits): "open" is "stale"
                           (built by another release: the rebuild page), "offer" (a newer release, not passed over for
@@ -96,6 +98,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, RECOMP)
 import first_run as FR  # noqa: E402
 import headset as H  # noqa: E402
+import lang as L  # noqa: E402
 import mods as M  # noqa: E402
 import modbrowse as MB  # noqa: E402
 import modman as MM  # noqa: E402
@@ -114,6 +117,9 @@ STEAM = None    # tests: a steam_shortcut.Steam on their own folder (while OUT i
 # touching the code: TEXT[key] = (where it appears and what its {placeholders} are; the text). The mod manager's are in
 # modman.py, TEXT; the window's own in recomp/release/launcher/*.cs. Lines of headset.py, update.py, and rl_build.py are
 # shown as those print them.
+# Other languages: recomp/release/launcher/lang/<code>.json (lang.py): "gui.<key>" here, "modman.<key>" in modman.py,
+# "LauncherText.<Name>", "ModsText.<Name>", "SavesText.<Name>" in the window; "text": whole English lines of the other
+# modules. The English here stays the fallback for anything a language does not name.
 TEXT = {
     'note_no_quest_saves': ('setup page, after the copy from the Quest (a note on the next page)', 'Your Quest has no saves yet.'),
     'note_quest_saves': ('the same', 'Your Quest saves were brought over.'),
@@ -160,12 +166,14 @@ TEXT = {
     'steam_not_written': ('the same; {error}: Windows\' reason', 'RETUBED could not be added to Steam. {error}'),
     'unexpected': ('"Something went wrong" message; {error}: what Python said', 'Something unexpected went wrong. {error}'),
     'unexpected_report': ('the same; {path}: the file with the details', 'Report it on the project page with {path}.'),
+    'lang_unknown': ('set --lang: a code that is no language of this RETUBED; {code}: it', '{code} is not a language of this RETUBED.'),
 }
 
 
 def T(key, **values):
-    """the player's text for key, with its {placeholders} filled in"""
-    return TEXT[key][1].format(**values)
+    """the player's text for key, with its {placeholders} filled in (lang.py: the language in use, else the English
+    here)"""
+    return L.T('gui.' + key, TEXT[key][1]).format(**values)
 
 
 
@@ -181,7 +189,7 @@ def emit(e, **kw):
 def line(*texts):
     for t in texts:
         for part in str(t).splitlines() or ['']:
-            emit('line', text=part.rstrip())
+            emit('line', text=L.tr(part).rstrip())
 
 
 def percent(text):
@@ -190,13 +198,15 @@ def percent(text):
 
 
 def progress(text, pct=None):
-    text = text.strip()
+    text = L.tr(text.strip())
     if text:
         emit('progress', pct=percent(text) if pct is None else pct, text=text)
 
 
 def result(ok, code=None, **kw):
     code = (0 if ok else 1) if code is None else code
+    if isinstance(kw.get('lines'), list):        # what a message shows: the language's line where lang.py has one
+        kw['lines'] = [L.tr(x) for x in kw['lines']]
     emit('result', ok=bool(ok), code=code, **kw)
     return code
 
@@ -316,6 +326,7 @@ def status(data, start=False):
         'logs': os.path.join(data, 'logs'),
         'mods': MM.view(data),
         'steam': steam_view(data),
+        'lang': {'current': L.current(data), 'available': L.available()},
     }
 
 
@@ -428,8 +439,13 @@ def cmd_playcheck(a):
 def cmd_set(a):
     if getattr(a, 'play_past', None):
         U.save_settings(a.data, play_past=a.play_past)
+    if getattr(a, 'lang', None):
+        if a.lang != L.ENGLISH and not L.catalog(a.lang):
+            return result(False, RB.EXIT['args'], lines=[T('lang_unknown', code=a.lang)])
+        L.set_language(a.data, a.lang)
+        L.use(a.data)
     apply_setting(a)
-    return result(True, on=U.wanted(U.settings(a.data)))
+    return result(True, on=U.wanted(U.settings(a.data)), lang=L.current(a.data))
 
 
 # ------------------------------------------------------------------------------------------------- the game files
@@ -1514,7 +1530,9 @@ def parser():
     p.add_argument('--zip')
     p.add_argument('--feed', help='tests: the address of the list of releases')
     add('check', cmd_check).add_argument('--feed')
-    add('set', cmd_set).add_argument('--play-past', help='--play: Play was pressed on the update page of this version')
+    p = add('set', cmd_set)
+    p.add_argument('--play-past', help='--play: Play was pressed on the update page of this version')
+    p.add_argument('--lang', help='the language of the window and of the sentences gui.py shows (a code from status "lang")')
     add('playcheck', cmd_playcheck)
     p = add('steam', cmd_steam)
     p.add_argument('state', choices=('add', 'skip'))
@@ -1540,6 +1558,7 @@ def main(argv=None):
             pass
     a = parser().parse_args(sys.argv[1:] if argv is None else argv)
     a.data = os.path.abspath(a.data or H.data_dir() or os.path.join(FR.TOP, 'recompdata'))
+    L.use(a.data)               # this run's language: RETUBED_LANG, else <data>\launcher.json, else English
     lock = RB.SetupLock(a.data)
     try:
         # before anything is written (the --addons and --updates choices included): refused at once when busy

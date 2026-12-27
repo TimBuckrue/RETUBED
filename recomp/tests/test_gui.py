@@ -77,7 +77,7 @@ class GuiTest(TF.FirstRunTest):
         self.assertEqual(RB.LOW_MEMORY_LINE, line)
         with open(os.path.join(HERE, '..', 'release', 'launcher', 'Retubed.cs'), encoding='utf-8') as f:
             cs = f.read()
-        self.assertIn(f'public const string LowMemory = "{line}";', cs)
+        self.assertIn(f'Lang.T("LauncherText.LowMemory", "{line}")', cs)
         # on the build page, under its text, when status says so (the first build and a build after an update)
         self.assertIn('Get(st, "low_memory", false) ? LauncherText.LowMemory : null', cs)
 
@@ -711,7 +711,7 @@ class GuiTest(TF.FirstRunTest):
         self.assertFalse(os.path.exists(os.path.join(self.data, 'update', U.ACCEPTED)))
         self.assertEqual(G.T('busy'), RB.BUSY_LINE, 'the window and the build step say the same')
         with open(os.path.join(HERE, '..', 'release', 'launcher', 'Retubed.cs'), encoding='utf-8') as f:
-            self.assertIn(f'public const string Busy = "{RB.BUSY_LINE}";', f.read())
+            self.assertIn(f'Lang.T("LauncherText.Busy", "{RB.BUSY_LINE}")', f.read())
 
     def test_a_build_step_that_finds_the_folder_taken_says_busy(self):
         # another build took the lock between gui.py's look and the build step's own start: rl_build.py exit code 18

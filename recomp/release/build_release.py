@@ -548,7 +548,7 @@ def compile_launcher(stage, tools, top):
     env = dict(os.environ, DOTNET_ROOT=os.path.join(stage, 'dotnet'), DOTNET_MULTILEVEL_LOOKUP='0',
                DOTNET_ROLL_FORWARD='Major', DOTNET_CLI_TELEMETRY_OPTOUT='1')
     for name, sources, libs in (
-            ('RETUBED.exe', ('Retubed.cs', 'SavesView.cs', 'ModsView.cs'), ('mscorlib.dll', 'System.dll', 'System.Core.dll', 'System.Drawing.dll',
+            ('RETUBED.exe', ('Retubed.cs', 'SavesView.cs', 'ModsView.cs', 'Lang.cs'), ('mscorlib.dll', 'System.dll', 'System.Core.dll', 'System.Drawing.dll',
                                                              'System.Windows.Forms.dll', 'System.Web.Extensions.dll')),):
         refs = [os.path.join(fw, n) for n in libs]
         if not all(os.path.isfile(r) for r in refs):

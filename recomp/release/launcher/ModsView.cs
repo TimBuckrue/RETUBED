@@ -33,134 +33,134 @@ using System.Windows.Forms;
 internal static class ModsText
 {
     // ---- the main page and Options
-    public const string MainLink = "Mods";                                   // main page, bottom row, between Options and Details
-    public const string ReadyModsOn = "Mods are on.";                        // "Ready to play" page, after its text, while mods are on
-    public const string OptionsLink = "Mods...";                             // Options, right column: opens the Mods page
+    public static string MainLink { get { return Lang.T("ModsText.MainLink", "Mods"); } }                                   // main page, bottom row, between Options and Details
+    public static string ReadyModsOn { get { return Lang.T("ModsText.ReadyModsOn", "Mods are on."); } }                        // "Ready to play" page, after its text, while mods are on
+    public static string OptionsLink { get { return Lang.T("ModsText.OptionsLink", "Mods..."); } }                             // Options, right column: opens the Mods page
 
     // ---- the Mods page
-    public const string Title = "Mods";                                      // the page's title, top left
-    public const string Switch = "Mods on";                                  // the master switch, top right
-    public const string ConsoleBox = "Console window";                        // the box left of it, while mods are on
-    public const string ConsoleTip = "Shows the BepInEx log in its own window while the game runs.";  // its tooltip
-    public const string Settings = "Settings";                               // small button beside the selected BepInEx plugin
-    public const string SettingsTip = "Change this mod's settings.";         // its tooltip
-    public const string Empty = "No mods installed. Press Install from PC or drop BepInEx plugins and Quest mods here.\n\nMods are unsupported. Turn mods off and check again before you report a problem.";  // the empty list
-    public const string TagBepInEx = "BepInEx";                              // the small label at the right of a BepInEx row
-    public const string TagQuest = "Quest";                                  // the small label at the right of a Quest row
-    public const string Version = "v{0}";                                    // a row's version; {0}: the version
-    public const string NoVersion = "-";                                     // a row's version when the mod has none
-    public const string By = "by {0}";                                       // below the list, the selected mod's author; {0}: the author
-    public const string KindPatcher = "BepInEx patcher";                     // below the list, first line, for a patcher
-    public const string KindLibrary = "Library for other plugins";           // the same, for a DLL without a plugin
-    public const string KindModule = "Prebuilt Quest module";                // the same, for a .hdog
-    public const string NoDescription = "No description.";                   // below the list, when there is nothing else to say
-    public const string SharesFile = "Shares a file with {0}. They are turned on, off, and uninstalled together.";  // below the list; {0}: the other plugins
-    public const string And = " and ";                                       // between names, here and in UninstallShares*
-    public const string AndMore = " and {0} more";                           // after those names when there are more than are listed; {0}: how many
-    public const string OrderRule = "When two Quest mods change the same thing, the lower one in the list wins. When both add something new with the same name, the upper one keeps it.";  // under the list, a Quest mod selected (two or more Quest mods); two lines fit
-    public const string MoveUp = "Up";                                       // small button beside the selected Quest mod
-    public const string MoveDown = "Down";                                   // small button beside it
-    public const string MoveTip = "Change the load order. Ctrl+Up and Ctrl+Down work too.";  // their tooltip
-    public const string Install = "Install from PC";                         // button, bottom row: mod files chosen on this PC
-    public const string Uninstall = "Uninstall";                             // button
-    public const string OpenFolder = "Open mods folder";                     // button
-    public const string Back = "Back";                                       // button
-    public const string Loading = "Loading...";                              // the line under the buttons while the list is read
-    public const string Failed = "Something went wrong. Details has more.";  // the same, when a command failed without saying why
-    public const string StatusMore = "{0} Point here for {1} more.";         // the same, a result of several lines; {0}: the first, {1}: how many more
-    public const string SummaryNames = "Installed {0}.";                     // the same, after an install of several files; {0}: up to three names
-    public const string SummaryCount = "Installed {0} mods.";                // the same, more than three; {0}: how many
-    public const string SummaryNone = "Nothing was installed.";              // the same, none installed
-    public const string SummaryRefusedOne = " 1 file was not installed. Point here for why.";      // added to the three above
-    public const string SummaryRefused = " {0} files were not installed. Point here for why.";     // the same; {0}: how many
-    public const string NoSuchMod = "No mod with the ID {0}.";               // scripted tests only; {0}: the ID
+    public static string Title { get { return Lang.T("ModsText.Title", "Mods"); } }                                      // the page's title, top left
+    public static string Switch { get { return Lang.T("ModsText.Switch", "Mods on"); } }                                  // the master switch, top right
+    public static string ConsoleBox { get { return Lang.T("ModsText.ConsoleBox", "Console window"); } }                        // the box left of it, while mods are on
+    public static string ConsoleTip { get { return Lang.T("ModsText.ConsoleTip", "Shows the BepInEx log in its own window while the game runs."); } }  // its tooltip
+    public static string Settings { get { return Lang.T("ModsText.Settings", "Settings"); } }                               // small button beside the selected BepInEx plugin
+    public static string SettingsTip { get { return Lang.T("ModsText.SettingsTip", "Change this mod's settings."); } }         // its tooltip
+    public static string Empty { get { return Lang.T("ModsText.Empty", "No mods installed. Press Install from PC or drop BepInEx plugins and Quest mods here.\n\nMods are unsupported. Turn mods off and check again before you report a problem."); } }  // the empty list
+    public static string TagBepInEx { get { return Lang.T("ModsText.TagBepInEx", "BepInEx"); } }                              // the small label at the right of a BepInEx row
+    public static string TagQuest { get { return Lang.T("ModsText.TagQuest", "Quest"); } }                                  // the small label at the right of a Quest row
+    public static string Version { get { return Lang.T("ModsText.Version", "v{0}"); } }                                    // a row's version; {0}: the version
+    public static string NoVersion { get { return Lang.T("ModsText.NoVersion", "-"); } }                                     // a row's version when the mod has none
+    public static string By { get { return Lang.T("ModsText.By", "by {0}"); } }                                       // below the list, the selected mod's author; {0}: the author
+    public static string KindPatcher { get { return Lang.T("ModsText.KindPatcher", "BepInEx patcher"); } }                     // below the list, first line, for a patcher
+    public static string KindLibrary { get { return Lang.T("ModsText.KindLibrary", "Library for other plugins"); } }           // the same, for a DLL without a plugin
+    public static string KindModule { get { return Lang.T("ModsText.KindModule", "Prebuilt Quest module"); } }                // the same, for a .hdog
+    public static string NoDescription { get { return Lang.T("ModsText.NoDescription", "No description."); } }                   // below the list, when there is nothing else to say
+    public static string SharesFile { get { return Lang.T("ModsText.SharesFile", "Shares a file with {0}. They are turned on, off, and uninstalled together."); } }  // below the list; {0}: the other plugins
+    public static string And { get { return Lang.T("ModsText.And", " and "); } }                                       // between names, here and in UninstallShares*
+    public static string AndMore { get { return Lang.T("ModsText.AndMore", " and {0} more"); } }                           // after those names when there are more than are listed; {0}: how many
+    public static string OrderRule { get { return Lang.T("ModsText.OrderRule", "When two Quest mods change the same thing, the lower one in the list wins. When both add something new with the same name, the upper one keeps it."); } }  // under the list, a Quest mod selected (two or more Quest mods); two lines fit
+    public static string MoveUp { get { return Lang.T("ModsText.MoveUp", "Up"); } }                                       // small button beside the selected Quest mod
+    public static string MoveDown { get { return Lang.T("ModsText.MoveDown", "Down"); } }                                   // small button beside it
+    public static string MoveTip { get { return Lang.T("ModsText.MoveTip", "Change the load order. Ctrl+Up and Ctrl+Down work too."); } }  // their tooltip
+    public static string Install { get { return Lang.T("ModsText.Install", "Install from PC"); } }                         // button, bottom row: mod files chosen on this PC
+    public static string Uninstall { get { return Lang.T("ModsText.Uninstall", "Uninstall"); } }                             // button
+    public static string OpenFolder { get { return Lang.T("ModsText.OpenFolder", "Open mods folder"); } }                     // button
+    public static string Back { get { return Lang.T("ModsText.Back", "Back"); } }                                       // button
+    public static string Loading { get { return Lang.T("ModsText.Loading", "Loading..."); } }                              // the line under the buttons while the list is read
+    public static string Failed { get { return Lang.T("ModsText.Failed", "Something went wrong. Details has more."); } }  // the same, when a command failed without saying why
+    public static string StatusMore { get { return Lang.T("ModsText.StatusMore", "{0} Point here for {1} more."); } }         // the same, a result of several lines; {0}: the first, {1}: how many more
+    public static string SummaryNames { get { return Lang.T("ModsText.SummaryNames", "Installed {0}."); } }                     // the same, after an install of several files; {0}: up to three names
+    public static string SummaryCount { get { return Lang.T("ModsText.SummaryCount", "Installed {0} mods."); } }                // the same, more than three; {0}: how many
+    public static string SummaryNone { get { return Lang.T("ModsText.SummaryNone", "Nothing was installed."); } }              // the same, none installed
+    public static string SummaryRefusedOne { get { return Lang.T("ModsText.SummaryRefusedOne", " 1 file was not installed. Point here for why."); } }      // added to the three above
+    public static string SummaryRefused { get { return Lang.T("ModsText.SummaryRefused", " {0} files were not installed. Point here for why."); } }     // the same; {0}: how many
+    public static string NoSuchMod { get { return Lang.T("ModsText.NoSuchMod", "No mod with the ID {0}."); } }               // scripted tests only; {0}: the ID
 
     // ---- updates from a mod's GitHub repository (the row's state and the sentences: modman.py TEXT)
-    public const string Update = "Update";                                   // small button beside the selected mod that has a newer version
-    public const string UpdateTip = "Install version {0}. Undo update puts this version back.";  // its tooltip; {0}: the new version
-    public const string UpdateAll = "Update all";                            // small button at the top, when two or more mods have one
-    public const string UpdateAllTip = "Install every mod update.";          // its tooltip
-    public const string UndoUpdate = "Undo update";                          // small button beside the selected mod after an update
-    public const string UndoTip = "Put version {0} back.";                   // its tooltip; {0}: the version before the update
-    public const string Notes = "Notes";                                     // small button: the new version's release notes below the list, and back
-    public const string NotesTip = "What is new in version {0}.";            // its tooltip; {0}: the new version
-    public const string NotesHead = "What is new in {0}";                    // below the list, the first line of the notes; {0}: the version
-    public const string NotesNone = "Its release has no notes.";             // below the list, when the release has none
-    public const string UpdatingOne = "Updating a mod";                      // progress page headline, one mod
-    public const string UpdatingMany = "Updating mods";                      // the same, Update all and the automatic updates
-    public const string AutoUpdate = "Update mods automatically";            // Options, a box under Mods...
-    public const string AutoUpdateTip = "Installs mod updates when RETUBED starts.";  // its tooltip
-    public const string AutoUpdated = "Updated {0}.";                        // "Ready to play" page, first line after the automatic updates; {0}: "F45-Redux v4.3.1" or "A v1 and B v2"
+    public static string Update { get { return Lang.T("ModsText.Update", "Update"); } }                                   // small button beside the selected mod that has a newer version
+    public static string UpdateTip { get { return Lang.T("ModsText.UpdateTip", "Install version {0}. Undo update puts this version back."); } }  // its tooltip; {0}: the new version
+    public static string UpdateAll { get { return Lang.T("ModsText.UpdateAll", "Update all"); } }                            // small button at the top, when two or more mods have one
+    public static string UpdateAllTip { get { return Lang.T("ModsText.UpdateAllTip", "Install every mod update."); } }          // its tooltip
+    public static string UndoUpdate { get { return Lang.T("ModsText.UndoUpdate", "Undo update"); } }                          // small button beside the selected mod after an update
+    public static string UndoTip { get { return Lang.T("ModsText.UndoTip", "Put version {0} back."); } }                   // its tooltip; {0}: the version before the update
+    public static string Notes { get { return Lang.T("ModsText.Notes", "Notes"); } }                                     // small button: the new version's release notes below the list, and back
+    public static string NotesTip { get { return Lang.T("ModsText.NotesTip", "What is new in version {0}."); } }            // its tooltip; {0}: the new version
+    public static string NotesHead { get { return Lang.T("ModsText.NotesHead", "What is new in {0}"); } }                    // below the list, the first line of the notes; {0}: the version
+    public static string NotesNone { get { return Lang.T("ModsText.NotesNone", "Its release has no notes."); } }             // below the list, when the release has none
+    public static string UpdatingOne { get { return Lang.T("ModsText.UpdatingOne", "Updating a mod"); } }                      // progress page headline, one mod
+    public static string UpdatingMany { get { return Lang.T("ModsText.UpdatingMany", "Updating mods"); } }                      // the same, Update all and the automatic updates
+    public static string AutoUpdate { get { return Lang.T("ModsText.AutoUpdate", "Update mods automatically"); } }            // Options, a box under Mods...
+    public static string AutoUpdateTip { get { return Lang.T("ModsText.AutoUpdateTip", "Installs mod updates when RETUBED starts."); } }  // its tooltip
+    public static string AutoUpdated { get { return Lang.T("ModsText.AutoUpdated", "Updated {0}."); } }                        // "Ready to play" page, first line after the automatic updates; {0}: "F45-Redux v4.3.1" or "A v1 and B v2"
 
     // ---- the mod list (BrowseView, below; its sentences, like "The mod list could not be reached...", are in modman.py
     // TEXT, browse_*). Its rows use Version, By, TagBepInEx, TagQuest above, and its Update button is Update above
-    public const string BrowseMods = "Mod browser";                          // the first button on the Mods page: opens the mod list
-    public const string ListTitle = "Mod browser";                           // title of the view, the same as the button that opens it
-    public const string Search = "Search";                                   // the grey hint in a search box while it is empty (the Mods page and the mod list)
-    public const string ListEmpty = "No mods are listed yet.";               // in the list, when the mod list has none
-    public const string ListNoMatch = "No mod matches your search.";         // in the list, when the search leaves none (both pages)
-    public const string InstallMod = "Install";                              // button: the selected mod, and the mods it needs first
-    public const string Refresh = "Refresh";                                 // button: the list is read again
-    public const string HomePage = "Home page";                              // small button beside the selected mod: its page on GitHub, in the browser
-    public const string InstalledVersion = "Version {0} is installed.";      // below the list, a mod that is installed; {0}: its version
-    public const string Needs = "Needs {0}.";                                // below the list; {0}: the mods it needs, "A" or "A and B" (And, ListComma, ListLast)
-    public const string License = "License: {0}";                            // below the list; {0}: the mod's license, as its author gives it
-    public const string Tags = "Tags: {0}";                                  // below the list; {0}: its tags, "weapons, tools"
+    public static string BrowseMods { get { return Lang.T("ModsText.BrowseMods", "Mod browser"); } }                          // the first button on the Mods page: opens the mod list
+    public static string ListTitle { get { return Lang.T("ModsText.ListTitle", "Mod browser"); } }                           // title of the view, the same as the button that opens it
+    public static string Search { get { return Lang.T("ModsText.Search", "Search"); } }                                   // the grey hint in a search box while it is empty (the Mods page and the mod list)
+    public static string ListEmpty { get { return Lang.T("ModsText.ListEmpty", "No mods are listed yet."); } }               // in the list, when the mod list has none
+    public static string ListNoMatch { get { return Lang.T("ModsText.ListNoMatch", "No mod matches your search."); } }         // in the list, when the search leaves none (both pages)
+    public static string InstallMod { get { return Lang.T("ModsText.InstallMod", "Install"); } }                              // button: the selected mod, and the mods it needs first
+    public static string Refresh { get { return Lang.T("ModsText.Refresh", "Refresh"); } }                                 // button: the list is read again
+    public static string HomePage { get { return Lang.T("ModsText.HomePage", "Home page"); } }                              // small button beside the selected mod: its page on GitHub, in the browser
+    public static string InstalledVersion { get { return Lang.T("ModsText.InstalledVersion", "Version {0} is installed."); } }      // below the list, a mod that is installed; {0}: its version
+    public static string Needs { get { return Lang.T("ModsText.Needs", "Needs {0}."); } }                                // below the list; {0}: the mods it needs, "A" or "A and B" (And, ListComma, ListLast)
+    public static string License { get { return Lang.T("ModsText.License", "License: {0}"); } }                            // below the list; {0}: the mod's license, as its author gives it
+    public static string Tags { get { return Lang.T("ModsText.Tags", "Tags: {0}"); } }                                  // below the list; {0}: its tags, "weapons, tools"
 
     // ---- a plugin's settings (the Settings view; its sentences, like "Start the game once...", are in modman.py TEXT)
-    public const string SettingsTitle = "Settings";                          // the view's title, top left
-    public const string Save = "Save";                                       // its buttons
-    public const string Defaults = "Defaults";
-    public const string DefaultsTip = "Set every value to its default. Nothing is saved until you press Save.";  // tooltip of Defaults
-    public const string DefaultValue = "Default: {0}";                       // tooltip of a setting's name; {0}: its default value
-    public const string DefaultEmpty = "Default: empty";                     // the same, when the default is empty
-    public const string Browse = "Browse...";                                // button beside a folder setting
-    public const string BrowseTitle = "Choose the folder for {0}.";          // the folder window's text; {0}: the setting
+    public static string SettingsTitle { get { return Lang.T("ModsText.SettingsTitle", "Settings"); } }                          // the view's title, top left
+    public static string Save { get { return Lang.T("ModsText.Save", "Save"); } }                                       // its buttons
+    public static string Defaults { get { return Lang.T("ModsText.Defaults", "Defaults"); } }
+    public static string DefaultsTip { get { return Lang.T("ModsText.DefaultsTip", "Set every value to its default. Nothing is saved until you press Save."); } }  // tooltip of Defaults
+    public static string DefaultValue { get { return Lang.T("ModsText.DefaultValue", "Default: {0}"); } }                       // tooltip of a setting's name; {0}: its default value
+    public static string DefaultEmpty { get { return Lang.T("ModsText.DefaultEmpty", "Default: empty"); } }                     // the same, when the default is empty
+    public static string Browse { get { return Lang.T("ModsText.Browse", "Browse..."); } }                                // button beside a folder setting
+    public static string BrowseTitle { get { return Lang.T("ModsText.BrowseTitle", "Choose the folder for {0}."); } }          // the folder window's text; {0}: the setting
 
     // ---- turning mods on (the progress page, and its message when it did not work)
-    public const string OnTitle = "Turning mods on";                         // progress page headline
-    public const string OnText = "BepInEx is downloaded once. It is under 1 MB.";  // its text
-    public const string OnFailedTitle = "Mods were not turned on";           // message headline (its text: modman.py, bepinex_*)
-    public const string Ok = "OK";                                           // the message's button
+    public static string OnTitle { get { return Lang.T("ModsText.OnTitle", "Turning mods on"); } }                         // progress page headline
+    public static string OnText { get { return Lang.T("ModsText.OnText", "BepInEx is downloaded once. It is under 1 MB."); } }  // its text
+    public static string OnFailedTitle { get { return Lang.T("ModsText.OnFailedTitle", "Mods were not turned on"); } }           // message headline (its text: modman.py, bepinex_*)
+    public static string Ok { get { return Lang.T("ModsText.Ok", "OK"); } }                                           // the message's button
 
     // ---- installing (the file window, the progress page, the message when some files were refused)
-    public const string DialogTitle = "Install mods";                        // the file window's title
-    public const string DialogFilter = "Mods (*.dll, *.zip, *.h3mod, *.hdog)|*.dll;*.zip;*.h3mod;*.hdog|All files (*.*)|*.*"; // its file types: "label|patterns|label|patterns"
-    public const string InstallingOne = "Installing a mod";                  // progress page headline, one file
-    public const string InstallingMany = "Installing {0} mods";              // the same, several; {0}: how many
-    public const string NotEverything = "Not everything was installed";      // message headline when some files were refused (its text: their lines)
-    public const string NothingInstalled = "Nothing was installed";          // the same, when none was installed
+    public static string DialogTitle { get { return Lang.T("ModsText.DialogTitle", "Install mods"); } }                        // the file window's title
+    public static string DialogFilter { get { return Lang.T("ModsText.DialogFilter", "Mods (*.dll, *.zip, *.h3mod, *.hdog)|*.dll;*.zip;*.h3mod;*.hdog|All files (*.*)|*.*"); } } // its file types: "label|patterns|label|patterns"
+    public static string InstallingOne { get { return Lang.T("ModsText.InstallingOne", "Installing a mod"); } }                  // progress page headline, one file
+    public static string InstallingMany { get { return Lang.T("ModsText.InstallingMany", "Installing {0} mods"); } }              // the same, several; {0}: how many
+    public static string NotEverything { get { return Lang.T("ModsText.NotEverything", "Not everything was installed"); } }      // message headline when some files were refused (its text: their lines)
+    public static string NothingInstalled { get { return Lang.T("ModsText.NothingInstalled", "Nothing was installed"); } }          // the same, when none was installed
 
     // ---- uninstalling (asked first)
-    public const string UninstallTitle = "Uninstall {0}?";                   // the question's headline; {0}: the mod
-    public const string UninstallSharesOne = "{0} shares its file and is uninstalled too.";        // its text; {0}: the other plugin
-    public const string UninstallSharesMany = "{0} share its file and are uninstalled too.";       // the same; {0}: "A and B"
-    public const string NeededByOne = "{0} needs it and does not load without it.";   // its text, and Turn off's, when another mod that is on needs it; {0}: that mod
-    public const string NeededByMany = "{0} need it and do not load without it.";     // the same, several; {0}: "A and B", "A, B, and C", "A, B, C and 12 more"
-    public const string ListComma = ", ";                                    // between names in NeededByMany
-    public const string ListLast = ", and ";                                 // before the last of three or more names there
-    public const string TurnOffTitle = "Turn off {0}?";                      // the question's headline when its box is unchecked and another mod that is on needs it; {0}: the mod
-    public const string TurnOffYes = "Turn off";                             // its button (and Cancel)
-    public const string KeepSettings = "Keep settings";                      // the box under its text, checked by default, for a BepInEx mod with a settings file
-    public const string UninstallYes = "Uninstall";                          // button
-    public const string Cancel = "Cancel";                                   // button
-    public const string Uninstalling = "Uninstalling {0}";                   // the page while it is removed; {0}: the mod
+    public static string UninstallTitle { get { return Lang.T("ModsText.UninstallTitle", "Uninstall {0}?"); } }                   // the question's headline; {0}: the mod
+    public static string UninstallSharesOne { get { return Lang.T("ModsText.UninstallSharesOne", "{0} shares its file and is uninstalled too."); } }        // its text; {0}: the other plugin
+    public static string UninstallSharesMany { get { return Lang.T("ModsText.UninstallSharesMany", "{0} share its file and are uninstalled too."); } }       // the same; {0}: "A and B"
+    public static string NeededByOne { get { return Lang.T("ModsText.NeededByOne", "{0} needs it and does not load without it."); } }   // its text, and Turn off's, when another mod that is on needs it; {0}: that mod
+    public static string NeededByMany { get { return Lang.T("ModsText.NeededByMany", "{0} need it and do not load without it."); } }     // the same, several; {0}: "A and B", "A, B, and C", "A, B, C and 12 more"
+    public static string ListComma { get { return Lang.T("ModsText.ListComma", ", "); } }                                    // between names in NeededByMany
+    public static string ListLast { get { return Lang.T("ModsText.ListLast", ", and "); } }                                 // before the last of three or more names there
+    public static string TurnOffTitle { get { return Lang.T("ModsText.TurnOffTitle", "Turn off {0}?"); } }                      // the question's headline when its box is unchecked and another mod that is on needs it; {0}: the mod
+    public static string TurnOffYes { get { return Lang.T("ModsText.TurnOffYes", "Turn off"); } }                             // its button (and Cancel)
+    public static string KeepSettings { get { return Lang.T("ModsText.KeepSettings", "Keep settings"); } }                      // the box under its text, checked by default, for a BepInEx mod with a settings file
+    public static string UninstallYes { get { return Lang.T("ModsText.UninstallYes", "Uninstall"); } }                          // button
+    public static string Cancel { get { return Lang.T("ModsText.Cancel", "Cancel"); } }                                   // button
+    public static string Uninstalling { get { return Lang.T("ModsText.Uninstalling", "Uninstalling {0}"); } }                   // the page while it is removed; {0}: the mod
 
     // ---- before Play: the Quest mods are set up
-    public const string PrepareTitle = "Setting up Quest mods";              // progress page headline
-    public const string PrepareText = "This takes a few seconds.";           // its text
-    public const string PrepareFailedTitle = "Some Quest mods will not load";  // message headline (its text: modman.py, prepare_*)
-    public const string PlayAnyway = "Play anyway";                          // its buttons
-    public const string ModsButton = "Mods";
-    public const string BackButton = "Back";
+    public static string PrepareTitle { get { return Lang.T("ModsText.PrepareTitle", "Setting up Quest mods"); } }              // progress page headline
+    public static string PrepareText { get { return Lang.T("ModsText.PrepareText", "This takes a few seconds."); } }           // its text
+    public static string PrepareFailedTitle { get { return Lang.T("ModsText.PrepareFailedTitle", "Some Quest mods will not load"); } }  // message headline (its text: modman.py, prepare_*)
+    public static string PlayAnyway { get { return Lang.T("ModsText.PlayAnyway", "Play anyway"); } }                          // its buttons
+    public static string ModsButton { get { return Lang.T("ModsText.ModsButton", "Mods"); } }
+    public static string BackButton { get { return Lang.T("ModsText.BackButton", "Back"); } }
 
     // ---- files dropped on the main page (or on RETUBED.exe)
-    public const string LookingFiles = "Looking at the files";               // the page while they are looked at
-    public const string IsModTitle = "This is a mod, not a RETUBED update";  // message headline, one mod file (its text: modman.py, what_*)
-    public const string AreModsTitle = "These are mods";                     // the same, several
-    public const string InstallOnPage = "Install on the Mods page";          // its buttons
-    public const string NotUpdateTitle = "That is not a RETUBED update";     // message headline, other files
-    public const string NotUpdateText = "Drop a RETUBED release zip here to update. Mods go on the Mods page.";  // after the lines that say what each file is
+    public static string LookingFiles { get { return Lang.T("ModsText.LookingFiles", "Looking at the files"); } }               // the page while they are looked at
+    public static string IsModTitle { get { return Lang.T("ModsText.IsModTitle", "This is a mod, not a RETUBED update"); } }  // message headline, one mod file (its text: modman.py, what_*)
+    public static string AreModsTitle { get { return Lang.T("ModsText.AreModsTitle", "These are mods"); } }                     // the same, several
+    public static string InstallOnPage { get { return Lang.T("ModsText.InstallOnPage", "Install on the Mods page"); } }          // its buttons
+    public static string NotUpdateTitle { get { return Lang.T("ModsText.NotUpdateTitle", "That is not a RETUBED update"); } }     // message headline, other files
+    public static string NotUpdateText { get { return Lang.T("ModsText.NotUpdateText", "Drop a RETUBED release zip here to update. Mods go on the Mods page."); } }  // after the lines that say what each file is
 }
 
 internal sealed class ModItem

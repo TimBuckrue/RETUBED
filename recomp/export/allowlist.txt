@@ -96,6 +96,7 @@ recomp/release/*.py
 recomp/release/*.json
 recomp/release/launcher/*.cs
 recomp/release/launcher/*.ico                 # the icon of RETUBED.exe (see NOTICE.md)
+recomp/release/launcher/lang/*.json           # the window's languages (lang.py, Lang.cs): English is in the code
 recomp/release/licenses/*.txt
 
 # ---------------------------------------------------------------------------------------------------------------------

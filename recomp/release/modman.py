@@ -75,6 +75,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import mods as M  # noqa: E402
 import bepcfg  # noqa: E402
+import lang as L  # noqa: E402
 
 SUBS = ('plugins', 'patchers')
 QUEST_EXT = ('.h3mod', '.hdog')
@@ -400,19 +401,23 @@ def _clean_tree(v, cap=1000):
 
 
 def T(key, **values):
-    """the player's text for key, with its {placeholders} filled in (the values cleaned: they often come from a mod)"""
-    return TEXT[key][1].format(**{k: clean(v, 400) if isinstance(v, str) else v for k, v in values.items()})
+    """the player's text for key, with its {placeholders} filled in (the values cleaned: they often come from a mod;
+    lang.py: the language in use, else the English in TEXT)"""
+    return L.T('modman.' + key, TEXT[key][1]).format(**{k: clean(v, 400) if isinstance(v, str) else v for k, v in values.items()})
 
 
-# what the list's state column shows for a need (it is narrow), and the sentence below the list for the selected mod
-NEED_SHORT = {NEED_BEPINEX: T('state_needs_bepinex'), NEED_PREPARE: T('state_prepare'), NEED_BUILD: T('state_after_setup')}
-NEED_NOTE = {NEED_BEPINEX: T('note_needs_bepinex'), NEED_PREPARE: T('note_prepare'), NEED_BUILD: T('note_after_setup')}
+# what the list's state column shows for a need (it is narrow), and the sentence below the list for the selected mod:
+# the TEXT keys (T is called when the row is made: the language is chosen after this module is imported)
+NEED_SHORT = {NEED_BEPINEX: 'state_needs_bepinex', NEED_PREPARE: 'state_prepare', NEED_BUILD: 'state_after_setup'}
+NEED_NOTE = {NEED_BEPINEX: 'note_needs_bepinex', NEED_PREPARE: 'note_prepare', NEED_BUILD: 'note_after_setup'}
 
 
 def _need_state(needs):
     """(short state, note sentence) of the first need the row itself says (mods off is said by the switch)"""
     n = next((x for x in needs if x != NEED_OFF), None)
-    return (NEED_SHORT.get(n, n), NEED_NOTE.get(n, '')) if n else ('', '')
+    if not n:
+        return '', ''
+    return (T(NEED_SHORT[n]) if n in NEED_SHORT else n), (T(NEED_NOTE[n]) if n in NEED_NOTE else '')
 
 
 class Refuse(Exception):

@@ -18,7 +18,8 @@
 //   Saves             the save slots of this PC and of the Quest: copy one across, swap two (SavesView.cs)
 //   Options           the update setting, look for an update now, set up again; a link to the Mods page
 //                     and Add to Steam (gui.py steam add: RETUBED.exe --play as a non-Steam game, also offered once
-//                     on the page after a build)
+//                     on the page after a build); the language of the window (launcher/Lang.cs: one entry per file in
+//                     launcher/lang/, saved with gui.py set --lang; the window starts again in it)
 //   Mods              every mod, BepInEx plugins and Quest mods, in one list (ModsView.cs; gui.py mods ...): install,
 //                     turn on and off, uninstall, and the master switch (off by default: gui.py mods on|off; on
 //                     downloads BepInEx once into <data>\mods). Files dropped there are installed. Before Play, Quest
@@ -64,7 +65,8 @@
 //          back to the page), updates (waits for the background look for mod updates and the list it changes),
 //          update=ID, updateall, undo=ID, notes=ID (a mod update from its GitHub repository), search=TEXT, back,
 //          browse (the mod list, and on it: search=TEXT, select=ID, install or install=ID, refresh, back);
-//          drop=PATH[|PATH...] there installs too); in Options, modsauto=on|off (Update mods automatically);
+//          drop=PATH[|PATH...] there installs too); in Options, modsauto=on|off (Update mods automatically) and
+//          lang=CODE (the language: the window starts again in it, with the steps left);
 //          --shots DIR (a PNG of every page), --saves-dest DIR and
 //          --saves-adb EXE (the Saves page works on that saves folder / with that adb); Play (Debug): --test-shift
 //          (Shift counts as held), steps shift / unshift (the same, with a picture), playcmd=FILE (what Play would run,
@@ -97,222 +99,225 @@ using System.Windows.Forms;
 internal static class LauncherText
 {
     // ---- always there
-    public const string Title = "RETUBED";                                   // the window's title and headline
-    public const string Version = "Version {0} for game build {1}";          // under the headline; {0}: RETUBED's version, {1}: the game build
-    public const string VersionDated = "Version {0} for game build {1} ({2})";  // the same with the store's name of the build; {2}: that name
-    public const string Saves = "Saves";                                     // link, bottom row
-    public const string Options = "Options";                                 // link, bottom row
-    public const string Details = "Details";                                 // link, bottom row: shows the log under the page
-    public const string Stop = "Stop";                                       // button on progress pages
-    public const string Back = "Back";                                       // button
-    public const string Ok = "OK";                                           // button
-    public const string Cancel = "Cancel";                                   // button
-    public const string Close = "Close";                                     // button
-    public const string TryAgain = "Try again";                              // button
-    public const string Failed = "Something went wrong. Details has more.";  // a message's text when the step gave no reason
-    public const string Loading = "Loading...";                              // the page while the window looks at its folder
+    public static string Title { get { return Lang.T("LauncherText.Title", "RETUBED"); } }                                   // the window's title and headline
+    public static string Version { get { return Lang.T("LauncherText.Version", "Version {0} for game build {1}"); } }          // under the headline; {0}: RETUBED's version, {1}: the game build
+    public static string VersionDated { get { return Lang.T("LauncherText.VersionDated", "Version {0} for game build {1} ({2})"); } }  // the same with the store's name of the build; {2}: that name
+    public static string Saves { get { return Lang.T("LauncherText.Saves", "Saves"); } }                                     // link, bottom row
+    public static string Options { get { return Lang.T("LauncherText.Options", "Options"); } }                                 // link, bottom row
+    public static string Details { get { return Lang.T("LauncherText.Details", "Details"); } }                                 // link, bottom row: shows the log under the page
+    public static string Stop { get { return Lang.T("LauncherText.Stop", "Stop"); } }                                       // button on progress pages
+    public static string Back { get { return Lang.T("LauncherText.Back", "Back"); } }                                       // button
+    public static string Ok { get { return Lang.T("LauncherText.Ok", "OK"); } }                                           // button
+    public static string Cancel { get { return Lang.T("LauncherText.Cancel", "Cancel"); } }                                   // button
+    public static string Close { get { return Lang.T("LauncherText.Close", "Close"); } }                                     // button
+    public static string TryAgain { get { return Lang.T("LauncherText.TryAgain", "Try again"); } }                              // button
+    public static string Failed { get { return Lang.T("LauncherText.Failed", "Something went wrong. Details has more."); } }  // a message's text when the step gave no reason
+    public static string Loading { get { return Lang.T("LauncherText.Loading", "Loading..."); } }                              // the page while the window looks at its folder
 
     // ---- the first page and setting up again
-    public const string NoStatusTitle = "Something went wrong";              // message headline: the window could not read its own folder
-    public const string NoStatus = "RETUBED could not read its own folder."; // its text
-    public const string BringSaves = "Bring my saves over";                  // checkbox on the setup pages
-    public const string UpdatesAuto = "Check for updates automatically";     // checkbox on the setup pages and in Options
-    public const string CheckDlc = "Check for pre-order DLC";                // checkbox on the setup pages
-    public const string ImportDlc = "Import pre-order DLC";                  // checkbox on the Venture page
-    public const string BrowseDlc = "Browse for the pre-order DLC file...";  // link under the checkboxes
-    public const string DlcIncluded = "Pre-order DLC included. Choose another file...";  // the same link once the file is here
-    public const string PathTitle = "Move RETUBED to a shorter folder";      // message headline: the folder's path is too long for the build
-    public const string PathText = "This folder's path is {0} characters long. The build needs {1} or fewer.\n1. Close RETUBED.\n2. Move this folder somewhere short, like C:\\RETUBED.\n3. Start RETUBED.exe there.\nZip programs often put the folder inside a second folder with the same name. Move the inner one.";  // its text; {0}: the length, {1}: the most
-    public const string OpenFolder = "Open this folder";                     // its button
-    public const string LowSpace = "Only {0} GB free on this drive. About {1} GB are needed.";  // added to the setup pages' text; {0}, {1}: GB
-    public const string FromQuest = "From my Quest";                         // button
-    public const string FromVenture = "From Venture";                        // button
-    public const string FromPc = "From this PC...";                          // button
-    public const string ComingFromVenture = "Coming from Venture?";          // button on the first page
-    public const string Continue = "Continue";                               // button: the build goes on
-    public const string AgainTitle = "Set up again";                         // headline (Options, Restart setup)
-    public const string AgainText = "The game will be built again.";         // its text
-    public const string ContinueTitle = "Continue the setup";                // headline: the game files are here, the build stopped earlier
-    public const string ContinueText = "The build picks up where it stopped.";  // its text
-    public const string WhereTitle = "Where is your copy of the game?";      // headline of the first page
+    public static string NoStatusTitle { get { return Lang.T("LauncherText.NoStatusTitle", "Something went wrong"); } }              // message headline: the window could not read its own folder
+    public static string NoStatus { get { return Lang.T("LauncherText.NoStatus", "RETUBED could not read its own folder."); } } // its text
+    public static string BringSaves { get { return Lang.T("LauncherText.BringSaves", "Bring my saves over"); } }                  // checkbox on the setup pages
+    public static string UpdatesAuto { get { return Lang.T("LauncherText.UpdatesAuto", "Check for updates automatically"); } }     // checkbox on the setup pages and in Options
+    public static string CheckDlc { get { return Lang.T("LauncherText.CheckDlc", "Check for pre-order DLC"); } }                // checkbox on the setup pages
+    public static string ImportDlc { get { return Lang.T("LauncherText.ImportDlc", "Import pre-order DLC"); } }                  // checkbox on the Venture page
+    public static string BrowseDlc { get { return Lang.T("LauncherText.BrowseDlc", "Browse for the pre-order DLC file..."); } }  // link under the checkboxes
+    public static string DlcIncluded { get { return Lang.T("LauncherText.DlcIncluded", "Pre-order DLC included. Choose another file..."); } }  // the same link once the file is here
+    public static string PathTitle { get { return Lang.T("LauncherText.PathTitle", "Move RETUBED to a shorter folder"); } }      // message headline: the folder's path is too long for the build
+    public static string PathText { get { return Lang.T("LauncherText.PathText", "This folder's path is {0} characters long. The build needs {1} or fewer.\n1. Close RETUBED.\n2. Move this folder somewhere short, like C:\\RETUBED.\n3. Start RETUBED.exe there.\nZip programs often put the folder inside a second folder with the same name. Move the inner one."); } }  // its text; {0}: the length, {1}: the most
+    public static string OpenFolder { get { return Lang.T("LauncherText.OpenFolder", "Open this folder"); } }                     // its button
+    public static string LowSpace { get { return Lang.T("LauncherText.LowSpace", "Only {0} GB free on this drive. About {1} GB are needed."); } }  // added to the setup pages' text; {0}, {1}: GB
+    public static string FromQuest { get { return Lang.T("LauncherText.FromQuest", "From my Quest"); } }                         // button
+    public static string FromVenture { get { return Lang.T("LauncherText.FromVenture", "From Venture"); } }                        // button
+    public static string FromPc { get { return Lang.T("LauncherText.FromPc", "From this PC..."); } }                          // button
+    public static string ComingFromVenture { get { return Lang.T("LauncherText.ComingFromVenture", "Coming from Venture?"); } }          // button on the first page
+    public static string Continue { get { return Lang.T("LauncherText.Continue", "Continue"); } }                               // button: the build goes on
+    public static string AgainTitle { get { return Lang.T("LauncherText.AgainTitle", "Set up again"); } }                         // headline (Options, Restart setup)
+    public static string AgainText { get { return Lang.T("LauncherText.AgainText", "The game will be built again."); } }         // its text
+    public static string ContinueTitle { get { return Lang.T("LauncherText.ContinueTitle", "Continue the setup"); } }                // headline: the game files are here, the build stopped earlier
+    public static string ContinueText { get { return Lang.T("LauncherText.ContinueText", "The build picks up where it stopped."); } }  // its text
+    public static string WhereTitle { get { return Lang.T("LauncherText.WhereTitle", "Where is your copy of the game?"); } }      // headline of the first page
 
     // ---- after an update of RETUBED
-    public const string UpdatedTitle = "RETUBED was updated";                // headline
-    public const string UpdatedRebuild = "Version {0} rebuilds the game from the files already on this PC. No headset needed. It is quicker than the first build. Your saves and settings stay.";  // its text; {0}: the version
-    public const string UpdatedOtherBuild = "Version {0} is for game build {1}. Update the game on your Quest or in Venture, then get the new game files. Until then, you can play the game as it is.";  // its text when the game build changed; {0}: version, {1}: build
-    public const string BuildNow = "Build now";                              // button
-    public const string PlayAsIs = "Play as it is";                          // button
+    public static string UpdatedTitle { get { return Lang.T("LauncherText.UpdatedTitle", "RETUBED was updated"); } }                // headline
+    public static string UpdatedRebuild { get { return Lang.T("LauncherText.UpdatedRebuild", "Version {0} rebuilds the game from the files already on this PC. No headset needed. It is quicker than the first build. Your saves and settings stay."); } }  // its text; {0}: the version
+    public static string UpdatedOtherBuild { get { return Lang.T("LauncherText.UpdatedOtherBuild", "Version {0} is for game build {1}. Update the game on your Quest or in Venture, then get the new game files. Until then, you can play the game as it is."); } }  // its text when the game build changed; {0}: version, {1}: build
+    public static string BuildNow { get { return Lang.T("LauncherText.BuildNow", "Build now"); } }                              // button
+    public static string PlayAsIs { get { return Lang.T("LauncherText.PlayAsIs", "Play as it is"); } }                          // button
 
     // ---- ready to play
-    public const string ReadyTitle = "Ready to play";                        // headline
-    public const string ReadyText = "Start Quest Link, Air Link, Virtual Desktop, or SteamVR. Then put on your headset and press Play.";  // its text
-    public const string NoRuntime = "No VR software found. Install and start Quest Link, Virtual Desktop, or SteamVR, then press Play.";  // its text when no OpenXR runtime is set up
-    public const string Play = "Play";                                       // button
-    public const string PlayDebug = "Play (Debug)";                          // the same button while Shift is held
-    public const string UpdateTo = "Update to {0}";                          // button; {0}: the version
-    public const string CheckUpdates = "Check for updates";                  // button
-    public const string AvailableTitle = "RETUBED {0} is available";         // headline of the page that offers it before the game is set up or rebuilt; {0}: its version
-    public const string Available = "RETUBED {0} is available.";             // the page's text when a newer release was found; {0}: its version (its notes follow, a line each)
-    public const string NeedsQuest = "It is for a newer game version. You will need your Quest with the game updated.";  // added to it
-    public const string LastToday = "today";                                 // {0} of LastChecked
-    public const string LastYesterday = "yesterday";                         // {0} of LastChecked
-    public const string LastChecked = "Last checked for updates {0} at {1}.";  // under the ready text; {0}: today, yesterday, or a date, {1}: the time
-    public const string NeverChecked = "Never checked for updates.";         // the same, before the first look
-    public const string AutoOff = "Automatic checks are off.";               // added to the two above
+    public static string ReadyTitle { get { return Lang.T("LauncherText.ReadyTitle", "Ready to play"); } }                        // headline
+    public static string ReadyText { get { return Lang.T("LauncherText.ReadyText", "Start Quest Link, Air Link, Virtual Desktop, or SteamVR. Then put on your headset and press Play."); } }  // its text
+    public static string NoRuntime { get { return Lang.T("LauncherText.NoRuntime", "No VR software found. Install and start Quest Link, Virtual Desktop, or SteamVR, then press Play."); } }  // its text when no OpenXR runtime is set up
+    public static string Play { get { return Lang.T("LauncherText.Play", "Play"); } }                                       // button
+    public static string PlayDebug { get { return Lang.T("LauncherText.PlayDebug", "Play (Debug)"); } }                          // the same button while Shift is held
+    public static string UpdateTo { get { return Lang.T("LauncherText.UpdateTo", "Update to {0}"); } }                          // button; {0}: the version
+    public static string CheckUpdates { get { return Lang.T("LauncherText.CheckUpdates", "Check for updates"); } }                  // button
+    public static string AvailableTitle { get { return Lang.T("LauncherText.AvailableTitle", "RETUBED {0} is available"); } }         // headline of the page that offers it before the game is set up or rebuilt; {0}: its version
+    public static string Available { get { return Lang.T("LauncherText.Available", "RETUBED {0} is available."); } }             // the page's text when a newer release was found; {0}: its version (its notes follow, a line each)
+    public static string NeedsQuest { get { return Lang.T("LauncherText.NeedsQuest", "It is for a newer game version. You will need your Quest with the game updated."); } }  // added to it
+    public static string LastToday { get { return Lang.T("LauncherText.LastToday", "today"); } }                                 // {0} of LastChecked
+    public static string LastYesterday { get { return Lang.T("LauncherText.LastYesterday", "yesterday"); } }                         // {0} of LastChecked
+    public static string LastChecked { get { return Lang.T("LauncherText.LastChecked", "Last checked for updates {0} at {1}."); } }  // under the ready text; {0}: today, yesterday, or a date, {1}: the time
+    public static string NeverChecked { get { return Lang.T("LauncherText.NeverChecked", "Never checked for updates."); } }         // the same, before the first look
+    public static string AutoOff { get { return Lang.T("LauncherText.AutoOff", "Automatic checks are off."); } }               // added to the two above
 
     // ---- copying from the Quest
-    public const string CopyTitle = "Copying the game from your Quest";      // progress page headline
-    public const string CopyText = "Keep the Quest connected and awake. About 3 GB. A minute or two over USB 3, longer over USB 2.";  // its text
-    public const string NotCopiedTitle = "The game files were not copied";   // message headline
-    public const string NoHeadsetTitle = "No headset found";                 // message headline
-    public const string NoHeadsetText = "Connect your Quest with a USB cable, turn it on, and put it on. When it asks \"Allow USB debugging?\", choose Allow.\nDeveloper mode must be on. In the Meta Horizon app on your phone, go to Devices, your headset, Headset settings, Developer mode.";  // its text
-    public const string OtherVersionTitle = "The game on your Quest is another version";  // message headline
-    public const string NoPackTitle = "Pre-order DLC not found";             // message headline: the Quest copy had no pre-order DLC
-    public const string NoPackText = "Install it in the game first. It is on the panel left of the mirror in the Hub. Then try again.";  // its text
-    public const string ContinueWithout = "Continue without it";             // its button
-    public const string Browse = "Browse...";                                // its button
+    public static string CopyTitle { get { return Lang.T("LauncherText.CopyTitle", "Copying the game from your Quest"); } }      // progress page headline
+    public static string CopyText { get { return Lang.T("LauncherText.CopyText", "Keep the Quest connected and awake. About 3 GB. A minute or two over USB 3, longer over USB 2."); } }  // its text
+    public static string NotCopiedTitle { get { return Lang.T("LauncherText.NotCopiedTitle", "The game files were not copied"); } }   // message headline
+    public static string NoHeadsetTitle { get { return Lang.T("LauncherText.NoHeadsetTitle", "No headset found"); } }                 // message headline
+    public static string NoHeadsetText { get { return Lang.T("LauncherText.NoHeadsetText", "Connect your Quest with a USB cable, turn it on, and put it on. When it asks \"Allow USB debugging?\", choose Allow.\nDeveloper mode must be on. In the Meta Horizon app on your phone, go to Devices, your headset, Headset settings, Developer mode."); } }  // its text
+    public static string OtherVersionTitle { get { return Lang.T("LauncherText.OtherVersionTitle", "The game on your Quest is another version"); } }  // message headline
+    public static string NoPackTitle { get { return Lang.T("LauncherText.NoPackTitle", "Pre-order DLC not found"); } }             // message headline: the Quest copy had no pre-order DLC
+    public static string NoPackText { get { return Lang.T("LauncherText.NoPackText", "Install it in the game first. It is on the panel left of the mirror in the Hub. Then try again."); } }  // its text
+    public static string ContinueWithout { get { return Lang.T("LauncherText.ContinueWithout", "Continue without it"); } }             // its button
+    public static string Browse { get { return Lang.T("LauncherText.Browse", "Browse..."); } }                                // its button
 
     // ---- Venture
-    public const string LookingVenture = "Looking at Venture";               // the page while it looks
-    public const string LookAgain = "Look again";                            // button
-    public const string VentureFailedTitle = "Could not read Venture";       // message headline
-    public const string NoVentureTitle = "Coming from Venture?";             // message headline: Venture is not on this PC
-    public const string NoVentureText = "Venture is not on this PC.\n1. Install Venture and sign in with your Meta account.\n2. Install Hot Dogs, Horseshoes & Hand Grenades 2 in it. Start it once to have a save to bring.\n3. Press Look again.";  // its text
-    public const string NoGameTitle = "The game is not in Venture yet";      // message headline
-    public const string NoGameText = "Venture is on this PC, but the game is not.\n1. Install Hot Dogs, Horseshoes & Hand Grenades 2 in Venture and let it finish downloading.\n2. Press Look again.\nIf Venture keeps its games in another folder, press From this PC... and choose it.";  // its text
-    public const string VentureTitle = "Coming from Venture";                // headline: what was found
-    public const string GameFound = "Game files found.";                     // its lines
-    public const string SavesFoundOne = "1 Venture save found.";
-    public const string SavesFound = "{0} Venture saves found.";             // {0}: how many
-    public const string NoSavesFound = "No Venture saves found.";
-    public const string DlcFound = "Pre-order DLC found.";
-    public const string DlcNotFound = "Pre-order DLC not found.";
-    public const string Start = "Start";                                     // its button
-    public const string LookingGame = "Looking for the game in Venture";     // the page while it looks
-    public const string NoGameInVenture = "The game was not found in Venture";  // message headline
+    public static string LookingVenture { get { return Lang.T("LauncherText.LookingVenture", "Looking at Venture"); } }               // the page while it looks
+    public static string LookAgain { get { return Lang.T("LauncherText.LookAgain", "Look again"); } }                            // button
+    public static string VentureFailedTitle { get { return Lang.T("LauncherText.VentureFailedTitle", "Could not read Venture"); } }       // message headline
+    public static string NoVentureTitle { get { return Lang.T("LauncherText.NoVentureTitle", "Coming from Venture?"); } }             // message headline: Venture is not on this PC
+    public static string NoVentureText { get { return Lang.T("LauncherText.NoVentureText", "Venture is not on this PC.\n1. Install Venture and sign in with your Meta account.\n2. Install Hot Dogs, Horseshoes & Hand Grenades 2 in it. Start it once to have a save to bring.\n3. Press Look again."); } }  // its text
+    public static string NoGameTitle { get { return Lang.T("LauncherText.NoGameTitle", "The game is not in Venture yet"); } }      // message headline
+    public static string NoGameText { get { return Lang.T("LauncherText.NoGameText", "Venture is on this PC, but the game is not.\n1. Install Hot Dogs, Horseshoes & Hand Grenades 2 in Venture and let it finish downloading.\n2. Press Look again.\nIf Venture keeps its games in another folder, press From this PC... and choose it."); } }  // its text
+    public static string VentureTitle { get { return Lang.T("LauncherText.VentureTitle", "Coming from Venture"); } }                // headline: what was found
+    public static string GameFound { get { return Lang.T("LauncherText.GameFound", "Game files found."); } }                     // its lines
+    public static string SavesFoundOne { get { return Lang.T("LauncherText.SavesFoundOne", "1 Venture save found."); } }
+    public static string SavesFound { get { return Lang.T("LauncherText.SavesFound", "{0} Venture saves found."); } }             // {0}: how many
+    public static string NoSavesFound { get { return Lang.T("LauncherText.NoSavesFound", "No Venture saves found."); } }
+    public static string DlcFound { get { return Lang.T("LauncherText.DlcFound", "Pre-order DLC found."); } }
+    public static string DlcNotFound { get { return Lang.T("LauncherText.DlcNotFound", "Pre-order DLC not found."); } }
+    public static string Start { get { return Lang.T("LauncherText.Start", "Start"); } }                                     // its button
+    public static string LookingGame { get { return Lang.T("LauncherText.LookingGame", "Looking for the game in Venture"); } }     // the page while it looks
+    public static string NoGameInVenture { get { return Lang.T("LauncherText.NoGameInVenture", "The game was not found in Venture"); } }  // message headline
 
     // ---- game files from this PC
-    public const string PickFolder = "Choose the folder with com.rustltd.h3vr2.apk and footlong.base.hdog.";  // the folder window's text
-    public const string LookingFiles = "Looking at the files";               // the page while it looks
-    public const string FilesNotFound = "The game files were not found";     // message headline
-    public const string OtherFolder = "Choose another folder...";            // its button
+    public static string PickFolder { get { return Lang.T("LauncherText.PickFolder", "Choose the folder with com.rustltd.h3vr2.apk and footlong.base.hdog."); } }  // the folder window's text
+    public static string LookingFiles { get { return Lang.T("LauncherText.LookingFiles", "Looking at the files"); } }               // the page while it looks
+    public static string FilesNotFound { get { return Lang.T("LauncherText.FilesNotFound", "The game files were not found"); } }     // message headline
+    public static string OtherFolder { get { return Lang.T("LauncherText.OtherFolder", "Choose another folder..."); } }            // its button
 
     // ---- the build
-    public const string BuildTitle = "Building the game";                    // progress page headline
-    public const string BuildAgainText = "Only changed parts are rebuilt. Your saves and settings stay.";  // its text when the game was built before
-    public const string BuildText = "This takes about {0} minutes. Keep this window open. If you close it, the build continues next time.";  // its text the first time; {0}: "10 to 30"
-    public const string LowMemory = "Warning: system memory is less than 16 GB. Build times may be extended.";  // in red under its text, on a PC with less than 16 GB (gui.py status "low_memory"; rl_build.py LOW_MEMORY_LINE says the same)
-    public const string FilesProblem = "There is a problem with your game files";  // message headline
-    public const string BuildStopped = "The build stopped";                  // message headline
-    public const string Unsupported = "This RETUBED does not support this game version, and there is no support for it. Update the game, or wait for a RETUBED release for your version.";  // its text after the checksum bypass
-    public const string BuildRetry = "Try again to continue where it stopped. If it stops at the same place, report it on the project page with the log.";  // its text
-    public const string OpenLog = "Open the log";                            // button
-    public const string BusyTitle = "Setup in progress";                     // message headline: another RETUBED builds or updates in this folder (gui.py "busy"), nothing was changed
-    public const string Busy = "RETUBED is already setting up the game in another window.";  // its text when gui.py gives none; also the update's when it cannot be put in place then (gui.py TEXT busy says the same)
+    public static string BuildTitle { get { return Lang.T("LauncherText.BuildTitle", "Building the game"); } }                    // progress page headline
+    public static string BuildAgainText { get { return Lang.T("LauncherText.BuildAgainText", "Only changed parts are rebuilt. Your saves and settings stay."); } }  // its text when the game was built before
+    public static string BuildText { get { return Lang.T("LauncherText.BuildText", "This takes about {0} minutes. Keep this window open. If you close it, the build continues next time."); } }  // its text the first time; {0}: "10 to 30"
+    public static string LowMemory { get { return Lang.T("LauncherText.LowMemory", "Warning: system memory is less than 16 GB. Build times may be extended."); } }  // in red under its text, on a PC with less than 16 GB (gui.py status "low_memory"; rl_build.py LOW_MEMORY_LINE says the same)
+    public static string FilesProblem { get { return Lang.T("LauncherText.FilesProblem", "There is a problem with your game files"); } }  // message headline
+    public static string BuildStopped { get { return Lang.T("LauncherText.BuildStopped", "The build stopped"); } }                  // message headline
+    public static string Unsupported { get { return Lang.T("LauncherText.Unsupported", "This RETUBED does not support this game version, and there is no support for it. Update the game, or wait for a RETUBED release for your version."); } }  // its text after the checksum bypass
+    public static string BuildRetry { get { return Lang.T("LauncherText.BuildRetry", "Try again to continue where it stopped. If it stops at the same place, report it on the project page with the log."); } }  // its text
+    public static string OpenLog { get { return Lang.T("LauncherText.OpenLog", "Open the log"); } }                            // button
+    public static string BusyTitle { get { return Lang.T("LauncherText.BusyTitle", "Setup in progress"); } }                     // message headline: another RETUBED builds or updates in this folder (gui.py "busy"), nothing was changed
+    public static string Busy { get { return Lang.T("LauncherText.Busy", "RETUBED is already setting up the game in another window."); } }  // its text when gui.py gives none; also the update's when it cannot be put in place then (gui.py TEXT busy says the same)
 
     // ---- updating RETUBED
-    public const string UpdateTitle = "Updating RETUBED";                    // progress page headline
-    public const string UpdateText = "The game is rebuilt afterwards. Your saves and settings stay.";  // its text
-    public const string UpdateTextNoGame = "Setup continues afterwards.";    // its text before the game was ever set up here
-    public const string NotPlacedTitle = "The update could not be put in place";  // message headline
-    public const string NothingToUpdate = "Nothing to update";               // message headline
-    public const string Newest = "This is the newest version.";              // its text when the release page says nothing
-    public const string UpdateFailed = "The update did not work";            // message headline
-    public const string OldLayout = "This RETUBED folder uses an old layout. Unpack the new zip into a new folder.";  // update refused
-    public const string StagedIncomplete = "The unpacked update is incomplete. Start the update again.";  // update refused
-    public const string AppInUse = "The folder {0} is in use and could not be removed. Close other RETUBED windows and try again.";  // update refused; {0}: the folder
-    public const string NotPlaced = "The update could not be put in place. {0} Close other RETUBED windows and start RETUBED.exe again.";  // update refused; {0}: Windows' reason
-    public const string Relaunch = "RETUBED was updated. Start RETUBED.exe again. {0}";  // message box; {0}: Windows' reason
+    public static string UpdateTitle { get { return Lang.T("LauncherText.UpdateTitle", "Updating RETUBED"); } }                    // progress page headline
+    public static string UpdateText { get { return Lang.T("LauncherText.UpdateText", "The game is rebuilt afterwards. Your saves and settings stay."); } }  // its text
+    public static string UpdateTextNoGame { get { return Lang.T("LauncherText.UpdateTextNoGame", "Setup continues afterwards."); } }    // its text before the game was ever set up here
+    public static string NotPlacedTitle { get { return Lang.T("LauncherText.NotPlacedTitle", "The update could not be put in place"); } }  // message headline
+    public static string NothingToUpdate { get { return Lang.T("LauncherText.NothingToUpdate", "Nothing to update"); } }               // message headline
+    public static string Newest { get { return Lang.T("LauncherText.Newest", "This is the newest version."); } }              // its text when the release page says nothing
+    public static string UpdateFailed { get { return Lang.T("LauncherText.UpdateFailed", "The update did not work"); } }            // message headline
+    public static string OldLayout { get { return Lang.T("LauncherText.OldLayout", "This RETUBED folder uses an old layout. Unpack the new zip into a new folder."); } }  // update refused
+    public static string StagedIncomplete { get { return Lang.T("LauncherText.StagedIncomplete", "The unpacked update is incomplete. Start the update again."); } }  // update refused
+    public static string AppInUse { get { return Lang.T("LauncherText.AppInUse", "The folder {0} is in use and could not be removed. Close other RETUBED windows and try again."); } }  // update refused; {0}: the folder
+    public static string NotPlaced { get { return Lang.T("LauncherText.NotPlaced", "The update could not be put in place. {0} Close other RETUBED windows and start RETUBED.exe again."); } }  // update refused; {0}: Windows' reason
+    public static string Relaunch { get { return Lang.T("LauncherText.Relaunch", "RETUBED was updated. Start RETUBED.exe again. {0}"); } }  // message box; {0}: Windows' reason
 
     // ---- Options
-    public const string OptionsTitle = "Options";                            // headline
-    public const string ZipLogs = "Zip my logs...";                          // button
-    public const string CheckNow = "Check for updates now";                  // link
-    public const string RestartSetup = "Restart setup";                      // link
-    public const string OpenLogs = "Open log folder";                        // link
-    public const string LookForDlc = "Look for the pre-order DLC";           // link
-    public const string LookingDlc = "Looking for the pre-order DLC";        // progress page headline
-    public const string LookingDlcText = "Checking Venture on this PC and your Quest, if it is connected.";  // its text
-    public const string DlcDialog = "Choose footlong.preorder_meta.hdog";    // the file window's title
-    public const string DlcFilter = "Pre-order DLC (footlong.preorder_meta.hdog)|footlong.preorder_meta.hdog";  // its file type: "label|file name"
-    public const string LookingFile = "Looking at the file";                 // the page while it looks
-    public const string DidNotWork = "That did not work";                    // message headline
-    public const string DlcFoundTitle = "Pre-order DLC found";               // message headline
-    public const string DlcFoundText = "Adding it takes a few minutes. Your saves and settings stay.";  // its text
-    public const string AddNow = "Add it now";                               // its button
-    public const string Later = "Later";                                     // its button
-    public const string DlcInGame = "Pre-order DLC already added";           // message headline (no text)
-    public const string NoDlcTitle = "Pre-order DLC not found";              // message headline
-    public const string NoDlcText = "If you own it, install it on your Quest or in Venture, connect the Quest, and look again. Or browse for footlong.preorder_meta.hdog.";  // its text, after what was looked at
+    public static string OptionsTitle { get { return Lang.T("LauncherText.OptionsTitle", "Options"); } }                            // headline
+    public static string ZipLogs { get { return Lang.T("LauncherText.ZipLogs", "Zip my logs..."); } }                          // button
+    public static string CheckNow { get { return Lang.T("LauncherText.CheckNow", "Check for updates now"); } }                  // link
+    public static string RestartSetup { get { return Lang.T("LauncherText.RestartSetup", "Restart setup"); } }                      // link
+    public static string OpenLogs { get { return Lang.T("LauncherText.OpenLogs", "Open log folder"); } }                        // link
+    public static string LookForDlc { get { return Lang.T("LauncherText.LookForDlc", "Look for the pre-order DLC"); } }           // link
+    public static string LookingDlc { get { return Lang.T("LauncherText.LookingDlc", "Looking for the pre-order DLC"); } }        // progress page headline
+    public static string LookingDlcText { get { return Lang.T("LauncherText.LookingDlcText", "Checking Venture on this PC and your Quest, if it is connected."); } }  // its text
+    public static string DlcDialog { get { return Lang.T("LauncherText.DlcDialog", "Choose footlong.preorder_meta.hdog"); } }    // the file window's title
+    public static string DlcFilter { get { return Lang.T("LauncherText.DlcFilter", "Pre-order DLC (footlong.preorder_meta.hdog)|footlong.preorder_meta.hdog"); } }  // its file type: "label|file name"
+    public static string LookingFile { get { return Lang.T("LauncherText.LookingFile", "Looking at the file"); } }                 // the page while it looks
+    public static string DidNotWork { get { return Lang.T("LauncherText.DidNotWork", "That did not work"); } }                    // message headline
+    public static string DlcFoundTitle { get { return Lang.T("LauncherText.DlcFoundTitle", "Pre-order DLC found"); } }               // message headline
+    public static string DlcFoundText { get { return Lang.T("LauncherText.DlcFoundText", "Adding it takes a few minutes. Your saves and settings stay."); } }  // its text
+    public static string AddNow { get { return Lang.T("LauncherText.AddNow", "Add it now"); } }                               // its button
+    public static string Later { get { return Lang.T("LauncherText.Later", "Later"); } }                                     // its button
+    public static string DlcInGame { get { return Lang.T("LauncherText.DlcInGame", "Pre-order DLC already added"); } }           // message headline (no text)
+    public static string NoDlcTitle { get { return Lang.T("LauncherText.NoDlcTitle", "Pre-order DLC not found"); } }              // message headline
+    public static string NoDlcText { get { return Lang.T("LauncherText.NoDlcText", "If you own it, install it on your Quest or in Venture, connect the Quest, and look again. Or browse for footlong.preorder_meta.hdog."); } }  // its text, after what was looked at
 
     // ---- Steam (gui.py steam): RETUBED as a non-Steam game, started with --play
-    public const string SteamAdd = "Add to Steam";                           // button on the page after a build, and link in Options
-    public const string SteamSkip = "Not now";                               // button beside it
-    public const string SteamAdded = "Added to Steam";                       // message headline (no text); Options: in place of the link
-    public const string SteamNotFound = "Steam not found";                   // Options: in place of the link
-    public const string SteamRunning = "Steam has to restart for this";      // the page's text, or a message headline, while Steam runs
-    public const string SteamRestart = "Restart Steam and add";              // its button
-    public const string SteamAdding = "Adding to Steam";                     // progress page headline
+    public static string SteamAdd { get { return Lang.T("LauncherText.SteamAdd", "Add to Steam"); } }                           // button on the page after a build, and link in Options
+    public static string SteamSkip { get { return Lang.T("LauncherText.SteamSkip", "Not now"); } }                               // button beside it
+    public static string SteamAdded { get { return Lang.T("LauncherText.SteamAdded", "Added to Steam"); } }                       // message headline (no text); Options: in place of the link
+    public static string SteamNotFound { get { return Lang.T("LauncherText.SteamNotFound", "Steam not found"); } }                   // Options: in place of the link
+    public static string SteamRunning { get { return Lang.T("LauncherText.SteamRunning", "Steam has to restart for this"); } }      // the page's text, or a message headline, while Steam runs
+    public static string SteamRestart { get { return Lang.T("LauncherText.SteamRestart", "Restart Steam and add"); } }              // its button
+    public static string SteamAdding { get { return Lang.T("LauncherText.SteamAdding", "Adding to Steam"); } }                     // progress page headline
 
     // ---- another build of the game (the checksum bypass)
-    public const string Anyway = "I DON'T CARE, DO IT ANYWAY!";              // link under a wrong-build message
-    public const string AnywayText = "Doing this will bypass the checksum verification and attempt patching an unsupported build. I will not provide support for patching unsupported builds. You will be on your own. Are you sure?";  // its window
-    public const string AnywayHint = "Type this exactly: \"{0}\"";           // under the box; {0}: the sentence
-    public const string AnywayScared = "Please take me back, I'm scared";    // button
-    public const string AnywayConfirm = "Confirm";                           // button
-    public const string AnywayError = "error: {0}";                          // under the box after a wrong sentence; {0}: what is wrong
-    public const string ErrCaps = "capitalization";                          // {0} of AnywayError
-    public const string ErrMarks = "punctuation";
-    public const string ErrSpelling = "spelling";
+    public static string Anyway { get { return Lang.T("LauncherText.Anyway", "I DON'T CARE, DO IT ANYWAY!"); } }              // link under a wrong-build message
+    public static string AnywayText { get { return Lang.T("LauncherText.AnywayText", "Doing this will bypass the checksum verification and attempt patching an unsupported build. I will not provide support for patching unsupported builds. You will be on your own. Are you sure?"); } }  // its window
+    public static string AnywayHint { get { return Lang.T("LauncherText.AnywayHint", "Type this exactly: \"{0}\""); } }           // under the box; {0}: the sentence
+    public static string AnywayScared { get { return Lang.T("LauncherText.AnywayScared", "Please take me back, I'm scared"); } }    // button
+    public static string AnywayConfirm { get { return Lang.T("LauncherText.AnywayConfirm", "Confirm"); } }                           // button
+    public static string AnywayError { get { return Lang.T("LauncherText.AnywayError", "error: {0}"); } }                          // under the box after a wrong sentence; {0}: what is wrong
+    public static string ErrCaps { get { return Lang.T("LauncherText.ErrCaps", "capitalization"); } }                          // {0} of AnywayError
+    public static string ErrMarks { get { return Lang.T("LauncherText.ErrMarks", "punctuation"); } }
+    public static string ErrSpelling { get { return Lang.T("LauncherText.ErrSpelling", "spelling"); } }
 
     // ---- the logs zip
-    public const string SaveLogsAs = "Save your RETUBED logs as";            // the save window's title
-    public const string ZipFilter = "Zip file (*.zip)|*.zip";                // its file type
-    public const string Zipping = "Zipping your logs";                       // the page while it zips
-    public const string NotZipped = "The logs were not zipped";              // message headline
-    public const string ZippedTitle = "Your logs are zipped";                // message headline
-    public const string ZipFile = "{0}, {1} MB";                             // its first line; {0}: the zip, {1}: its size
-    public const string NoSessions = "No play sessions yet.";                // its text
-    public const string SessionsOne = "Logs of your last play session, the latest setup, and your VR app.";
-    public const string Sessions = "Logs of your last {0} play sessions, the latest setup, and your VR app.";  // {0}: how many
-    public const string Trimmed = "A debug log was too large, so only its start, its end, and its important lines are in the zip.";
-    public const string Dropped = "Only the newest {0} of {1} sessions fit under {2} MB. The older {3} were left out.";  // {0} kept, {1} found, {2} the limit, {3} left out
-    public const string ShowInFolder = "Show in folder";                     // button
+    public static string SaveLogsAs { get { return Lang.T("LauncherText.SaveLogsAs", "Save your RETUBED logs as"); } }            // the save window's title
+    public static string ZipFilter { get { return Lang.T("LauncherText.ZipFilter", "Zip file (*.zip)|*.zip"); } }                // its file type
+    public static string Zipping { get { return Lang.T("LauncherText.Zipping", "Zipping your logs"); } }                       // the page while it zips
+    public static string NotZipped { get { return Lang.T("LauncherText.NotZipped", "The logs were not zipped"); } }              // message headline
+    public static string ZippedTitle { get { return Lang.T("LauncherText.ZippedTitle", "Your logs are zipped"); } }                // message headline
+    public static string ZipFile { get { return Lang.T("LauncherText.ZipFile", "{0}, {1} MB"); } }                             // its first line; {0}: the zip, {1}: its size
+    public static string NoSessions { get { return Lang.T("LauncherText.NoSessions", "No play sessions yet."); } }                // its text
+    public static string SessionsOne { get { return Lang.T("LauncherText.SessionsOne", "Logs of your last play session, the latest setup, and your VR app."); } }
+    public static string Sessions { get { return Lang.T("LauncherText.Sessions", "Logs of your last {0} play sessions, the latest setup, and your VR app."); } }  // {0}: how many
+    public static string Trimmed { get { return Lang.T("LauncherText.Trimmed", "A debug log was too large, so only its start, its end, and its important lines are in the zip."); } }
+    public static string Dropped { get { return Lang.T("LauncherText.Dropped", "Only the newest {0} of {1} sessions fit under {2} MB. The older {3} were left out."); } }  // {0} kept, {1} found, {2} the limit, {3} left out
+    public static string ShowInFolder { get { return Lang.T("LauncherText.ShowInFolder", "Show in folder"); } }                     // button
 
     // ---- looking for a newer RETUBED
-    public const string LookingNewer = "Looking for a newer version";        // the page while it looks
-    public const string NoReleasePage = "The release page could not be read";  // message headline
-    public const string NoNewer = "No newer version";                        // message headline
+    public static string LookingNewer { get { return Lang.T("LauncherText.LookingNewer", "Looking for a newer version"); } }        // the page while it looks
+    public static string NoReleasePage { get { return Lang.T("LauncherText.NoReleasePage", "The release page could not be read"); } }  // message headline
+    public static string NoNewer { get { return Lang.T("LauncherText.NoNewer", "No newer version"); } }                        // message headline
 
     // ---- the game
-    public const string RunningTitle = "The game is running";                // headline while the game runs
-    public const string RunningText = "This window comes back when you close the game.";  // its text
-    public const string StartingAgain = "Starting again (try {0} of {1}).";  // under it: the PC VR app refused the start, rl_play.py starts the game again; {0} this try, {1} the most
-    public const string DebugTitle = "Debug session running";                // the same for Play (Debug)
-    public const string DebugText = "A detailed log is being written. Play until the problem happens. This window comes back when you close the game.";  // its text
-    public const string NotStarted = "The game could not be started";        // message headline: the program could not be run
-    public const string DidNotStart = "The game did not start";              // message headline: it ended within a minute, with an error
-    public const string Stopped = "The game stopped";                        // message headline: it ended later, with an error
-    public const string DebugDoneTitle = "Debug session finished";           // headline
-    public const string Ended = "The game ended.";                           // its text
-    public const string EndedCode = "The game ended with code {0}.";         // the same with an error; {0}: the code
-    public const string DebugWhere = "Debug logs are in {0}.";               // its text; {0}: the folder
-    public const string DebugSend = "Press Zip my logs... and attach the zip to your report.";
-    public const string DebugPrivacy = "Debug logs include your PC's hardware, Windows version, your Windows user name in folder paths, and recent driver and crash events.";
-    public const string OpenLogFolder = "Open the log folder";               // button
+    public static string RunningTitle { get { return Lang.T("LauncherText.RunningTitle", "The game is running"); } }                // headline while the game runs
+    public static string RunningText { get { return Lang.T("LauncherText.RunningText", "This window comes back when you close the game."); } }  // its text
+    public static string StartingAgain { get { return Lang.T("LauncherText.StartingAgain", "Starting again (try {0} of {1})."); } }  // under it: the PC VR app refused the start, rl_play.py starts the game again; {0} this try, {1} the most
+    public static string DebugTitle { get { return Lang.T("LauncherText.DebugTitle", "Debug session running"); } }                // the same for Play (Debug)
+    public static string DebugText { get { return Lang.T("LauncherText.DebugText", "A detailed log is being written. Play until the problem happens. This window comes back when you close the game."); } }  // its text
+    public static string NotStarted { get { return Lang.T("LauncherText.NotStarted", "The game could not be started"); } }        // message headline: the program could not be run
+    public static string DidNotStart { get { return Lang.T("LauncherText.DidNotStart", "The game did not start"); } }              // message headline: it ended within a minute, with an error
+    public static string Stopped { get { return Lang.T("LauncherText.Stopped", "The game stopped"); } }                        // message headline: it ended later, with an error
+    public static string DebugDoneTitle { get { return Lang.T("LauncherText.DebugDoneTitle", "Debug session finished"); } }           // headline
+    public static string Ended { get { return Lang.T("LauncherText.Ended", "The game ended."); } }                           // its text
+    public static string EndedCode { get { return Lang.T("LauncherText.EndedCode", "The game ended with code {0}."); } }         // the same with an error; {0}: the code
+    public static string DebugWhere { get { return Lang.T("LauncherText.DebugWhere", "Debug logs are in {0}."); } }               // its text; {0}: the folder
+    public static string DebugSend { get { return Lang.T("LauncherText.DebugSend", "Press Zip my logs... and attach the zip to your report."); } }
+    public static string DebugPrivacy { get { return Lang.T("LauncherText.DebugPrivacy", "Debug logs include your PC's hardware, Windows version, your Windows user name in folder paths, and recent driver and crash events."); } }
+    public static string OpenLogFolder { get { return Lang.T("LauncherText.OpenLogFolder", "Open the log folder"); } }               // button
 
     // ---- errors of the window itself
-    public const string Incomplete = "This RETUBED folder is incomplete";    // message headline
-    public const string Missing = "{0} is missing. Unpack the RETUBED zip again.";  // its text; {0}: the file
-    public const string IncompleteBox = "This RETUBED folder is incomplete. {0} is missing. Unpack the RETUBED zip again.";  // message box; {0}: the file
-    public const string NoPython = "RETUBED's Python could not start. {0}";  // message text; {0}: Windows' reason
-    public const string CannotOpen = "Could not open {0}. {1}";              // message box; {0}: what, {1}: Windows' reason
-    public const string NoWindow = "Could not open the window. {0}";         // message box; {0}: Windows' reason
-    public const string NotSetUp = "The game is not set up yet. Start RETUBED.exe without options first.";  // message box
-    public const string AlreadyOpen = "RETUBED is already open.";            // message box
-    public const string StopBuild = "Stop the build? It continues next time.";  // question when the window is closed during a build
-    public const string StopCopy = "Stop copying? It starts over next time.";   // the same while copying
-    public const string StopUpdate = "Stop the update?";                     // the same while updating
+    public static string Incomplete { get { return Lang.T("LauncherText.Incomplete", "This RETUBED folder is incomplete"); } }    // message headline
+    public static string Missing { get { return Lang.T("LauncherText.Missing", "{0} is missing. Unpack the RETUBED zip again."); } }  // its text; {0}: the file
+    public static string IncompleteBox { get { return Lang.T("LauncherText.IncompleteBox", "This RETUBED folder is incomplete. {0} is missing. Unpack the RETUBED zip again."); } }  // message box; {0}: the file
+    public static string NoPython { get { return Lang.T("LauncherText.NoPython", "RETUBED's Python could not start. {0}"); } }  // message text; {0}: Windows' reason
+    public static string CannotOpen { get { return Lang.T("LauncherText.CannotOpen", "Could not open {0}. {1}"); } }              // message box; {0}: what, {1}: Windows' reason
+    public static string NoWindow { get { return Lang.T("LauncherText.NoWindow", "Could not open the window. {0}"); } }         // message box; {0}: Windows' reason
+    public static string NotSetUp { get { return Lang.T("LauncherText.NotSetUp", "The game is not set up yet. Start RETUBED.exe without options first."); } }  // message box
+    public static string AlreadyOpen { get { return Lang.T("LauncherText.AlreadyOpen", "RETUBED is already open."); } }            // message box
+    public static string StopBuild { get { return Lang.T("LauncherText.StopBuild", "Stop the build? It continues next time."); } }  // question when the window is closed during a build
+    public static string StopCopy { get { return Lang.T("LauncherText.StopCopy", "Stop copying? It starts over next time."); } }   // the same while copying
+    public static string StopUpdate { get { return Lang.T("LauncherText.StopUpdate", "Stop the update?"); } }                     // the same while updating
+    public static string Sentence { get { return Lang.T("LauncherText.Sentence", "Yes, I'm sure, and I accept liability."); } }   // the sentence typed to bypass the build check (AnywayDialog)
+    // ---- the language of the window (Options -> Language, Lang.cs)
+    public static string Language { get { return Lang.T("LauncherText.Language", "Language:"); } }                                 // Options, right column: the label left of the language list
 }
 
 internal sealed class Act
@@ -392,6 +397,8 @@ internal sealed class Launcher : Form
     readonly Bar bar;
     readonly CheckBox chkSaves, chkAsk, chkOpt, chkDlc, chkKeep;    // chkKeep: "Keep settings", asked before Uninstall
     CheckBox chkModsAuto;             // Options: "Update mods automatically", under Mods...
+    Label lblLang;                    // Options: "Language", left of the language list
+    ComboBox cmbLang;                 // Options: the language of the window (Lang.Available: English, then each file in launcher/lang)
     bool modsAutoDone;                // the automatic mod updates ran once since the window opened
     bool offerShown;                  // the newer RETUBED had its own page before the setup or rebuild page (once a window, and after each check by hand)
     readonly ToolTip tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 30000 };
@@ -525,6 +532,24 @@ internal sealed class Launcher : Form
         chkModsAuto = Check(ModsText.AutoUpdate, 184);
         chkModsAuto.Font = new Font("Segoe UI", 9.5f);
         chkModsAuto.CheckedChanged += (s, e) => { if (!settingOpt) SetModsAuto(chkModsAuto.Checked); };
+        lblLang = new Label
+        {
+            Text = LauncherText.Language, Font = new Font("Segoe UI", 9.5f), ForeColor = Soft, BackColor = Bg, AutoSize = true,
+            Visible = false, UseMnemonic = false,
+        };
+        main.Controls.Add(lblLang);
+        cmbLang = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Panel_, ForeColor = Ink,
+            Font = new Font("Segoe UI", 9.5f), Width = S(140), Visible = false,
+        };
+        foreach (LangChoice lc in Lang.Available) cmbLang.Items.Add(lc.Name);
+        cmbLang.SelectedIndexChanged += (s, e) =>
+        {
+            int i = cmbLang.SelectedIndex;
+            if (!settingOpt && i >= 0 && i < Lang.Available.Count) ChooseLanguage(Lang.Available[i].Code);
+        };
+        main.Controls.Add(cmbLang);
         for (int i = 0; i < buttons.Length; i++)
         {
             var b = new Button
@@ -680,6 +705,8 @@ internal sealed class Launcher : Form
         body.Height = S(138);
         bar.Visible = stat.Visible = warn.Visible = chkSaves.Visible = chkAsk.Visible = chkOpt.Visible = chkDlc.Visible = chkKeep.Visible = false;
         if (chkModsAuto != null) chkModsAuto.Visible = false;
+        if (lblLang != null) lblLang.Visible = false;
+        if (cmbLang != null) cmbLang.Visible = false;
         afterAddon = null;
         foreach (LinkLabel l in optLinks) l.Visible = false;
         lnkBrowse.Visible = lnkAnyway.Visible = false;
@@ -796,6 +823,8 @@ internal sealed class Launcher : Form
             if (t == "check" && page == "options") { auto.Dequeue(); CheckNow(); return; }
             // modsauto=on|off: the Update mods automatically box in Options, with a picture
             if ((t == "modsauto=on" || t == "modsauto=off") && page == "options" && chkModsAuto.Enabled) { auto.Dequeue(); chkModsAuto.Checked = t.EndsWith("on"); Shot("options_modsauto_" + t.Substring(9)); continue; }
+            // lang=CODE: Options -> Language (the window starts again in that language, with the steps left)
+            if (t.StartsWith("lang=") && page == "options" && task == null) { auto.Dequeue(); ChooseLanguage(t.Substring(5)); return; }
             if ((t == "mods" || t == "nomods") && page == "options" && task == null) { ModsPage(); return; }      // the switch is on the Mods page now
             if (t == "addons" && page == "options") { auto.Dequeue(); LookForAddons(); return; }
             if (t.StartsWith("logs=") && (page == "options" || page == "debugdone")) { auto.Dequeue(); SaveLogsTo(t.Substring(5)); return; }
@@ -1136,7 +1165,7 @@ internal sealed class Launcher : Form
             List<string> lines = Lines(res);
             string why = Get(res, "why", ""), first = lines.Count > 0 ? lines[0] : "";
             string headline = LauncherText.NotCopiedTitle, text = Join(lines, LauncherText.Failed);
-            if (why == "headset" && first == "No headset found.")
+            if (why == "headset" && (first == "No headset found." || first == Lang.Tr("No headset found.")))
             {
                 headline = LauncherText.NoHeadsetTitle;
                 text = LauncherText.NoHeadsetText;
@@ -1395,7 +1424,36 @@ internal sealed class Launcher : Form
         lnkSteam.Enabled = found && !added;
         lnkSteam.Left = lnkModsOpt.Left;
         lnkSteam.Visible = true;
+        // under that: the language of the window (one entry per file in launcher/lang; another one starts the window again)
+        lblLang.Text = LauncherText.Language;
+        lblLang.Left = lnkModsOpt.Left - S(1);
+        lblLang.Top = S(253);
+        cmbLang.Left = lblLang.Left + lblLang.PreferredWidth + S(8);
+        cmbLang.Top = S(250);
+        cmbLang.Width = Math.Min(S(140), Math.Max(S(90), S(W - Left_ - 2) - cmbLang.Left));   // to the window's right margin
+        settingOpt = true;
+        cmbLang.SelectedIndex = Math.Max(0, Lang.Available.FindIndex(x => x.Code == Lang.Current));
+        settingOpt = false;
+        lblLang.Visible = cmbLang.Visible = true;
         Entered();
+    }
+
+    // Options -> Language: the choice is saved (gui.py set --lang, lang.py and Lang.cs read the same file) and the
+    // window starts again in it, on the same page, with the same options (Main: Relaunch)
+    void ChooseLanguage(string code)
+    {
+        if (task != null) return;
+        if (code == Lang.Current) { Options(); return; }
+        Run("set --lang " + Retubed.Quote(code), false, null, (c, res) =>
+        {
+            if (res == null || !Get(res, "ok", false))
+            {
+                Message(LauncherText.DidNotWork, Join(Lines(res), LauncherText.Failed), new Act("ok", LauncherText.Ok, Options, true));
+                return;
+            }
+            Restart = true;
+            Close();
+        });
     }
 
     // ------------------------------------------------------------------------------------------------ Steam
@@ -2183,7 +2241,7 @@ internal sealed class Launcher : Form
     // ---------------------------------------------------------------------------------- another build of the game
     // The small link under a "wrong build" message. It asks once, in a window of its own, and only the sentence typed
     // exactly lets the build go on with the check bypassed (gui.py --any-build -> rl_build.py --any-build).
-    public const string Sentence = "Yes, I'm sure, and I accept liability.";
+    // (The sentence: LauncherText.Sentence.)
 
     void OfferAnyway(Action retry)
     {
@@ -2206,15 +2264,15 @@ internal sealed class Launcher : Form
     // "" when the sentence is typed exactly; else "error: capitalization, punctuation, spelling" (the ones that apply)
     public static string SentenceErrors(string typed)
     {
-        if (typed == Sentence) return "";
+        if (typed == LauncherText.Sentence) return "";
         Func<string, string> marks = t => { var sb = new StringBuilder(); foreach (char c in t) if (!char.IsLetter(c) && c != ' ') sb.Append(c); return sb.ToString(); };
         Func<string, string> words = t => { var sb = new StringBuilder(); foreach (char c in t) if (char.IsLetter(c) || c == ' ') sb.Append(c); return sb.ToString(); };
         Func<string, string> caps = t => { var sb = new StringBuilder(); foreach (char c in t) if (char.IsUpper(c)) sb.Append(c); return sb.ToString(); };
         var errors = new List<string>();
-        bool spelling = words(typed).ToLowerInvariant() != words(Sentence).ToLowerInvariant();
+        bool spelling = words(typed).ToLowerInvariant() != words(LauncherText.Sentence).ToLowerInvariant();
         // the letters match apart from their case, or the capital letters are not the sentence's (Y, I, I)
-        if (spelling ? caps(typed) != caps(Sentence) : words(typed) != words(Sentence)) errors.Add(LauncherText.ErrCaps);
-        if (marks(typed) != marks(Sentence)) errors.Add(LauncherText.ErrMarks);
+        if (spelling ? caps(typed) != caps(LauncherText.Sentence) : words(typed) != words(LauncherText.Sentence)) errors.Add(LauncherText.ErrCaps);
+        if (marks(typed) != marks(LauncherText.Sentence)) errors.Add(LauncherText.ErrMarks);
         if (spelling) errors.Add(LauncherText.ErrSpelling);
         if (errors.Count == 0) errors.Add(LauncherText.ErrSpelling);          // differs in a way none of the three names
         return string.Format(LauncherText.AnywayError, string.Join(", ", errors.ToArray()));
@@ -2242,7 +2300,7 @@ internal sealed class Launcher : Form
                 Bounds = new Rectangle(S(24), S(20), S(472), S(84)), ForeColor = Ink, Font = new Font("Segoe UI", 10.5f),
             };
             var box = new TextBox { Bounds = new Rectangle(S(24), S(112), S(472), S(26)), BackColor = Color.FromArgb(34, 34, 34), ForeColor = Ink, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 10.5f) };
-            var hint = new Label { Text = string.Format(LauncherText.AnywayHint, Sentence), Bounds = new Rectangle(S(24), S(144), S(472), S(20)), ForeColor = Dim };
+            var hint = new Label { Text = string.Format(LauncherText.AnywayHint, LauncherText.Sentence), Bounds = new Rectangle(S(24), S(144), S(472), S(20)), ForeColor = Dim };
             var error = new Label { Text = "", Bounds = new Rectangle(S(24), S(168), S(472), S(20)), ForeColor = Color.FromArgb(235, 100, 100), Font = new Font("Segoe UI", 9f) };
             Func<string, int, bool, Button> button = (label, x, primary) => new Button
             {
@@ -2268,7 +2326,7 @@ internal sealed class Launcher : Form
             d.CancelButton = scared;
             d.Shown += (s, e) =>
             {
-                SendMessage(box.Handle, 0x1501, (IntPtr)1, Sentence);        // EM_SETCUEBANNER: the hint inside the empty box
+                SendMessage(box.Handle, 0x1501, (IntPtr)1, LauncherText.Sentence);        // EM_SETCUEBANNER: the hint inside the empty box
                 box.Focus();
                 if (typed == null) return;
                 box.Text = typed;
@@ -2432,6 +2490,7 @@ internal sealed class Launcher : Form
         };
         psi.EnvironmentVariables.Remove("RECOMPLAUNCHER");
         psi.EnvironmentVariables.Remove("RECOMPLAUNCHER_DATA");
+        psi.EnvironmentVariables["RETUBED_LANG"] = Lang.Current;        // gui.py shows the window's language (lang.py)
         Process p;
         try { p = Process.Start(psi); }
         catch (Exception e) { Message(LauncherText.NoStatusTitle, string.Format(LauncherText.NoPython, e.Message)); return; }
@@ -2996,6 +3055,7 @@ internal static class Retubed
         string savesDest = Take(list, "--saves-dest"), savesAdb = Take(list, "--saves-adb");
         Launcher.TestShift = list.Remove("--test-shift");      // tests: Shift counts as held (Play (Debug))
         if (other != null) data = Path.GetFullPath(other);
+        Lang.Init(app, data);            // the window's language, and gui.py's (same files, same setting: launcher/Lang.cs)
         string[] args = list.ToArray();
         string keep = (other != null ? "--data " + Quote(data) + " " : "") + (shots != null ? "--shots " + Quote(shots) + " " : "");
         string passOn = keep + (autoSteps != null ? "--auto " + Quote(autoSteps) : "");

@@ -199,7 +199,7 @@ class StartAgainTests(unittest.TestCase):
         with open(os.path.join(HERE, '..', 'release', 'launcher', 'Retubed.cs'), encoding='utf-8') as f:
             cs = f.read()
         self.assertIn('w[0] == "retry"', cs)
-        self.assertIn('public const string StartingAgain = "Starting again (try {0} of {1}).";', cs)
+        self.assertIn('Lang.T("LauncherText.StartingAgain", "Starting again (try {0} of {1}).")', cs)
 
     def test_the_last_game_end_is_read_from_the_newest_engine_log(self):
         engine = os.path.join(self.data, 'logs', 'game')
