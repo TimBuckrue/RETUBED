@@ -249,6 +249,7 @@ def main():
 
     # 4c. the game's project settings (settings path b)
     settings_changed = []
+    fmod_changed = False
     if info.get('settings') == 'apk' and not a.game_settings_from_apk:
         sys.exit('this empty player was built without the game\'s settings (layers, physics, timestep, version): pass '
                  '--game-settings-from-apk <the APK>')
@@ -257,6 +258,8 @@ def main():
         settings_changed = game_settings.apply(os.path.join(out, data), game_settings.read_apk(a.game_settings_from_apk),
                                                keep_orig=False)
         print('game settings from the APK: ' + (', '.join(settings_changed) or 'already the same'))
+        fmod_changed = game_settings.ensure_fmod_mixer(os.path.join(out, data))     # the Quest's mixer rate (#865)
+        print('FMOD mixer: ' + ('set to the Quest\'s rate' if fmod_changed else 'nothing to change'))
 
     # 5. references every added assembly needs
     have = {os.path.splitext(f)[0] for f in os.listdir(managed) if f.lower().endswith('.dll')}
@@ -303,7 +306,8 @@ def main():
         meta['sha256'] = sha256(p)
         src = meta.pop('source')
         if rel.endswith(('/ScriptingAssemblies.json', '/RuntimeInitializeOnLoads.json')) or \
-                (settings_changed and rel.endswith('/globalgamemanagers')):
+                (settings_changed and rel.endswith('/globalgamemanagers')) or \
+                (fmod_changed and rel.endswith('/resources.assets')):
             meta['patched'] = True; continue
         if (a.verify or rel.endswith('.dll') or rel.endswith('.json')) and sha256(src) != meta['sha256']: bad.append(rel)
     if bad: sys.exit('copy verification failed: ' + ', '.join(bad))

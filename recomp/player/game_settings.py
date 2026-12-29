@@ -29,6 +29,7 @@ version string:
                   (OffsetGlobalLimit), limitBias 0} in every quality level's textureMipmapLimitSettings (the entries
                   follow the names by index), so the picture is the build's until the setting moves it. Path (a) gets
                   the same group from the kit's RenderParity (TextureMipmapLimitGroups.CreateGroup, editor-only).
+  FMOD mixer      (resources.assets, not from the APK) 24000 Hz with a buffer of 6 x 128 samples: ensure_fmod_mixer.
 How: UnityPy (no type trees in a player: its own 6000.3.3f1 trees; checked to re-save these three objects byte for byte),
 only those objects re-serialized, every other object kept as its bytes; the result is read back and compared.
 Not covered: URP asset / renderer / quality values (MonoBehaviours without type trees; they also decide shader variant
@@ -211,6 +212,66 @@ def relayout(raw, sf, new_raw):
     return out
 
 
+# FMOD's default platform settings. The game sets no sample rate, so FMOD's own default decides: 24000 Hz in the APK's
+# libfmod.so, 48000 Hz in the Windows fmodstudio.dll. At 48000 the PC plays what the Quest's mixer cannot, and bright
+# sounds are sharper than on Quest. The buffer is counted in samples, so Windows' default (4 x 512) would last twice as long
+# and every sound would come about 55 ms later. Measured from playSound to the Windows output: 4 x 512 at 48000 Hz 35.5 ms;
+# at 24000 Hz 4 x 512 91 ms, 4 x 256 46 ms, 7 x 128 41 ms, 6 x 128 30.5 ms: the longest buffer that adds no delay.
+FMOD_MIXER = {'SampleRate': 24000, 'DSPBufferLength': 128, 'DSPBufferCount': 6}
+FMOD_PROPERTIES = ('LiveUpdate', 'LiveUpdatePort', 'Overlay', 'OverlayPosition', 'OverlayFontSize', 'Logging', 'SampleRate',
+                   'BuildDirectory', 'SpeakerMode', 'VirtualChannelCount', 'RealChannelCount', 'DSPBufferLength',
+                   'DSPBufferCount')     # FMODUnity.Platform.PropertyStorage's order, each {Value, HasValue}
+
+
+def fmod_default_platform(raw):
+    """{property: offset of its {Value, HasValue}} in a MonoBehaviour's bytes when it is FMOD's default platform settings,
+    else None. The MonoBehaviour has no type tree in a player, so its fields are walked here."""
+    def string(p):
+        n = struct.unpack_from('<i', raw, p)[0]
+        if not 0 <= n <= len(raw) - p - 4: raise ValueError('not a string')
+        return raw[p + 4:p + 4 + n], p + 4 + ((n + 3) & ~3)
+    try:
+        name, p = string(28)                      # after m_GameObject, m_Enabled, m_Script
+        if name != b'FMODStudioSettingsPlatform': return None
+        ident, p = string(p)
+        parent, p = string(p)
+        if ident != b'default' or parent: return None
+        p += 4                                    # active
+        at = {}
+        for f in FMOD_PROPERTIES:
+            at[f] = p
+            p = string(p)[1] + 4 if f == 'BuildDirectory' else p + 8
+            if struct.unpack_from('<i', raw, p - 4)[0] not in (0, 1): raise ValueError(f'{f}.HasValue')
+        return at
+    except (struct.error, ValueError) as e:
+        sys.exit(f'FMOD platform settings: unexpected layout ({e})')
+
+
+def ensure_fmod_mixer(data_dir, mixer=None):
+    """FMOD_MIXER in <data_dir>/resources.assets, in place (the object keeps its size). Returns True when it changed
+    anything. A player without FMOD's settings is left alone."""
+    p = os.path.join(data_dir, 'resources.assets')
+    if not os.path.isfile(p): return False
+    raw = open(p, 'rb').read()
+    found = []
+    for o in next(iter(UnityPy.load(raw).files.values())).objects.values():
+        if o.type.name != 'MonoBehaviour': continue
+        r = o.get_raw_data()
+        if r[32:58] != b'FMODStudioSettingsPlatform': continue
+        at = fmod_default_platform(r)
+        if at: found.append((o, r, at))
+    if not found: return False
+    if len(found) != 1: sys.exit(f'resources.assets: {len(found)} FMOD default platforms')
+    o, r, at = found[0]
+    if raw[o.byte_start:o.byte_start + len(r)] != r: sys.exit('resources.assets: FMOD settings not at their offset')
+    out = bytearray(raw)
+    for f, v in (mixer or FMOD_MIXER).items():
+        struct.pack_into('<ii', out, o.byte_start + at[f], v, 1)
+    if out == raw: return False
+    open(p, 'wb').write(out)
+    return True
+
+
 def main():
     if len(sys.argv) < 3: sys.exit(__doc__)
     cmd = sys.argv[1]
@@ -224,6 +285,7 @@ def main():
                                    for i, a in enumerate(v['NavMeshProjectSettings']['m_Settings'])])
     elif cmd == 'apply':
         print('changed:', apply(sys.argv[3], read_apk(sys.argv[2])) or 'nothing (already the APK\'s values)')
+        print('FMOD mixer:', 'changed' if ensure_fmod_mixer(sys.argv[3]) else 'nothing to change')
     elif cmd == 'check':
         want, got = read_apk(sys.argv[2]), current(sys.argv[3])
         diff = [k for k in want if want[k] != got.get(k)]
