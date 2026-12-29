@@ -207,8 +207,8 @@ If your controllers still do not work while eye tracking is on:
 
 ## Hands at a wrong angle
 
-For controllers that SteamVR reports as Touch although they are not (PICO 4 Ultra, Steam Frame), add an offset after
-`--`: `RETUBED.exe -- -pcvr-controller-offset the headset vendor=-15,0,0,0,0,0`.
+For controllers that SteamVR reports as Touch although they are not (PICO 4 Ultra), add an offset after
+`--`: `RETUBED.exe -- -pcvr-controller-offset oculus=-15,0,0,0,0,0`.
 
 ## Valve Index and Steam Frame: grabbing and fingers
 

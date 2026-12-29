@@ -102,7 +102,8 @@ namespace PortTest
         // decision changes.
 
         public static bool IsTouchFamily(ControllerProfiles.Profile p) =>
-            p == ControllerProfiles.Profile.Oculus || p == ControllerProfiles.Profile.MetaPlus || p == ControllerProfiles.Profile.MetaPro;
+            p == ControllerProfiles.Profile.Oculus || p == ControllerProfiles.Profile.MetaPlus || p == ControllerProfiles.Profile.MetaPro
+            || p == ControllerProfiles.Profile.Frame;   // as before its own profile, when it was seen as Touch
 
         /// <summary>The default render for a controller profile; senseSystem: the headset is a PlayStation VR2.</summary>
         public static RenderMode DefaultFor(ControllerProfiles.Profile p, bool senseSystem) =>

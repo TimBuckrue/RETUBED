@@ -46,7 +46,7 @@ docs/media/retubed-range.webp	oversized	075f84f7f692ffea9ca94725e523201d0c43692b
 recomp/headset.py	secret	26a2e8ee089f91dfba950d94bec427268381f035f45ca6449632ec0af92a0a2a	sha256 of the pre-order pack file of the supported build (an integrity pin, as in convert_content.py), not a key
 recomp/tests/test_gui.py	abs-path	1de20b24c193cfbdae4e799b80775932c3edb38f72c9ea870c43f9755697e3ba	the documentation's example unpack folder used as a test value, and a regular expression for a date and time; no real local path
 README.md	abs-path	9637c1568df730297554e0d8370b6b043c5e8ed10d4389b7b908a4e0c19cf802	the documentation's example unpack folder that the page tells players to unpack into; no real local path
-docs/TROUBLESHOOTING.md	abs-path	c2a180d1972f6085f0c8c12d6c458cb7e5df04ece1ae094a1549c295aad918ef	the documentation's example unpack folder; no real local path
+docs/TROUBLESHOOTING.md	abs-path	40ef161a242b41a9dd9a6c9640a6a7feab74019515a3f73eca875ae7371e0a5a	the documentation's example unpack folder; no real local path
 recomp/release/launcher/Retubed.cs	abs-path	d50f0715a7e083facea92a0189a877702fe29b9e2a43088722f37c534b1da96d	the documentation's example unpack folder in a message to the player; no real local path
 recomp/release/rl_build.py	abs-path	4dd4bbfd233c6e16e146b821d5f7d7d79c23bc93ea78937151d5ee9f6ee94572	the documentation's example unpack folder in a message to the player; no real local path
 recomp/release/rl_debug.py	abs-path	78dc148ba4657e3a5b93c0e06ca7abba405fa6c819d644a330d46ee19caa2e74	the Windows folder's usual place as the fallback when SystemRoot is not set; a system path, no personal path

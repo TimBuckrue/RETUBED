@@ -11,7 +11,8 @@ Back to the [front page](../README.md).
 | HTC Vive wands | Supported. Trackpad: press down = A, up = B, center = stick click. Touch and hold = stick. |
 | Windows Mixed Reality, HP Reverb G2 | Supported. WMR trackpad halves = A / B. |
 | HTC Vive Cosmos / Focus 3, PICO 4 / Neo 3 | Supported when the runtime offers their profile. Otherwise they work as Touch. |
-| PICO 4 Ultra, Steam Frame (via SteamVR) | Work as Touch. Hand angle may need the offset option. |
+| Steam Frame (via SteamVR) | Supported with finger tracking. The D-pad works as X (down) and Y, X / Y as B, and the bumpers as triggers. |
+| PICO 4 Ultra (via SteamVR) | Works as Touch. Hand angle may need the offset option. |
 | PlayStation VR2 Sense (via Sony's PC adapter and SteamVR) | Work as Touch. Adaptive triggers and headset vibration with the PSVR2 Toolkit (experimental). |
 | Basic "simple controller" profile | Not playable (no grab or stick). |
 
@@ -32,10 +33,10 @@ Setup and what to send if it does not work: [Troubleshooting](TROUBLESHOOTING.md
 
 ## Hands at a wrong angle
 
-For controllers that SteamVR reports as Touch although they are not (PICO 4 Ultra, Steam Frame), add an offset after `--`:
+For controllers that SteamVR reports as Touch although they are not (PICO 4 Ultra), add an offset after `--`:
 
 ```
-RETUBED.exe -- -pcvr-controller-offset the headset vendor=-15,0,0,0,0,0
+RETUBED.exe -- -pcvr-controller-offset oculus=-15,0,0,0,0,0
 ```
 
 ## Untested hardware

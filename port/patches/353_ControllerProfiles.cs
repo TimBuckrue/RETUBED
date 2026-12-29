@@ -38,10 +38,11 @@ namespace Footlong.PortCompat
 			Cosmos,
 			Focus3,
 			Pico4,
-			Simple
+			Simple,
+			Frame
 		}
 
-		public static readonly string[] Keys = { "unknown", "oculus", "metaplus", "metapro", "index", "vive", "wmr", "hpg2", "cosmos", "focus3", "pico4", "simple" };
+		public static readonly string[] Keys = { "unknown", "oculus", "metaplus", "metapro", "index", "vive", "wmr", "hpg2", "cosmos", "focus3", "pico4", "simple", "frame" };
 
 		public static string Key(Profile p)
 		{
@@ -72,7 +73,7 @@ namespace Footlong.PortCompat
 
 		/// <summary>The profile of a legacy XR device of the Unity OpenXR plugin: InputDevice.name is the profile
 		/// feature's ActionMapConfig.localizedName (com.unity.xr.openxr 1.16.1, Runtime/Features/Interactions, and the
-		/// kit's PortOpenXRProfiles for Cosmos / Focus 3 / Pico).</summary>
+		/// kit's PortOpenXRProfiles for Cosmos / Focus 3 / Pico / Steam Frame).</summary>
 		public static Profile Detect(string name, string manufacturer)
 		{
 			if (ForcedProfile.HasValue)
@@ -91,6 +92,10 @@ namespace Footlong.PortCompat
 			if (n.Contains("touch pro") || n.Contains("pro touch"))
 			{
 				return Profile.MetaPro;
+			}
+			if (n.Contains("steam frame"))
+			{
+				return Profile.Frame;
 			}
 			if (n.Contains("oculus touch") || n.Contains("touch controller"))
 			{
@@ -227,6 +232,10 @@ namespace Footlong.PortCompat
 				return new Correction { euler = new Vector3(-10f, 0f, 0f), position = new Vector3(0f, 0f, 0.020f) };
 			case Profile.Vive:
 				return new Correction { euler = new Vector3(-9f, 0f, 0f), position = Vector3.zero };
+			case Profile.Frame:
+				// SteamVR's render models: openxr_grip of the Steam Frame (pitch 2.8091) and of Touch Plus (20.6), in the
+				// device frame both share. This is Touch Plus's grip as seen from the Frame's.
+				return new Correction { euler = new Vector3(-17.79f, 0f, 0f), position = new Vector3(0.01012f, 0.00256f, -0.00232f) };
 			default:
 				return default;
 			}
@@ -700,6 +709,7 @@ namespace Footlong.PortCompat
 			case Profile.Oculus:
 			case Profile.MetaPlus:
 			case Profile.MetaPro:
+			case Profile.Frame:
 				return;   // the profile the game was written for: unchanged
 			case Profile.Index:
 				IndexGrip(s, ref v, ref st);

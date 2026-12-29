@@ -137,7 +137,8 @@ the game is built again.
 | HTC Vive wands | supported; trackpad: press down = A, up = B, center = stick click; touch and hold = stick |
 | Windows Mixed Reality, HP Reverb G2 | supported (Reverb G2 complete; WMR trackpad halves = A / B) |
 | HTC Vive Cosmos / Focus 3, PICO 4 / Neo 3 | supported when the runtime offers their profile; otherwise they work as Touch |
-| PICO 4 Ultra, Steam Frame (via SteamVR) | work as Touch; hand angle may need the offset option (see Troubleshooting) |
+| Steam Frame (via SteamVR) | supported |
+| PICO 4 Ultra (via SteamVR) | works as Touch; hand angle may need the offset option (see Troubleshooting) |
 | PlayStation VR2 Sense (via Sony's PC adapter and SteamVR) | work as Touch; adaptive triggers and headset vibration with the third-party PSVR2 Toolkit (experimental, see Troubleshooting) |
 | Basic "simple controller" profile | not playable (no grab or stick) |
 

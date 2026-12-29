@@ -432,6 +432,7 @@ namespace PortTest
 
             yield return SenseThumbChecks();
             PoseChecks(devicePresent);
+            FrameCheck();
             ParserCheck();
             EyeGazeChecks();
             Debug.Log($"[PortTest] controllers: SUMMARY {pass} PASS, {fail} FAIL, {gap} GAP{(failures.Count > 0 ? " - failed: " + string.Join("; ", failures) : "")} (expected gaps: KHR simple has select + menu only)");
@@ -645,6 +646,7 @@ namespace PortTest
         {
             { "index", (new Vector3(-10f, 0f, 0f), new Vector3(0f, 0f, 0.020f)) },
             { "vive", (new Vector3(-9f, 0f, 0f), Vector3.zero) },
+            { "frame", (new Vector3(-17.79f, 0f, 0f), new Vector3(0.01012f, 0.00256f, -0.00232f)) },
         };
 
         void PoseChecks(bool devicePresent)
@@ -691,6 +693,24 @@ namespace PortTest
                     ControllerProfiles.TestSource = null;
                     ControllerProfiles.ResetState();
                 }
+            }
+        }
+
+        // SteamVR's render models (component_local, OpenXR axes, right hand): the Steam Frame's corrected grip must be Touch
+        // Plus's grip in the device frame both share.
+        void FrameCheck()
+        {
+            static Pose Model(float x, float y, float z, float pitch) => new Pose(new Vector3(x, y, -z), Quaternion.Euler(-pitch, 0f, 0f));
+            static Pose Mirror(Pose p) => new Pose(new Vector3(-p.position.x, p.position.y, p.position.z), new Quaternion(p.rotation.x, -p.rotation.y, -p.rotation.z, p.rotation.w));
+            Pose frameGrip = Model(0.003117f, -0.004277f, 0.099501f, 2.8091f), touchGrip = Model(-0.007f, -0.00182941f, 0.1019482f, 20.6f);
+            foreach (var h in new[] { Footlong.Input.XRHand.Left, Footlong.Input.XRHand.Right })
+            {
+                bool left = h == Footlong.Input.XRHand.Left;
+                Pose fg = left ? Mirror(frameGrip) : frameGrip, tg = left ? Mirror(touchGrip) : touchGrip;
+                ControllerProfiles.TryGetPoseCorrection(ControllerProfiles.Profile.Frame, h, out Vector3 p, out Quaternion r);
+                Pose got = new Pose(p, r).GetTransformedBy(fg);
+                float mm = (got.position - tg.position).magnitude * 1000f, deg = Quaternion.Angle(got.rotation, tg.rotation);
+                Log("frame", $"grip {h}", mm < 0.05f && deg < 0.05f ? "PASS" : "FAIL", $"corrected grip against Touch Plus's: {mm:F3} mm, {deg:F3} deg");
             }
         }
 
