@@ -87,6 +87,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -148,6 +149,22 @@ internal static class LauncherText
     // ---- ready to play
     public static string ReadyTitle { get { return Lang.T("LauncherText.ReadyTitle", "Ready to play"); } }                        // headline
     public static string ReadyText { get { return Lang.T("LauncherText.ReadyText", "Start Quest Link, Air Link, Virtual Desktop, or SteamVR. Then put on your headset and press Play."); } }  // its text
+    public static string MetaMainInstructions { get { return Lang.T("LauncherText.MetaMainInstructions", "Connect the Meta account that owns H3VR2 before playing. RETUBED uses it for daily runs and score submission, then checks ownership once before the first launch."); } }
+    public static string MetaAccount { get { return Lang.T("LauncherText.MetaAccount", "Meta account"); } }
+    public static string MetaNotSignedIn { get { return Lang.T("LauncherText.MetaNotSignedIn", "No Meta account is signed in. Sign in with the account that owns H3VR2."); } }
+    public static string MetaSignedIn { get { return Lang.T("LauncherText.MetaSignedIn", "Signed in as {0}. RETUBED checks ownership once before the first launch."); } }
+    public static string MetaSignedInNoName { get { return Lang.T("LauncherText.MetaSignedInNoName", "A Meta account is signed in. RETUBED checks ownership once before the first launch."); } }
+    public static string MetaSignIn { get { return Lang.T("LauncherText.MetaSignIn", "Sign in with Meta"); } }
+    public static string MetaSignOut { get { return Lang.T("LauncherText.MetaSignOut", "Sign out"); } }
+    public static string MetaDisconnect { get { return Lang.T("LauncherText.MetaDisconnect", "Disconnect Meta account"); } }
+    public static string MetaOpenBrowser { get { return Lang.T("LauncherText.MetaOpenBrowser", "Complete the Meta sign-in in your browser. RETUBED will continue automatically."); } }
+    public static string MetaCallback { get { return Lang.T("LauncherText.MetaCallback", "Paste Meta's returned address:"); } }
+    public static string MetaPaste { get { return Lang.T("LauncherText.MetaPaste", "Paste"); } }
+    public static string MetaCopy { get { return Lang.T("LauncherText.MetaCopy", "Copy"); } }
+    public static string MetaOwnership { get { return Lang.T("LauncherText.MetaOwnership", "Checking H3VR2 ownership..."); } }
+    public static string MetaOwnershipFailed { get { return Lang.T("LauncherText.MetaOwnershipFailed", "RETUBED could not verify that this Meta account owns H3VR2."); } }
+    public static string EnableOnline { get { return Lang.T("LauncherText.EnableOnline", "Enable online communications"); } }
+    public static string OnlineEnabledWarning { get { return Lang.T("LauncherText.OnlineEnabledWarning", "Online communications carry risks. Use them at your own discretion."); } }
     public static string NoRuntime { get { return Lang.T("LauncherText.NoRuntime", "No VR software found. Install and start Quest Link, Virtual Desktop, or SteamVR, then press Play."); } }  // its text when no OpenXR runtime is set up
     public static string Play { get { return Lang.T("LauncherText.Play", "Play"); } }                                       // button
     public static string PlayDebug { get { return Lang.T("LauncherText.PlayDebug", "Play (Debug)"); } }                          // the same button while Shift is held
@@ -395,9 +412,9 @@ internal sealed class Launcher : Form
     readonly float scale;
     readonly Label title, sub, head, body, stat, warn;     // warn: a red line under a progress page's text (Work)
     readonly Bar bar;
-    readonly CheckBox chkSaves, chkAsk, chkOpt, chkDlc, chkKeep;    // chkKeep: "Keep settings", asked before Uninstall
+    readonly CheckBox chkSaves, chkAsk, chkOpt, chkDlc, chkKeep, chkOnline;    // chkKeep: "Keep settings", asked before Uninstall
     CheckBox chkModsAuto;             // Options: "Update mods automatically", under Mods...
-    Label lblLang;                    // Options: "Language", left of the language list
+    Label lblLang, lblOnlineWarning;  // Options: "Language", left of the language list; ready-page online warning
     ComboBox cmbLang;                 // Options: the language of the window (Lang.Available: English, then each file in launcher/lang)
     bool modsAutoDone;                // the automatic mod updates ran once since the window opened
     bool offerShown;                  // the newer RETUBED had its own page before the setup or rebuild page (once a window, and after each check by hand)
@@ -409,6 +426,7 @@ internal sealed class Launcher : Form
     DateTime updatesWait = DateTime.MinValue;     // tests: the step "updates" waits from then, a minute at most
     readonly Button[] buttons = new Button[4];
     readonly LinkLabel lnkSaves, lnkOptions, lnkDetails;
+    readonly LinkLabel lnkMeta;
     readonly LinkLabel[] optLinks = new LinkLabel[4];
     LinkLabel lnkBrowse;              // "Browse this PC...": the pre-order pack file, chosen by hand
     LinkLabel lnkAnyway;              // "I DON'T CARE, DO IT ANYWAY!": build from another build of the game
@@ -433,7 +451,8 @@ internal sealed class Launcher : Form
     Action afterAddon;                // where a pack file chosen on a setup page leads back to (null: the first page)
     Process task;
     IntPtr job = IntPtr.Zero;
-    bool stopping, playing, details, settingOpt, wantSaves, progressShot, canOptions;
+    bool stopping, playing, details, settingOpt, settingOnline, wantSaves, progressShot, canOptions;
+    Action afterMetaPlay;
     readonly bool automated;      // a test presses the buttons: never wait for a person
     DateTime started;
     int shotCount;
@@ -532,6 +551,10 @@ internal sealed class Launcher : Form
         chkModsAuto = Check(ModsText.AutoUpdate, 184);
         chkModsAuto.Font = new Font("Segoe UI", 9.5f);
         chkModsAuto.CheckedChanged += (s, e) => { if (!settingOpt) SetModsAuto(chkModsAuto.Checked); };
+        chkOnline = Check(LauncherText.EnableOnline, 298);
+        chkOnline.CheckedChanged += (s, e) => { if (!settingOnline) SetOnline(chkOnline.Checked); };
+        lblOnlineWarning = Text_("", "Segoe UI", 8.5f, Color.FromArgb(235, 100, 100), Left_ + 2, 324, Wide, 20);
+        lblOnlineWarning.Visible = false;
         lblLang = new Label
         {
             Text = LauncherText.Language, Font = new Font("Segoe UI", 9.5f), ForeColor = Soft, BackColor = Bg, AutoSize = true,
@@ -554,7 +577,8 @@ internal sealed class Launcher : Form
         {
             var b = new Button
             {
-                FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI Semibold", 10f), Height = S(38), Top = S(290),
+                FlatStyle = FlatStyle.Standard, Font = new Font("Segoe UI Semibold", 10f), AutoSize = false,
+                TextAlign = ContentAlignment.MiddleCenter, Height = S(38), Top = S(290),
                 Cursor = Cursors.Hand, UseVisualStyleBackColor = false, Visible = false, TabIndex = i,
             };
             int n = i;
@@ -583,6 +607,8 @@ internal sealed class Launcher : Form
         lnkAnyway = Link(LauncherText.Anyway, Left_ + 1, 292, AskAnyway);
         lnkAnyway.LinkColor = Dim;
         lnkAnyway.Font = new Font("Segoe UI", 8f);
+        lnkMeta = Link(LauncherText.MetaAccount, Left_ + 300, 186, MetaPage);
+        lnkMeta.LinkColor = Soft;
         MakeMods();
         lnkSteam = Link(LauncherText.SteamAdd, Left_ + 300, 218, () => { if (task == null) SteamAdd(false, Options); });
         lnkSteam.LinkColor = Soft;
@@ -703,13 +729,15 @@ internal sealed class Launcher : Form
         head.Text = headline;
         body.Text = text;
         body.Height = S(138);
-        bar.Visible = stat.Visible = warn.Visible = chkSaves.Visible = chkAsk.Visible = chkOpt.Visible = chkDlc.Visible = chkKeep.Visible = false;
+        bar.Visible = stat.Visible = warn.Visible = chkSaves.Visible = chkAsk.Visible = chkOpt.Visible = chkDlc.Visible = chkKeep.Visible = chkOnline.Visible = false;
+        if (lblOnlineWarning != null) lblOnlineWarning.Visible = false;
         if (chkModsAuto != null) chkModsAuto.Visible = false;
         if (lblLang != null) lblLang.Visible = false;
         if (cmbLang != null) cmbLang.Visible = false;
         afterAddon = null;
         foreach (LinkLabel l in optLinks) l.Visible = false;
         lnkBrowse.Visible = lnkAnyway.Visible = false;
+        if (lnkMeta != null) lnkMeta.Visible = false;
         lnkModsOpt.Visible = false;
         if (lnkSteam != null) lnkSteam.Visible = false;
         tick.Stop();
@@ -729,10 +757,10 @@ internal sealed class Launcher : Form
             x += b.Width + S(acts.Count > 3 ? 8 : 10);
             b.BackColor = a.Primary ? Accent : Panel_;
             b.ForeColor = a.Primary ? OnAccent : Ink;
-            b.FlatAppearance.BorderSize = a.Primary ? 0 : 1;
-            b.FlatAppearance.BorderColor = Edge;
-            b.FlatAppearance.MouseOverBackColor = a.Primary ? AccentOver : Color.FromArgb(76, 76, 76);
-            b.FlatAppearance.MouseDownBackColor = a.Primary ? Accent : Color.FromArgb(50, 50, 50);
+            b.AutoSize = false;
+            b.Height = S(38);
+            b.TextAlign = ContentAlignment.MiddleCenter;
+            b.BringToFront();
         }
         lnkSaves.Visible = lnkOptions.Visible = lnkModsPage.Visible = lnkDetails.Visible = true;
         canOptions = name == "welcome" || name == "ready" || name == "stale";
@@ -1052,15 +1080,19 @@ internal sealed class Launcher : Form
     // the game with --play's own options, by RETUBED.exe once this window is closed
     void PlayNow()
     {
-        PlayAfter = true;
-        Close();
+        RequireMeta(() => { PlayAfter = true; Close(); });
     }
 
     void Ready()
     {
         IDictionary offer = Sub(Sub(st, "updates"), "offer");
-        var play = new Act("play", LauncherText.Play, PlayChosen, true);
+        IDictionary meta = Sub(st, "meta");
+        bool connected = Get(meta, "signedIn", false);
+        var play = connected
+            ? new Act("play", LauncherText.Play, PlayChosen, true)
+            : new Act("signin", LauncherText.MetaSignIn, MetaSignIn, true);
         string text = Get(st, "runtime", false) ? LauncherText.ReadyText : LauncherText.NoRuntime;
+        if (!connected) text = LauncherText.MetaMainInstructions + "\n" + text;
         if (Get(Sub(st, "mods"), "on", false)) text += " " + ModsText.ReadyModsOn;
         if (notes.Count > 0) text = string.Join(" ", notes.ToArray()) + "\n" + text;
         notes.Clear();
@@ -1070,10 +1102,56 @@ internal sealed class Launcher : Form
             var sb = new StringBuilder(string.Format(LauncherText.Available, v));
             OfferNotes(sb, offer);                               // its release notes, a line each
             if (Get(Sub(st, "mods"), "on", false)) sb.Append("\n" + ModsText.ReadyModsOn);
-            Page("ready", LauncherText.ReadyTitle, sb.ToString(), play, new Act("update", string.Format(LauncherText.UpdateTo, v), () => StartUpdate(null)));
+            Page("ready", LauncherText.ReadyTitle, (connected ? "" : LauncherText.MetaMainInstructions + "\n") + sb.ToString(),
+                 play, new Act("update", string.Format(LauncherText.UpdateTo, v), () => StartUpdate(null)));
         }
         else Page("ready", LauncherText.ReadyTitle, text + "\n" + LastChecked(), play, new Act("check", LauncherText.CheckUpdates, CheckNow));
+        if (connected)
+        {
+            ShowOnlineToggle(meta);
+            lnkMeta.Text = LauncherText.MetaDisconnect;
+            lnkMeta.Left = S(Left_ + 300);
+            lnkMeta.Top = S(186);
+            lnkMeta.Visible = true;
+            lnkMeta.BringToFront();
+        }
         Entered();
+    }
+
+    void ShowOnlineToggle(IDictionary meta)
+    {
+        settingOnline = true;
+        chkOnline.Text = LauncherText.EnableOnline;
+        chkOnline.Checked = Get(meta, "online", true);
+        settingOnline = false;
+        chkOnline.Visible = true;
+        lblOnlineWarning.Text = LauncherText.OnlineEnabledWarning;
+        lblOnlineWarning.Visible = chkOnline.Checked;
+        for (int i = 0; i < buttons.Length; i++) if (buttons[i].Visible) buttons[i].Top = S(254);
+        chkOnline.Top = S(298);
+        lblOnlineWarning.Top = S(324);
+    }
+
+    void SetOnline(bool enabled)
+    {
+        if (task != null) return;
+        lblOnlineWarning.Visible = enabled;
+        Run("online " + (enabled ? "on" : "off"), false, null, (code, res) =>
+        {
+            if (res == null || !Get(res, "ok", false))
+            {
+                settingOnline = true;
+                chkOnline.Checked = !enabled;
+                settingOnline = false;
+                lblOnlineWarning.Visible = !enabled;
+                Message(LauncherText.DidNotWork, Join(Lines(res), LauncherText.Failed), new Act("ok", LauncherText.Ok, Ready, true));
+            }
+            else if (st != null)
+            {
+                IDictionary meta = Sub(st, "meta");
+                if (meta != null) meta["online"] = enabled;
+            }
+        });
     }
 
     void Message(string headline, string text, params Act[] actions)
@@ -1408,34 +1486,167 @@ internal sealed class Launcher : Form
         // a column of its own, beside the update box: the way to the Mods page (the switch is there)
         lnkModsOpt.Text = ModsText.OptionsLink;
         lnkModsOpt.Left = Math.Max(S(Left_ + 300), chkOpt.Left + chkOpt.PreferredSize.Width + S(28));
+        lnkModsOpt.Top = S(150);
         lnkModsOpt.Visible = true;
         // under it: mod updates installed by themselves when the window opens (only while updates are looked for)
         settingOpt = true;
         chkModsAuto.Checked = Get(Sub(Sub(st, "mods"), "updates"), "auto", false);
         settingOpt = false;
         chkModsAuto.Left = lnkModsOpt.Left - S(2);
+        chkModsAuto.Top = S(184);
         chkModsAuto.Enabled = true;                          // by itself: it does not need Check for updates automatically
         tip.SetToolTip(chkModsAuto, ModsText.AutoUpdateTip);
         chkModsAuto.Visible = true;
-        // under them: Add to Steam, or that it is added, or that there is no Steam
+        // Keep the account link on its own row. It used to share the update-checkbox row,
+        // which made the two controls overlap whenever a Meta account was connected.
+        IDictionary meta = st != null && st.Contains("meta") ? st["meta"] as IDictionary : null;
+        bool signed = Get(meta, "signedIn", false);
         IDictionary steam = Sub(st, "steam");
         bool found = Get(steam, "found", false), added = Get(steam, "added", false);
         lnkSteam.Text = !found ? LauncherText.SteamNotFound : added ? LauncherText.SteamAdded : LauncherText.SteamAdd;
         lnkSteam.Enabled = found && !added;
         lnkSteam.Left = lnkModsOpt.Left;
+        lnkSteam.Top = S(signed ? 252 : 218);
         lnkSteam.Visible = true;
+        lnkMeta.Text = LauncherText.MetaDisconnect;
+        lnkMeta.Left = lnkModsOpt.Left;
+        lnkMeta.Top = S(218);
+        lnkMeta.Visible = signed;
         // under that: the language of the window (one entry per file in launcher/lang; another one starts the window again)
         lblLang.Text = LauncherText.Language;
         lblLang.Left = lnkModsOpt.Left - S(1);
-        lblLang.Top = S(253);
+        lblLang.Top = S(signed ? 289 : 255);
         cmbLang.Left = lblLang.Left + lblLang.PreferredWidth + S(8);
-        cmbLang.Top = S(250);
+        cmbLang.Top = S(signed ? 286 : 252);
         cmbLang.Width = Math.Min(S(140), Math.Max(S(90), S(W - Left_ - 2) - cmbLang.Left));   // to the window's right margin
         settingOpt = true;
         cmbLang.SelectedIndex = Math.Max(0, Lang.Available.FindIndex(x => x.Code == Lang.Current));
         settingOpt = false;
         lblLang.Visible = cmbLang.Visible = true;
         Entered();
+    }
+
+    void MetaPage()
+    {
+        if (task != null || playing) return;
+        Run("meta status", false, null, (code, res) =>
+        {
+            if (!Get(res, "ok", false))
+            {
+                Message(LauncherText.MetaAccount, Join(Lines(res), LauncherText.Failed),
+                        new Act("signin", LauncherText.MetaSignIn, MetaSignIn, true),
+                        new Act("back", LauncherText.Back, Options));
+                return;
+            }
+            bool signed = Get(res, "signedIn", false);
+            string name = Get(res, "name", "");
+            string text = signed ? (name.Length > 0 ? string.Format(LauncherText.MetaSignedIn, name) : LauncherText.MetaSignedInNoName)
+                                : LauncherText.MetaNotSignedIn;
+            Message(LauncherText.MetaAccount, text,
+                    new Act("signin", LauncherText.MetaSignIn, MetaSignIn, true),
+                    signed ? new Act("disconnect", LauncherText.MetaDisconnect, MetaSignOut, true) : new Act("back", LauncherText.Back, Options));
+        });
+    }
+
+    void MetaSignIn()
+    {
+        if (task != null) return;
+        Page("looking", LauncherText.MetaAccount, LauncherText.Loading);
+        Run("meta begin", false, null, (code, res) =>
+        {
+            if (!Get(res, "ok", false))
+            {
+                Message(LauncherText.MetaAccount, Join(Lines(res), LauncherText.Failed),
+                        new Act("retry", LauncherText.MetaSignIn, MetaSignIn, true), new Act("back", LauncherText.Back, Options));
+                return;
+            }
+            string url = Get(res, "url", "");
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch (Exception e) { Message(LauncherText.MetaAccount, e.Message, new Act("back", LauncherText.Back, Options, true)); return; }
+            MetaCallbackDialog();
+        });
+    }
+
+    void MetaCallbackDialog()
+    {
+        using (var d = new Form
+        {
+            Text = LauncherText.Title, BackColor = Bg, ForeColor = Ink, FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false, MinimizeBox = false, StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(S(640), S(150)), Font = new Font("Segoe UI", 9.5f), ShowInTaskbar = false,
+            AutoScaleMode = AutoScaleMode.None, Icon = Icon, ShowIcon = Icon != null,
+        })
+        {
+            var help = new Label { Text = LauncherText.MetaOpenBrowser, Bounds = new Rectangle(S(24), S(16), S(592), S(62)), ForeColor = Ink, Font = new Font("Segoe UI", 10f) };
+            var label = new Label { Text = LauncherText.MetaCallback, Bounds = new Rectangle(S(24), S(82), S(592), S(20)), ForeColor = Soft, Visible = false };
+            var box = new TextBox { Bounds = new Rectangle(S(24), S(104), S(592), S(26)), BackColor = Color.FromArgb(34, 34, 34), ForeColor = Ink, BorderStyle = BorderStyle.FixedSingle, AllowDrop = true, Visible = false };
+            var paste = new Button { Text = LauncherText.MetaPaste, Visible = false };
+            var copy = new Button { Text = LauncherText.MetaCopy, Visible = false };
+            var cancel = new Button { Text = LauncherText.Cancel, FlatStyle = FlatStyle.Flat, BackColor = Panel_, ForeColor = Ink, Bounds = new Rectangle(S(520), S(88), S(96), S(36)), UseVisualStyleBackColor = false };
+            var ok = new Button { Text = LauncherText.Ok, Visible = false };
+            cancel.Click += (s, e) => d.Close();
+            paste.Click += (s, e) => { try { if (Clipboard.ContainsText()) box.Text = Clipboard.GetText(); } catch (Exception) { } box.Focus(); box.SelectAll(); };
+            copy.Click += (s, e) => { try { Clipboard.SetText(box.Text); } catch (Exception) { } };
+            ok.Click += (s, e) =>
+            {
+                if (box.Text.Trim().Length == 0) return;
+                string path = Path.Combine(data, "meta", "callback-" + Guid.NewGuid().ToString("N") + ".tmp");
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    File.WriteAllText(path, box.Text.Trim(), Encoding.UTF8);
+                    d.Close();
+                    Run("meta complete --callback-file " + Retubed.Quote(path), false, null, (code, res) =>
+                    {
+                        if (Get(res, "ok", false)) { Reload(); return; }
+                        try { File.Delete(path); } catch (Exception) { }
+                        Message(LauncherText.MetaAccount, Join(Lines(res), LauncherText.Failed),
+                                new Act("retry", LauncherText.MetaSignIn, MetaSignIn, true), new Act("back", LauncherText.Back, Options));
+                    });
+                }
+                catch (Exception ex) { Message(LauncherText.MetaAccount, ex.Message, new Act("back", LauncherText.Back, Options, true)); }
+            };
+            d.Controls.AddRange(new Control[] { help, label, box, paste, copy, cancel, ok });
+            d.CancelButton = cancel;
+            d.Shown += (s, e) => box.Focus();
+            string relay = Path.Combine(data, "meta", "callback-incoming.tmp");
+            var relayTimer = new System.Windows.Forms.Timer { Interval = 250 };
+            relayTimer.Tick += (s, e) =>
+            {
+                try
+                {
+                    if (!File.Exists(relay)) return;
+                    string incoming = File.ReadAllText(relay, Encoding.UTF8).Trim();
+                    File.Delete(relay);
+                    if (incoming.Length > 0) { box.Text = incoming; ok.Visible = true; ok.PerformClick(); }
+                }
+                catch (Exception) { }
+            };
+            d.Shown += (s, e) => relayTimer.Start();
+            d.FormClosed += (s, e) => relayTimer.Stop();
+            d.ShowDialog(this);
+        }
+    }
+
+    void MetaSignOut()
+    {
+        if (task != null) return;
+        Run("meta signout", false, null, (code, res) => { Reload(MetaPage); });
+    }
+
+    void RequireMeta(Action then)
+    {
+        if (task != null) return;
+        if (!Get(Sub(st, "meta"), "signedIn", false)) { Ready(); return; }
+        afterMetaPlay = then;
+        Work("meta", LauncherText.MetaOwnership, "RETUBED checks ownership once for this Meta account, then starts the game.");
+        Run("meta ownership", false, null, (code, res) =>
+        {
+            if (Get(res, "ok", false)) { afterMetaPlay?.Invoke(); afterMetaPlay = null; return; }
+            afterMetaPlay = null;
+            Message(LauncherText.MetaOwnershipFailed, Join(Lines(res), LauncherText.MetaOwnershipFailed),
+                    new Act("account", LauncherText.MetaAccount, MetaPage, true), new Act("back", LauncherText.Back, Route));
+        });
     }
 
     // Options -> Language: the choice is saved (gui.py set --lang, lang.py and Lang.cs read the same file) and the
@@ -2601,6 +2812,9 @@ internal sealed class Launcher : Form
         };
         psi.EnvironmentVariables.Remove("RECOMPLAUNCHER");
         psi.EnvironmentVariables.Remove("RECOMPLAUNCHER_DATA");
+        // The game reads this only from its RETUBED online-services adapter.
+        // Do not change Unity's platform identity or the normal game environment.
+        psi.EnvironmentVariables["RETUBED_DATA"] = data;
         Process p;
         try { p = Process.Start(psi); }
         catch (Exception e) { Message(LauncherText.NotStarted, e.Message, new Act("ok", LauncherText.Ok, Route, true)); return; }
@@ -2657,9 +2871,12 @@ internal sealed class Launcher : Form
     void PlayChosen()
     {
         debugPlay = ShiftHeld();
-        // Quest mods that changed are prepared first, with the progress page (the start itself would do it unseen)
-        if (Get(Sub(st, "mods"), "pending", false)) { PrepareMods(Play); return; }
-        Play();
+        RequireMeta(() =>
+        {
+            // Quest mods that changed are prepared first, with the progress page (the start itself would do it unseen)
+            if (Get(Sub(st, "mods"), "pending", false)) { PrepareMods(Play); return; }
+            Play();
+        });
     }
 
     // "Play" (and "Play as it is") reads "Play (Debug)" while Shift is held (the timer, and Shift's own key events);
@@ -2672,6 +2889,10 @@ internal sealed class Launcher : Form
         string want = ShiftHeld() ? LauncherText.PlayDebug : acts[i].Text;
         if (buttons[i].Text == want) return;
         buttons[i].Text = want;
+        buttons[i].AutoSize = false;
+        buttons[i].Height = S(38);
+        buttons[i].TextAlign = ContentAlignment.MiddleCenter;
+        buttons[i].BringToFront();
         int x = S(Left_);
         for (int j = 0; j < acts.Count && j < buttons.Length; j++)
         {
@@ -3038,6 +3259,49 @@ internal static class Retubed
         return v;
     }
 
+    static void RegisterMetaProtocol(string here)
+    {
+        try
+        {
+            string exe = Application.ExecutablePath;
+            foreach (string scheme in new[] { "oculus", "oculus-client" })
+            {
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + scheme))
+                {
+                    key.SetValue("", "URL:RETUBED Meta callback");
+                    key.SetValue("URL Protocol", "");
+                    using (RegistryKey command = key.CreateSubKey("shell\\open\\command"))
+                        command.SetValue("", "\"" + exe + "\" --meta-callback \"%1\"");
+                }
+            }
+        }
+        catch (Exception) { }
+    }
+
+    static int RelayMetaCallback(string data, string callback)
+    {
+        try
+        {
+            string root = Path.Combine(data, "meta");
+            Directory.CreateDirectory(root);
+            string path = Path.Combine(root, "callback-incoming.tmp");
+            File.WriteAllText(path + ".part", callback ?? "", Encoding.UTF8);
+            if (File.Exists(path)) File.Replace(path + ".part", path, null);
+            else File.Move(path + ".part", path);
+        }
+        catch (Exception) { return 1; }
+        IntPtr w = IntPtr.Zero;
+        try
+        {
+            using (Process me = Process.GetCurrentProcess())
+                foreach (Process p in Process.GetProcessesByName(me.ProcessName))
+                    if (p.Id != me.Id && p.MainWindowHandle != IntPtr.Zero) w = p.MainWindowHandle;
+        }
+        catch (Exception) { }
+        if (w != IntPtr.Zero) { if (IsIconic(w)) ShowWindow(w, 9); SetForegroundWindow(w); }
+        return 0;
+    }
+
     [STAThread]
     private static int Main(string[] argv)
     {
@@ -3046,6 +3310,8 @@ internal static class Retubed
         if (!Directory.Exists(app)) app = here;      // the earlier layout: everything next to this program
         string data = Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA");
         if (string.IsNullOrEmpty(data)) data = Path.Combine(here, "recompdata");
+        RegisterMetaProtocol(here);
+        if (argv.Length >= 2 && argv[0] == "--meta-callback") return RelayMetaCallback(data, argv[1]);
         bool prepare = argv.Length > 0 && argv[0] == "--prepare";
         if (prepare || Environment.GetEnvironmentVariable("RECOMPLAUNCHER") == "1") return Pass(app, here, data, argv, prepare, false);
 

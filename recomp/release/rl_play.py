@@ -645,6 +645,10 @@ def main(argv=None):
         game = os.path.join(data, 'game') if data else os.path.join(top_folder(), 'recompdata', 'game')
     game = os.path.abspath(game)
     data = os.path.dirname(game)
+    # The in-game online adapter needs the install's data folder, not the
+    # game folder. Set it here as well as in the desktop launcher so every
+    # rl_play -> launch.py handoff carries the shared online-services state.
+    os.environ['RETUBED_DATA'] = data
     if '--key-check' in argv:
         return key_check(game)          # rl_build.py asks this while it holds the lock below
     if setup_running(data):

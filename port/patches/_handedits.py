@@ -44,16 +44,27 @@ def _line_starts(s, needle):
 def parse(text):
     """[(file, old, new)]; old is the text, or an Anchor for an OLD-ANCHOR block"""
     blocks, i, lines = [], 0, text.splitlines(keepends=True)
+    # Hand-edit captures may be CRLF while the parser's sentinels are LF.
+    # Keep captured line endings in old/new text; normalize only comparisons.
+    def marker(line, value):
+        return line.rstrip('\r\n') == value.rstrip('\r\n')
     cur_file = None
     while i < len(lines):
         l = lines[i]
         if l.startswith(MARKS[0]):
             cur_file = l[len(MARKS[0]):].strip(); i += 1; continue
-        if l == MARKS[1] or l.startswith(ANCHOR_MARK):
-            j = lines.index(MARKS[2], i + 1)
-            k = lines.index(MARKS[3], j + 1)
-            old = ''.join(lines[i + 1:j]) if l == MARKS[1] else anchor(l[len(ANCHOR_MARK):].strip())
-            blocks.append((cur_file, old, ''.join(lines[j + 1:k])))
+        if marker(l, MARKS[1]) or l.startswith(ANCHOR_MARK):
+            j = next(n for n in range(i + 1, len(lines)) if marker(lines[n], MARKS[2]))
+            k = next(n for n in range(j + 1, len(lines)) if marker(lines[n], MARKS[3]))
+            old = ''.join(lines[i + 1:j]) if marker(l, MARKS[1]) else anchor(l[len(ANCHOR_MARK):].strip())
+            new = ''.join(lines[j + 1:k])
+            # The recovered tree is LF-normalized, while captured hand-edit
+            # files can retain CRLF.  Compare and apply using the tree's line
+            # endings so an already-applied edit is detected reliably.
+            if not isinstance(old, Anchor):
+                old = old.replace('\r\n', '\n').replace('\r', '\n')
+            new = new.replace('\r\n', '\n').replace('\r', '\n')
+            blocks.append((cur_file, old, new))
             i = k + 1; continue
         i += 1
     return blocks

@@ -39,6 +39,9 @@ With --saves, quest, venture and pick also bring over the saves the Venture emul
                           (built by another release: the rebuild page), "offer" (a newer release, not passed over for
                           this version yet: the update page) or null (start the game); also starts the background look
                           for a newer release when that is wanted and due, for the next start
+  meta status|begin|complete|ownership|signout
+                          sign in to Meta using Venture's native SSO flow, complete the callback, perform the cached
+                          H3VR2 ownership check, or forget the local account. The launcher UI uses these commands.
   steam add [--restart]   RETUBED as a non-Steam game in Steam (steam_shortcut.py): RETUBED.exe --play, in the VR
                           library too. While Steam runs it is refused with "running": true, unless --restart (Steam is
                           asked to close, the shortcut written, and Steam started again). Either way the offer after a
@@ -99,6 +102,7 @@ sys.path.insert(0, RECOMP)
 import first_run as FR  # noqa: E402
 import headset as H  # noqa: E402
 import lang as L  # noqa: E402
+import meta_auth as MA  # noqa: E402
 import mods as M  # noqa: E402
 import modbrowse as MB  # noqa: E402
 import modman as MM  # noqa: E402
@@ -381,8 +385,44 @@ def cmd_steam(a):
 
 
 def cmd_status(a):
-    emit('result', ok=True, code=0, **status(a.data, a.start))
+    value = status(a.data, a.start)
+    value['meta'] = MA.status(a.data)
+    emit('result', ok=True, code=0, **value)
     return 0
+
+
+def cmd_meta(a):
+    if a.state == 'status':
+        return result(True, **MA.status(a.data))
+    if a.state == 'begin':
+        return result(True, url=MA.begin(a.data))
+    if a.state == 'complete':
+        if not a.callback_file:
+            return result(False, lines=['Meta sign-in needs the callback address returned by the browser.'])
+        try:
+            with open(a.callback_file, encoding='utf-8') as stream:
+                callback = stream.read()
+        finally:
+            try:
+                os.remove(a.callback_file)
+            except OSError:
+                pass
+        return result(True, **MA.complete(a.data, callback))
+    if a.state == 'ownership':
+        value = MA.ownership(a.data, force=a.force)
+        if not value.get('signedIn'):
+            return result(False, lines=['Sign in with Meta before starting the game.'], **value)
+        if not value.get('owned'):
+            return result(False, lines=['Meta says this account does not own H3VR2.'], **value)
+        return result(True, **value)
+    if a.state == 'signout':
+        MA.signout(a.data)
+        return result(True, signedIn=False, owned=False, cached=False)
+    return result(False, lines=['Unknown Meta command.'])
+
+
+def cmd_online(a):
+    return result(True, online=MA.set_online(a.data, a.state == 'on'))
 
 
 ADDONS_OFF = 'addons_off'     # <data>\addons_off: the player chose not to import the pre-order pack
@@ -1507,6 +1547,12 @@ def parser():
         p.add_argument('--addons', choices=('on', 'off'), help='import the pre-order pack with the game, or leave it out')
         return p
     add('status', cmd_status).add_argument('--start', action='store_true')
+    p = add('meta', cmd_meta)
+    p.add_argument('state', choices=('status', 'begin', 'complete', 'ownership', 'signout'))
+    p.add_argument('--callback-file')
+    p.add_argument('--force', action='store_true')
+    p = add('online', cmd_online)
+    p.add_argument('state', choices=('on', 'off'))
     p = add('quest', cmd_quest)
     p.add_argument('--saves', action='store_true')
     p.add_argument('--adb', help='tests: this adb')

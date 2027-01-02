@@ -927,3 +927,10 @@ everything is staged and the project opened again (`stage_recovered_code.py --st
 Biggest remaining classes (2026-12-05 end): CS0122 inaccessible engine/package internals (NativeArray `m_Buffer`, enumerator fields,
 Entities chunk internals, `Awaitable.Awaiter`), the studio's own private fields read by inlined accessors
 (`ExternalReference._cachedAsset/_moduleName/_objectPath`, `BoolTimer.resetTime`, ...), CS1061, CS0030/CS0208 pointer casts.
+
+## RETUBED online services
+
+* **890 — Meta-backed PC online services.** RETUBED's launcher signs the player into Meta using the native SSO flow, stores the profile token with Windows DPAPI, and performs the H3VR2 entitlement check once per Meta account. Before Play, the launcher refuses to start without a signed-in entitled account.
+* **891 — Online communications setting.** Adds a shared RETUBED toggle below Play and in the in-game settings menu. When disabled, the PC online-services adapter stays offline and does not contact Meta or brainCloud; the launcher warns that server bans are possible.
+* **892 — Online session renewal.** The brainCloud session ends after a while without requests. The server then refused every later leaderboard request and score of that run (reason 40303). The adapter now signs in again once and repeats the refused request. Requests refused together share one sign-in, and a renewal that fails is tried again with the next request.
+* The game remains a normal Windows build. On the PC branch only, `OnlineServices` delegates to the port-added `RetubedOnlineServices` adapter. It reads `RETUBED_DATA\\meta\\session.dpapi`, obtains a fresh Meta application token and user nonce, then sends the existing brainCloud `AUTHENTICATE`, leaderboard, and cloud-script calls to the production dispatcher with `releasePlatform=OCULUS`. No Unity platform flags, process-wide platform identity, or general game environment values are changed.
