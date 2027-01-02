@@ -25,6 +25,7 @@ namespace PortTest
 
         public enum Eye { Left = 0, Centered = 1, Right = 2 }
         public enum MirrorEye { Left = 0, Right = 1 }
+        public enum MirrorView { Full = 0, Cropped = 1 }
         public enum Lens { Rectilinear = 0, Barrel = 1 }
         public enum WindowMode { FullScreen = 0, BorderlessWindowed = 1, Windowed = 2 }
 
@@ -75,6 +76,10 @@ namespace PortTest
         // with a headset the spectator picture is rendered at most once per monitor refresh
         public bool vsync = true;
         public int mirrorEye = -1;            // -1 = not chosen: the default eye, Right (RecompRuntime.DefaultMirrorEye)
+        // the desktop window without the spectator camera: Cropped = the window filled with all of the eye picture's
+        // width (the default, user 2027-01-01 after seeing both), Full = all of it top to bottom with black bars at the
+        // sides (RecompMirrorFull)
+        public int mirrorView = (int)MirrorView.Cropped;
         public int windowMode = (int)WindowMode.BorderlessWindowed;
         public int width, height;             // Full Screen resolution; 0 = the display's native resolution
         public int refreshNumerator, refreshDenominator;   // Full Screen refresh rate; 0 = the highest for the resolution
@@ -157,6 +162,7 @@ namespace PortTest
             barrelStrength = Mathf.Round(Mathf.Clamp(barrelStrength, 0f, 100f));
             if (Array.IndexOf(FrameCapOptions, spectatorFrameCap) < 0) spectatorFrameCap = 60;
             if (mirrorEye < -1 || mirrorEye > 1) mirrorEye = -1;
+            if (mirrorView != (int)MirrorView.Full && mirrorView != (int)MirrorView.Cropped) mirrorView = (int)MirrorView.Cropped;
             if (windowMode < 0 || windowMode > 2) windowMode = (int)WindowMode.BorderlessWindowed;
             if (width < 0 || height < 0 || (width == 0) != (height == 0)) width = height = 0;
             if (refreshNumerator < 0 || refreshDenominator <= 0) refreshNumerator = refreshDenominator = 0;
@@ -253,6 +259,6 @@ namespace PortTest
         public override string ToString() =>
             $"spectator {spectator}, smoothness {smoothness}, fov {fov}, eye {(Eye)eye}, lens {(Lens)lens}{(lens == 1 ? $" {barrelStrength}" : "")}, fx mb {(MotionBlurMode)motionBlurMode} x{motionBlurStrength:0.#} bloom {bloom} ca {chromaticAberration} grain {filmGrain} dof {depthOfField} shake {(cameraShake ? (cameraShakeStrength >= 1.5f ? "High" : "Low") : "Off")} screen {screenEffects}, frame cap {(spectatorFrameCap > 0 ? spectatorFrameCap.ToString() : "unlimited")}, vsync {vsync}, mirrorEye {(mirrorEye < 0 ? "default" : ((MirrorEye)mirrorEye).ToString())}, " +
             $"graphics lod x{lodBiasScale}, renderScale {(renderScale > 0f ? renderScale.ToString("0.##") : "Quest")}, msaa {(msaa > 0 ? msaa.ToString() : "Quest")}, aniso {(anisotropic == 1 ? "forced" : "Quest")}, textures {RecompGraphics.TextureQualityName(textureQuality)}, " +
-            $"window {(WindowMode)windowMode} {(width > 0 ? $"{width}x{height}" : "native")} @ {(refreshDenominator > 0 ? $"{(double)refreshNumerator / refreshDenominator:0.##} Hz" : "highest")}, windowed {windowedWidth}x{windowedHeight}";
+            $"mirror view {(MirrorView)mirrorView}, window {(WindowMode)windowMode} {(width > 0 ? $"{width}x{height}" : "native")} @ {(refreshDenominator > 0 ? $"{(double)refreshNumerator / refreshDenominator:0.##} Hz" : "highest")}, windowed {windowedWidth}x{windowedHeight}";
     }
 }

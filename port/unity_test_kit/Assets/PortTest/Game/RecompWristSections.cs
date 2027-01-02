@@ -35,6 +35,7 @@ namespace PortTest
         public const string UpdateTitle = "Update {0} available", UpdateText = "Open RETUBED to update";
         public static readonly string[] WindowModeLabels = { "Full Screen", "Borderless", "Window" };
         public static readonly string[] MirrorEyeLabels = { "Left Eye", "Right Eye" };
+        public static readonly string[] MirrorViewLabels = { "Full", "Cropped" };
         public static readonly string[] AnisotropicLabels = { "Quest", "Forced On" };
 
         static readonly Dictionary<long, string[]> numbers = new Dictionary<long, string[]>();
@@ -245,6 +246,13 @@ namespace PortTest
             {
                 if (i == RecompRuntime.DisplayedMirrorEye) return;
                 S.mirrorEye = i;
+                Save(true);
+            }).EnabledWhen(() => !S.spectator);
+            // Full: all of the eye's picture top to bottom, with black bars. Cropped: the window filled with all of its width
+            m.PortAddChoice(k, RecompPage.RowMirrorView, () => MirrorViewLabels, () => S.mirrorView, i =>
+            {
+                if (i == S.mirrorView) return;
+                S.mirrorView = i;
                 Save(true);
             }).EnabledWhen(() => !S.spectator);
             m.PortAddChoice(k, RecompPage.RowWindowMode, () => WindowModeLabels, () => S.windowMode, i => { if (i == S.windowMode) return; S.windowMode = i; Save(true); });

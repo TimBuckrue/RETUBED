@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.6, 2027-01-01
+
+For game build v200609 ("Update 3 - Meatmas").
+
+- The desktop window shows more of the headset's picture.
+- New Mirror View setting on the wrist menu's Desktop page: Full or Cropped.
+
 ## 0.3.5, 2026-12-30
 
 For game build v200609 ("Update 3 - Meatmas").

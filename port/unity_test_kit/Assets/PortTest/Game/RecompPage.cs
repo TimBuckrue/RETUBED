@@ -72,6 +72,8 @@ namespace PortTest
         public const string RowShake = "Camera Shake";
         public const string RowScreenEffects = "Screen Effects";
         public const string RowMirrorEye = "Mirror Eye";
+        // on the wrist menu's Desktop page only
+        public const string RowMirrorView = "Mirror View";
         public const string RowWindowMode = "Window Mode";
         public const string RowResolution = "Resolution";
         public const string RowRefresh = "Refresh Rate";

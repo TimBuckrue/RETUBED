@@ -614,7 +614,8 @@ namespace PortTest
             if (display != null)
                 Check("10 not chosen: XR mirror blit mode RightEye (the build's own where the provider ignores eyes), row on the default eye",
                     storedDefault == -1 && shownDefault == wantMirror
-                    && (eyesIgnored ? modeDefault == RecompRuntime.BootMirrorMode : modeDefault == XRMirrorViewBlitMode.RightEye),
+                    // while RETUBED draws the mirror itself (RecompMirrorFull) the mode is None, whichever eye is shown
+                    && (RecompMirrorFull.Active ? modeDefault == XRMirrorViewBlitMode.None : eyesIgnored ? modeDefault == RecompRuntime.BootMirrorMode : modeDefault == XRMirrorViewBlitMode.RightEye),
                     $"stored {storedDefault}, row {shownDefault} (expected {wantMirror}), mode {RecompRuntime.ModeName(modeDefault)} (build's {RecompRuntime.ModeName(RecompRuntime.BootMirrorMode)}); " +
                     $"provider honors eyes: {RecompRuntime.MirrorEyesHonored?.ToString() ?? "not measured"}");
             else
@@ -633,7 +634,7 @@ namespace PortTest
             int modeRight = first == 1 ? modeFirst : modeSecond, modeLeft = first == 1 ? modeSecond : modeFirst;
             Check("10a Mirror Eye row stores Right / Left", storedRight == 1 && storedLeft == 0, $"stored {storedFirst} then {storedSecond}");
             if (display != null)
-                Check("10b XR mirror blit mode follows (RightEye, LeftEye)", modeRight == XRMirrorViewBlitMode.RightEye && modeLeft == XRMirrorViewBlitMode.LeftEye,
+                Check("10b XR mirror blit mode follows (RightEye, LeftEye)", RecompMirrorFull.Active ? modeRight == XRMirrorViewBlitMode.None && modeLeft == XRMirrorViewBlitMode.None : modeRight == XRMirrorViewBlitMode.RightEye && modeLeft == XRMirrorViewBlitMode.LeftEye,
                     $"{RecompRuntime.ModeName(modeRight)}, {RecompRuntime.ModeName(modeLeft)}; provider honors eyes: {RecompRuntime.MirrorEyesHonored?.ToString() ?? "not measured"}, build's eye {RecompRuntime.MirrorDefaultEye}");
             else
                 Skip("10b XR mirror blit mode follows", "no XR display running: the row is present and stores the choice; the mode call is skipped");

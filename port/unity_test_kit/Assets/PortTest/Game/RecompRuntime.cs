@@ -37,7 +37,8 @@ namespace PortTest
     //   chosen eye, sets None while the spectator camera is on (no mirror blit under the spectator picture), and logs
     //   once which eye Default shows and whether the provider (OpenXR) gives different blits for LeftEye and RightEye.
     //   Where it does not (MirrorEyesHonored false) and nothing is chosen, the build's own mode is put back and left
-    //   alone, as before the Right default.
+    //   alone, as before the Right default. Mirror View (Full or Cropped) also sets None: RecompMirrorFull then draws
+    //   the eye's picture itself, more of it than the provider's blit shows.
     [DefaultExecutionOrder(-500)]
     public sealed class RecompRuntime : MonoBehaviour
     {
@@ -370,6 +371,8 @@ namespace PortTest
         {
             var spectator = RecompSpectatorCamera.Instance;
             if (spectator != null && spectator.Camera != null && spectator.Active) return XRMirrorViewBlitMode.None;
+            // Mirror View, Full or Cropped: the pipeline draws no mirror, RecompMirrorFull draws the eye's picture
+            if (RecompMirrorFull.Active) return XRMirrorViewBlitMode.None;
             switch (RecompSettings.Current.mirrorEye)
             {
                 case (int)RecompSettings.MirrorEye.Left: return XRMirrorViewBlitMode.LeftEye;
@@ -385,6 +388,7 @@ namespace PortTest
         {
             var d = ActiveDisplay();
             if (d == null) { lastDisplay = null; return; }
+            RecompMirrorFull.Hook();
             if (d != lastDisplay)
             {
                 lastDisplay = d;

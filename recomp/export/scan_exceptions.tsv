@@ -36,8 +36,8 @@ recomplauncher.json	secret	47839bc5685f3658dc3f44a51eeb40fdc333a5133e7e958269b84
 recomp/release/mods.py	secret	3cfb1c336196131e97943ff1aa6920012fa6b56d1bef148a7d922c7d96da51a8	sha256 pins of the BepInEx release zip and its winhttp.dll (integrity checks of the optional mods download), not keys
 recomp/release/release_pins.json	secret	3c94f4964a0a46ee7d0f3fbfed03780b75bc05853b47c38a35e6875993f3cc8a	sha256 pins of the packages the release zip carries (integrity checks), not keys
 port/unity_test_kit/tools/perf_sampler.py	abs-path	5d48bb59285ff621ab11103cb1ec32ca0b482c08646906483fb61e10b84a4b94	generic tool locations only (the adb install folder and Virtual Desktop's shared log); no user path
-README.md	secret	38997bb139813da812538859ccd80d1b33a839dee6ae4af90f2eacbf2ce2a7c3	the BitTorrent info-hash of the release zip in its magnet link: public by design
-torrents/RETUBED-v0.3.5-Windows-x64.zip.torrent	binary	7edcf3c1137dcbcf9d19f64a5cbf397e1fb729f50395b5b54d3d0ac576d9857c	the .torrent of the published release zip (BitTorrent metadata, binary by design)
+README.md	secret	e20e023c48a83b4da9a321ea4cc8c752098317ee9b8a918ac475178bd8c1e8be	the BitTorrent info-hash of the release zip in its magnet link: public by design
+torrents/RETUBED-v0.3.6-Windows-x64.zip.torrent	binary	a1f047c5f2640244e7b462fedac8a18420b3b485cd61864fc26db2e38f689072	the .torrent of the published release zip (BitTorrent metadata, binary by design)
 docs/media/retubed-facility.webp	oversized	561713153acb2e5d999ed55d4ec8e392d09a234621cffcfc082abae78a2a14ad	a short gameplay clip for the front page (a Facility run), recorded by the project owner
 docs/media/retubed-dynamic.webp	oversized	016e3e371cadefa196441de73571fc6685c66bde298169f5887e40567f526595	a short gameplay clip for the front page (a shooting course with paper targets), recorded by the project owner
 docs/media/retubed-targets.webp	oversized	9035c447070d52772accd6a280978d030a93f9d7e32547beb2ced11583a40928	a short gameplay clip for the front page (paper targets at the indoor range), recorded by the project owner
@@ -45,7 +45,7 @@ docs/media/retubed-more.webp	oversized	242bcb89d883af22cd015b29deaf84bd4e1655a32
 docs/media/retubed-range.webp	oversized	075f84f7f692ffea9ca94725e523201d0c43692bfeabe5ccfb57d111cea5b045	a short gameplay clip for the front page (firing at the sandbox range), recorded by the project owner
 recomp/headset.py	secret	26a2e8ee089f91dfba950d94bec427268381f035f45ca6449632ec0af92a0a2a	sha256 of the pre-order pack file of the supported build (an integrity pin, as in convert_content.py), not a key
 recomp/tests/test_gui.py	abs-path	1de20b24c193cfbdae4e799b80775932c3edb38f72c9ea870c43f9755697e3ba	the documentation's example unpack folder used as a test value, and a regular expression for a date and time; no real local path
-README.md	abs-path	38997bb139813da812538859ccd80d1b33a839dee6ae4af90f2eacbf2ce2a7c3	the documentation's example unpack folder that the page tells players to unpack into; no real local path
+README.md	abs-path	e20e023c48a83b4da9a321ea4cc8c752098317ee9b8a918ac475178bd8c1e8be	the documentation's example unpack folder that the page tells players to unpack into; no real local path
 docs/TROUBLESHOOTING.md	abs-path	c2a180d1972f6085f0c8c12d6c458cb7e5df04ece1ae094a1549c295aad918ef	the documentation's example unpack folder; no real local path
 recomp/release/launcher/Retubed.cs	abs-path	d50f0715a7e083facea92a0189a877702fe29b9e2a43088722f37c534b1da96d	the documentation's example unpack folder in a message to the player; no real local path
 recomp/release/rl_build.py	abs-path	4dd4bbfd233c6e16e146b821d5f7d7d79c23bc93ea78937151d5ee9f6ee94572	the documentation's example unpack folder in a message to the player; no real local path
